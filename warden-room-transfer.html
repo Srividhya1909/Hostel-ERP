@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Room Transfer | HostelERP Warden Portal</title>
+  <link rel="stylesheet" href="warden_dashboard.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    .feature-field { display:flex; flex-direction:column; gap:7px; }
+    .feature-field label { font-size:12px; font-weight:600; color:var(--text-muted); }
+    .feature-field input,.feature-field select,.feature-field textarea { width:100%; padding:11px 13px; border:1px solid rgba(11,61,145,.18); border-radius:10px; background:var(--white); color:var(--text-main); font:inherit; }
+    .feature-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; }
+    .student-result { width:100%; border:0; border-bottom:1px solid rgba(11,61,145,.08); background:transparent; color:var(--text-main); text-align:left; cursor:pointer; }
+    @media(max-width:700px) { .feature-grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebar-root"></div>
+    <div class="main-content">
+      <div id="topbar-root"></div>
+      <main class="page">
+        <div class="breadcrumb"><a href="warden_dashboard.html">Dashboard</a><i class="fa-solid fa-chevron-right"></i> Room Transfer</div>
+        <div class="greeting-banner">
+          <div><h2>Room Transfer</h2><p>Find an allocated student and move them to an available room.</p></div>
+          <i class="fa-solid fa-right-left greet-icon"></i>
+        </div>
+
+        <section class="card panel">
+          <div class="panel-title"><span>Find a student</span></div>
+          <div class="feature-field">
+            <label for="studentSearch">Student name, admission number, or roll number</label>
+            <input id="studentSearch" type="search" autocomplete="off" placeholder="Enter at least 2 characters">
+          </div>
+          <div id="searchMessage" class="muted" style="margin-top:12px;">Search for a student with an active room allocation.</div>
+          <div id="studentResults" style="margin-top:8px;"></div>
+        </section>
+
+        <section class="card panel" id="transferPanel" style="display:none;margin-top:18px;">
+          <div class="panel-title"><span>Student and room details</span></div>
+          <div class="detail-grid">
+            <div class="d-item"><span>Student Name</span><p id="studentName"></p></div>
+            <div class="d-item"><span>Admission Number</span><p id="admissionNo"></p></div>
+            <div class="d-item"><span>Roll Number</span><p id="rollNo"></p></div>
+            <div class="d-item"><span>Current Room</span><p id="currentRoom"></p></div>
+          </div>
+          <div class="feature-field" style="margin-top:18px;">
+            <label for="newRoom">New room (available rooms only)</label>
+            <select id="newRoom" required><option value="">Loading rooms...</option></select>
+          </div>
+          <div class="detail-grid" style="margin-top:15px;">
+            <div class="d-item"><span>Current Room</span><p id="confirmCurrentRoom"></p></div>
+            <div class="d-item"><span>New Room</span><p id="confirmNewRoom">Select a room</p></div>
+          </div>
+          <button class="btn btn-primary" id="transferButton" type="button" disabled style="margin-top:18px;">
+            <i class="fa-solid fa-right-left"></i> Confirm Transfer
+          </button>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="students.js"></script>
+  <script src="warden_dashboard.js"></script>
+  <script src="warden-room-transfer.js"></script>
+</body>
+</html>

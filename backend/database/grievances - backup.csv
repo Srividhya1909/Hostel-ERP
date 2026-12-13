@@ -1,0 +1,7 @@
+grievance_id,room_no,block,floor,amenity,issue_category,description,severity,inspection_date,submitted_by_name,submitted_by_id,submitted_at,status
+GRV-1796814612685-C42F8CAF,A111,A,1,Bed,Furniture,leg broke,Medium,2026-12-09,Arun Kumar,WRD101,2026-12-09T11:10:12.686Z,Pending
+GRV-1796829218349-0B929DCA,A111,A,1,bed,Missing Item,missing bed cover,Low,2026-12-09,Sathish Kumar,WRD105,2026-12-09T15:13:38.349Z,In Progress
+GRV-1796875675530-BAC2FF96,A107,A,1,fan,Electrical,fan not working,Low,2026-12-10,Sathish Kumar,WRD105,2026-12-10T04:07:55.533Z,In Progress
+GRV-1796889272368-747016F9,A109,A,1,fan,Other,fan damage,Low,2026-12-10,Sathish Kumar,WRD105,2026-12-10T07:54:32.369Z,In Progress
+GRV-1797004885304-6F202819,room,Room B101 - Fan,B101,B,1,Fan,Maintenance,fan not working,Medium,,jeno,AMJ201,2026-12-11T16:01:25.305Z,Pending
+GRV-1797010203577-F6301EFC,common_area,"Block B, Floor 1 - Bathroom",,,,Bathroom,Plumbing,water leak,Medium,,jeno,AMJ201,2026-12-11T17:30:03.578Z,Pending

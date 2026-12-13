@@ -1,0 +1,672 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Submit Grievance | HostelERP</title>
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f4f6fb;
+            padding: 30px 15px;
+            color: #263247;
+        }
+
+        .container {
+            max-width: 700px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 14px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.07);
+        }
+
+        h2 {
+            margin-bottom: 8px;
+            color: #263c65;
+        }
+
+        .subtitle {
+            color: #777;
+            margin-bottom: 25px;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #d5dbe5;
+            border-radius: 7px;
+            font-size: 14px;
+            outline: none;
+            background: white;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: #4267a5;
+        }
+
+        textarea {
+            min-height: 110px;
+            resize: vertical;
+        }
+
+        .readonly {
+            background: #f0f2f6;
+            cursor: not-allowed;
+        }
+
+        .section-title {
+            margin: 25px 0 15px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #e5e8ef;
+            color: #344d78;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #315b9b;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #244778;
+        }
+
+        button:disabled {
+            background: #8999b2;
+            cursor: not-allowed;
+        }
+
+        #message {
+            margin-top: 15px;
+            text-align: center;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-bottom: 20px;
+            color: #315b9b;
+            text-decoration: none;
+        }
+
+        .profile-note {
+            color: #777;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <a href="dashboard.html" class="back-link">
+        <i class="fa-solid fa-arrow-left"></i>
+        Back to Dashboard
+    </a>
+
+    <h2>
+        <i class="fa-solid fa-message"></i>
+        Submit a Grievance
+    </h2>
+
+    <p class="subtitle">
+        Report hostel maintenance or common area problems.
+    </p>
+
+    <form id="grievanceForm">
+
+        <!-- STUDENT DETAILS -->
+
+        <h3 class="section-title">Student Details</h3>
+
+        <div class="form-group">
+            <label>Student Name</label>
+
+            <input type="text"
+                   id="studentName"
+                   class="readonly"
+                   placeholder="Loading student details..."
+                   readonly>
+        </div>
+
+        <div class="form-group">
+            <label>Roll Number</label>
+
+            <input type="text"
+                   id="studentRoll"
+                   class="readonly"
+                   placeholder="Loading student details..."
+                   readonly>
+        </div>
+
+        <div class="form-group">
+            <label>Allocated Room Number</label>
+
+            <input type="text"
+                   id="studentRoom"
+                   class="readonly"
+                   placeholder="Loading room details..."
+                   readonly>
+
+            <p class="profile-note">
+                These details are automatically fetched from your student profile.
+            </p>
+        </div>
+
+        <!-- GRIEVANCE DETAILS -->
+
+        <h3 class="section-title">Grievance Details</h3>
+
+        <div class="form-group">
+            <label>Grievance Location</label>
+
+            <select id="locationType" required>
+                <option value="">Select Location</option>
+                <option value="room">My Room</option>
+                <option value="common_area">Common Area</option>
+            </select>
+        </div>
+
+        <!-- MY ROOM -->
+
+        <div id="roomSection" class="hidden">
+
+            <div class="form-group">
+                <label>Problem Area / Item</label>
+
+                <select id="roomAmenity">
+                    <option value="">Select Problem Area</option>
+                    <option value="Fan">Fan</option>
+                    <option value="Light">Light</option>
+                    <option value="Electrical Socket">Electrical Socket</option>
+                    <option value="Door">Door</option>
+                    <option value="Window">Window</option>
+                    <option value="Furniture">Furniture</option>
+                    <option value="Bathroom">Bathroom</option>
+                    <option value="Water Supply">Water Supply</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+
+        </div>
+
+        <!-- COMMON AREA -->
+
+        <div id="commonSection" class="hidden">
+
+            <div class="form-group">
+                <label>Block</label>
+
+                <input type="text"
+                       id="commonBlock"
+                       placeholder="Enter block">
+            </div>
+
+            <div class="form-group">
+                <label>Floor</label>
+
+                <input type="text"
+                       id="commonFloor"
+                       placeholder="Enter floor number">
+            </div>
+
+            <div class="form-group">
+                <label>Common Area</label>
+
+                <select id="commonAmenity">
+                    <option value="">Select Common Area</option>
+                    <option value="Bathroom">Bathroom</option>
+                    <option value="Corridor">Corridor</option>
+                    <option value="Drinking Water">Drinking Water Area</option>
+                    <option value="Staircase">Staircase</option>
+                    <option value="Washing Area">Washing Area</option>
+                    <option value="Common Room">Common Room</option>
+                    <option value="Dining Area">Dining Area</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+
+        </div>
+
+        <!-- ISSUE CATEGORY -->
+
+        <div class="form-group">
+            <label>Issue Category</label>
+
+            <select id="issueCategory" required>
+                <option value="">Select Category</option>
+                <option value="Maintenance">Maintenance</option>
+                <option value="Electrical">Electrical</option>
+                <option value="Plumbing">Plumbing</option>
+                <option value="Cleanliness">Cleanliness</option>
+                <option value="Furniture">Furniture</option>
+                <option value="Water Supply">Water Supply</option>
+                <option value="Other">Other</option>
+            </select>
+        </div>
+
+        <!-- DESCRIPTION -->
+
+        <div class="form-group">
+            <label>Description</label>
+
+            <textarea id="description"
+                      placeholder="Explain the problem clearly..."
+                      required></textarea>
+        </div>
+
+        <!-- SEVERITY -->
+
+        <div class="form-group">
+            <label>Severity</label>
+
+            <select id="severity" required>
+                <option value="">Select Severity</option>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+            </select>
+        </div>
+
+        <button type="submit" id="submitButton" disabled>
+            Loading Student Profile...
+        </button>
+
+        <p id="message"></p>
+
+    </form>
+
+</div>
+
+<script src="student.js"></script>
+
+<script>
+
+    // API_BASE_URL is already declared in student.js.
+    // Use it here without declaring it again.
+
+    let currentStudent = null;
+
+    const form = document.getElementById("grievanceForm");
+
+    const locationType = document.getElementById("locationType");
+
+    const roomSection = document.getElementById("roomSection");
+
+    const commonSection = document.getElementById("commonSection");
+
+    const submitButton = document.getElementById("submitButton");
+
+    const message = document.getElementById("message");
+
+
+    // =====================================================
+    // LOAD LOGGED-IN STUDENT PROFILE
+    // =====================================================
+
+    async function loadStudentDetails() {
+
+        try {
+
+            currentStudent = await requireStudentSessionAsync();
+
+            if (!currentStudent) {
+                return;
+            }
+
+            document.getElementById("studentName").value =
+                currentStudent.name || "";
+
+            document.getElementById("studentRoll").value =
+                studentRollKey(currentStudent) || "";
+
+            document.getElementById("studentRoom").value =
+                currentStudent.room || "";
+
+            // Enable submission only after profile is loaded.
+
+            if (
+                !currentStudent.name ||
+                !studentRollKey(currentStudent)
+            ) {
+                throw new Error("Student name or roll number is missing in your profile.");
+            }
+
+            submitButton.disabled = false;
+
+            submitButton.textContent = "Submit Grievance";
+
+        } catch (error) {
+
+            console.error("Student profile loading error:", error);
+
+            message.style.color = "red";
+
+            message.textContent =
+                error.message || "Unable to load student profile.";
+
+            submitButton.disabled = true;
+
+            submitButton.textContent = "Profile Loading Failed";
+        }
+    }
+
+
+    // =====================================================
+    // SHOW SELECTED LOCATION
+    // =====================================================
+
+    locationType.addEventListener("change", function () {
+
+        roomSection.classList.add("hidden");
+
+        commonSection.classList.add("hidden");
+
+        if (this.value === "room") {
+
+            roomSection.classList.remove("hidden");
+
+        } else if (this.value === "common_area") {
+
+            commonSection.classList.remove("hidden");
+
+            // Pre-fill block and floor from student profile.
+            // Student can change them for another common area.
+
+            if (currentStudent) {
+
+                document.getElementById("commonBlock").value =
+                    currentStudent.block || "";
+
+                document.getElementById("commonFloor").value =
+                    currentStudent.floor || "";
+            }
+        }
+    });
+
+
+    // =====================================================
+    // SUBMIT GRIEVANCE
+    // =====================================================
+
+    form.addEventListener("submit", async function (event) {
+
+        event.preventDefault();
+
+        if (!currentStudent) {
+
+            message.style.color = "red";
+
+            message.textContent =
+                "Student profile is not loaded. Please login again.";
+
+            return;
+        }
+
+        const selectedLocation = locationType.value;
+
+        if (!selectedLocation) {
+
+            alert("Please select a grievance location.");
+
+            return;
+        }
+
+        let roomNo = "";
+
+        let block = "";
+
+        let floor = "";
+
+        let amenity = "";
+
+        let locationDetails = "";
+
+
+        // -------------------------------------------------
+        // MY ROOM GRIEVANCE
+        // -------------------------------------------------
+
+        if (selectedLocation === "room") {
+
+            roomNo = currentStudent.room || "";
+
+            block = currentStudent.block || "";
+
+            floor = currentStudent.floor || "";
+
+            amenity =
+                document.getElementById("roomAmenity").value;
+
+            if (!roomNo) {
+
+                alert("Your allocated room number is missing in your profile.");
+
+                return;
+            }
+
+            if (!amenity) {
+
+                alert("Please select the problem area.");
+
+                return;
+            }
+
+            locationDetails =
+                "Room " + roomNo + " - " + amenity;
+        }
+
+
+        // -------------------------------------------------
+        // COMMON AREA GRIEVANCE
+        // -------------------------------------------------
+
+        else if (selectedLocation === "common_area") {
+
+            block =
+                document.getElementById("commonBlock").value.trim();
+
+            floor =
+                document.getElementById("commonFloor").value.trim();
+
+            amenity =
+                document.getElementById("commonAmenity").value;
+
+            if (!block || !floor || !amenity) {
+
+                alert("Please enter block, floor and common area.");
+
+                return;
+            }
+
+            locationDetails =
+                "Block " + block +
+                ", Floor " + floor +
+                " - " + amenity;
+        }
+
+
+        // -------------------------------------------------
+        // GET OTHER DETAILS
+        // -------------------------------------------------
+
+        const issueCategory =
+            document.getElementById("issueCategory").value;
+
+        const description =
+            document.getElementById("description").value.trim();
+
+        const severity =
+            document.getElementById("severity").value;
+
+
+        if (!issueCategory || !description || !severity) {
+
+            alert("Please complete all grievance details.");
+
+            return;
+        }
+
+
+        // -------------------------------------------------
+        // PREPARE DATA
+        // -------------------------------------------------
+
+        const grievanceData = {
+
+            location_type: selectedLocation,
+
+            location_details: locationDetails,
+
+            room_no: roomNo,
+
+            block: block,
+
+            floor: floor,
+
+            amenity: amenity,
+
+            issue_category: issueCategory,
+
+            description: description,
+
+            severity: severity,
+
+            // Automatically fetched from logged-in profile.
+
+            submitted_by_name: currentStudent.name,
+
+            submitted_by_id: studentRollKey(currentStudent)
+        };
+
+
+        // -------------------------------------------------
+        // SEND TO BACKEND
+        // -------------------------------------------------
+
+        submitButton.disabled = true;
+
+        submitButton.textContent = "Submitting...";
+
+        message.textContent = "";
+
+        try {
+
+            const response = await fetch(
+                `${API_BASE_URL}/api/grievances`,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify(grievanceData)
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+
+                throw new Error(
+                    result.message || "Unable to submit grievance."
+                );
+            }
+
+
+            // SUCCESS MESSAGE
+
+            message.style.color = "green";
+
+            message.textContent =
+                "Grievance submitted successfully! The warden has been notified.";
+
+
+            // Clear grievance fields but preserve student profile.
+
+            locationType.value = "";
+
+            roomSection.classList.add("hidden");
+
+            commonSection.classList.add("hidden");
+
+            document.getElementById("roomAmenity").value = "";
+
+            document.getElementById("commonBlock").value = "";
+
+            document.getElementById("commonFloor").value = "";
+
+            document.getElementById("commonAmenity").value = "";
+
+            document.getElementById("issueCategory").value = "";
+
+            document.getElementById("description").value = "";
+
+            document.getElementById("severity").value = "";
+
+
+        } catch (error) {
+
+            console.error("Grievance submission error:", error);
+
+            message.style.color = "red";
+
+            message.textContent = error.message;
+
+        } finally {
+
+            submitButton.disabled = false;
+
+            submitButton.textContent = "Submit Grievance";
+        }
+
+    });
+
+
+    // Load profile when page opens.
+
+    loadStudentDetails();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1175 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leave Requests | HostelERP Warden Portal</title>
+
+  <link rel="stylesheet" href="warden_dashboard.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    .request-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 18px;
+    }
+
+    .request-card {
+      background: var(--white);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      padding: 20px;
+      transition: var(--transition);
+      border: 1px solid rgba(11, 61, 145, 0.06);
+    }
+
+    .request-card:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-3px);
+    }
+
+    .request-card .rc-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .request-card .rc-head h4 {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .request-card .rc-head p {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .rc-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      padding: 8px 0;
+      border-bottom: 1px dashed rgba(11, 61, 145, 0.08);
+    }
+
+    .rc-row span:first-child {
+      color: var(--text-muted);
+    }
+
+    .rc-row span:last-child {
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .rc-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .rc-actions .btn {
+      flex: 1;
+      padding: 8px;
+      font-size: 11.5px;
+    }
+
+    .extension-section {
+      margin-top: 38px;
+    }
+
+    .extension-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .extension-heading h3 {
+      font-size: 18px;
+      margin-bottom: 5px;
+    }
+
+    .extension-heading p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .extension-tag {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 20px;
+      background: #fff3cd;
+      color: #856404;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .extension-reason {
+      background: #f8fafc;
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 12px;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .extension-reason strong {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .section-divider {
+      margin: 35px 0 25px;
+      border: 0;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .empty-extension {
+      padding: 30px;
+      text-align: center;
+      background: var(--white);
+      border-radius: var(--radius-md);
+      color: var(--text-muted);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .empty-extension i {
+      font-size: 28px;
+      margin-bottom: 12px;
+    }
+
+    .extension-count {
+      background: #fff3cd;
+      color: #856404;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app-shell">
+
+    <div id="sidebar-root"></div>
+
+    <div class="main-content">
+
+      <div id="topbar-root"></div>
+
+      <main class="page">
+
+        <div class="breadcrumb">
+          <a href="warden_dashboard.html">Dashboard</a>
+          <i class="fa-solid fa-chevron-right"></i>
+          <a href="pending-requests.html">Pending Requests</a>
+          <i class="fa-solid fa-chevron-right"></i>
+          Leave Requests
+        </div>
+
+        <div class="page-header">
+          <h2>Leave Requests</h2>
+          <p>Approve or reject student leave requests.</p>
+        </div>
+
+        <!-- NORMAL LEAVE REQUESTS -->
+
+        <div class="filter-bar">
+
+          <select id="statusFilter">
+            <option value="">All Statuses</option>
+            <option value="Pending" selected>Pending</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+
+          <span class="result-count" id="resultCount">0 requests</span>
+
+        </div>
+
+        <div class="request-grid" id="requestGrid"></div>
+
+        <div class="pagination" id="pagination"></div>
+
+
+        <!-- LEAVE EXTENSION REQUESTS -->
+
+        <hr class="section-divider">
+
+        <section class="extension-section">
+
+          <div class="extension-heading">
+
+            <div>
+              <h3>
+                <i class="fa-solid fa-calendar-plus"></i>
+                Leave Extension Requests
+              </h3>
+
+              <p>Review student requests for extending their approved leave.</p>
+            </div>
+
+            <span class="extension-count" id="extensionCount">
+              0 Pending
+            </span>
+
+          </div>
+
+          <div class="request-grid" id="extensionGrid"></div>
+
+        </section>
+
+      </main>
+
+    </div>
+
+  </div>
+
+
+  <script src="students.js"></script>
+  <script src="registrations.js"></script>
+  <script src="warden_dashboard.js"></script>
+
+  <script>
+
+    initShell("pending", { showSearch: false });
+
+    const LEAVE_API_BASE =
+      (window.location.port === "3000") ? "" : "http://localhost:3000";
+
+    const PER_PAGE = 9;
+
+    let currentPage = 1;
+    let allLeaves = [];
+
+    const statusFilter = document.getElementById("statusFilter");
+
+
+    // ==========================================
+    // DATE FORMAT
+    // ==========================================
+
+    function displayDate(date) {
+
+      if (!date) return "—";
+
+      const value = String(date).trim();
+
+      // Already DD-MM-YYYY
+      if (/^\d{2}-\d{2}-\d{4}$/.test(value)) {
+        return value;
+      }
+
+      // YYYY-MM-DD
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+
+        const [year, month, day] = value.split("-");
+
+        return `${day}-${month}-${year}`;
+      }
+
+      return value;
+    }
+
+
+    // ==========================================
+    // FETCH LEAVE DATA
+    // ==========================================
+
+    async function fetchLeaves() {
+
+      try {
+
+        const res = await fetch(`${LEAVE_API_BASE}/api/leave`);
+
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || "Could not load leave requests.");
+        }
+
+        allLeaves = data.leaves || [];
+
+      } catch (err) {
+
+        console.error("fetchLeaves error:", err);
+
+        showToast(
+          "error",
+          "Error",
+          "Could not load leave requests."
+        );
+
+        allLeaves = [];
+      }
+    }
+
+
+    // ==========================================
+    // NORMAL LEAVE FILTER
+    // ==========================================
+
+    function getFiltered() {
+
+      const status = statusFilter.value;
+
+      return allLeaves.filter(s => {
+
+        if (
+          status &&
+          String(s.status || "").toLowerCase() !== status.toLowerCase()
+        ) {
+          return false;
+        }
+
+        return true;
+
+      }).sort((a, b) =>
+        new Date(b.created_at || 0) - new Date(a.created_at || 0)
+      );
+    }
+
+
+    // ==========================================
+    // RENDER NORMAL LEAVE REQUESTS
+    // ==========================================
+
+    async function render() {
+
+      const filtered = getFiltered();
+
+      document.getElementById("resultCount").textContent =
+        `${filtered.length} request${filtered.length !== 1 ? "s" : ""}`;
+
+      const grid = document.getElementById("requestGrid");
+
+      const totalPages = Math.max(
+        1,
+        Math.ceil(filtered.length / PER_PAGE)
+      );
+
+      if (currentPage > totalPages) {
+        currentPage = totalPages;
+      }
+
+      if (filtered.length === 0) {
+
+        grid.innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1;">
+            <i class="fa-solid fa-calendar-xmark"></i>
+            <h4>No leave requests</h4>
+            <p>Try adjusting your search or filter.</p>
+          </div>
+        `;
+
+        document.getElementById("pagination").innerHTML = "";
+
+        return;
+      }
+
+      const pageItems = paginate(filtered, currentPage, PER_PAGE);
+
+      grid.innerHTML = pageItems.map(s => `
+
+        <div class="request-card">
+
+          <div class="rc-head">
+
+            <div class="mini-avatar">
+              ${initials(s.name || "Student")}
+            </div>
+
+            <div>
+              <h4>${s.name || "Student"}</h4>
+              <p>${s.roll_no || s.student_id} · Room ${s.room_no || "N/A"}</p>
+            </div>
+
+            <div style="margin-left:auto;">
+              ${statusBadge(s.status)}
+            </div>
+
+          </div>
+
+          <div class="rc-row">
+            <span>Reason</span>
+            <span>${s.reason || "—"}</span>
+          </div>
+
+          <div class="rc-row">
+            <span>From Date</span>
+            <span>${displayDate(s.from_date)}</span>
+          </div>
+
+          <div class="rc-row">
+            <span>To Date</span>
+            <span>${displayDate(s.to_date)}</span>
+          </div>
+
+          ${s.token_no ? `
+            <div class="rc-row">
+              <span>Token No</span>
+              <span style="color:var(--royal-blue);">${s.token_no}</span>
+            </div>
+          ` : ""}
+
+          ${s.rejection_reason ? `
+            <div class="rc-row">
+              <span>Rejection</span>
+              <span style="color:#991B1B;">${s.rejection_reason}</span>
+            </div>
+          ` : ""}
+
+          <div class="rc-actions">
+
+            <button class="btn btn-success"
+              ${s.status === "Approved" ? "disabled" : ""}
+              onclick="approveReq('${s.id}')">
+
+              <i class="fa-solid fa-check"></i> Approve
+
+            </button>
+
+            <button class="btn btn-danger"
+              ${s.status === "Rejected" ? "disabled" : ""}
+              onclick="rejectReq('${s.id}')">
+
+              <i class="fa-solid fa-xmark"></i> Reject
+
+            </button>
+
+            <button class="btn btn-ghost"
+              onclick="viewDetails('${s.id}')">
+
+              <i class="fa-solid fa-eye"></i>
+
+            </button>
+
+          </div>
+
+        </div>
+
+      `).join("");
+
+      buildPagination(
+        document.getElementById("pagination"),
+        filtered.length,
+        PER_PAGE,
+        currentPage,
+        (p) => {
+          currentPage = p;
+          render();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      );
+    }
+
+
+    // ==========================================
+    // RENDER EXTENSION REQUESTS
+    // ==========================================
+
+function renderExtensions() {
+
+  const grid = document.getElementById("extensionGrid");
+
+  const pendingExtensions = allLeaves.filter(s =>
+    String(s.extension_status || "").toLowerCase() === "pending"
+  );
+
+  document.getElementById("extensionCount").textContent =
+    `${pendingExtensions.length} Pending`;
+
+  if (pendingExtensions.length === 0) {
+
+    grid.innerHTML = `
+      <div class="empty-extension" style="grid-column:1/-1;">
+        <i class="fa-solid fa-calendar-check"></i>
+        <h4>No Pending Extension Requests</h4>
+        <p>New student extension requests will appear here.</p>
+      </div>
+    `;
+
+    return;
+  }
+
+  grid.innerHTML = pendingExtensions.map(s => `
+
+    <div class="request-card">
+
+      <div class="rc-head">
+
+        <div class="mini-avatar">
+          ${initials(s.name || "Student")}
+        </div>
+
+        <div>
+          <h4>${s.name || "Student"}</h4>
+          <p>
+            ${s.roll_no || s.student_id}
+            · Room ${s.room_no || "N/A"}
+          </p>
+        </div>
+
+        <div style="margin-left:auto;">
+          <span class="extension-tag">Pending</span>
+        </div>
+
+      </div>
+
+      <div class="rc-row">
+        <span>Leave ID</span>
+        <span>${s.id}</span>
+      </div>
+
+      <div class="rc-row">
+        <span>Leave Status</span>
+        <span>${s.status || "—"}</span>
+      </div>
+
+      <div class="rc-row">
+        <span>Current Return Date</span>
+        <span>${displayDate(s.to_date)}</span>
+      </div>
+
+      <div class="rc-row">
+        <span>Requested Return Date</span>
+        <span style="color:#15803d;">
+          ${displayDate(s.extension_to_date)}
+        </span>
+      </div>
+
+      <div class="rc-row">
+        <span>Requested On</span>
+        <span>${displayDate(
+          s.extension_requested_at
+            ? s.extension_requested_at.substring(0, 10)
+            : ""
+        )}</span>
+      </div>
+
+      <div class="rc-actions">
+
+        <button class="btn btn-success"
+          onclick="approveExtension('${s.id}')">
+          <i class="fa-solid fa-check"></i>
+          Approve
+        </button>
+
+        <button class="btn btn-danger"
+          onclick="rejectExtension('${s.id}')">
+          <i class="fa-solid fa-xmark"></i>
+          Reject
+        </button>
+
+        <button class="btn btn-ghost"
+          onclick="viewExtensionDetails('${s.id}')"
+          title="View Extension Reason">
+          <i class="fa-solid fa-eye"></i>
+        </button>
+
+      </div>
+
+    </div>
+
+  `).join("");
+}
+
+
+
+    // ==========================================
+    // APPROVE NORMAL LEAVE
+    // ==========================================
+
+    function approveReq(id) {
+
+      const s = allLeaves.find(x =>
+        String(x.id) === String(id)
+      );
+
+      if (!s) return;
+
+      openConfirmModal({
+
+        title: "Approve leave?",
+
+        message: `Approve leave request for ${s.name}?`,
+
+        confirmLabel: "Approve",
+
+        confirmClass: "btn-success",
+
+        onConfirm: async () => {
+
+          try {
+
+            const res = await fetch(
+              `${LEAVE_API_BASE}/api/leave/${id}`,
+              {
+                method: "PATCH",
+
+                headers: {
+                  "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                  status: "Approved",
+                  approved_by: WARDEN.name
+                })
+              }
+            );
+
+            const result = await res.json();
+
+            if (!res.ok || !result.success) {
+              throw new Error(result.message);
+            }
+
+            showToast(
+              "success",
+              "Leave approved",
+              `${s.name}'s request approved. Token: ${result.leave?.token_no || ""}`
+            );
+
+            await fetchLeaves();
+
+            render();
+            renderExtensions();
+
+          } catch (err) {
+
+            showToast(
+              "error",
+              "Error",
+              err.message || "Failed to approve leave"
+            );
+          }
+        }
+      });
+    }
+
+
+    // ==========================================
+    // REJECT NORMAL LEAVE
+    // ==========================================
+
+    function rejectReq(id) {
+
+      const s = allLeaves.find(x =>
+        String(x.id) === String(id)
+      );
+
+      if (!s) return;
+
+      openRejectModal(s);
+    }
+
+
+    function openRejectModal(s) {
+
+      let overlay = document.getElementById("rejectModalOverlay");
+
+      if (!overlay) {
+
+        overlay = document.createElement("div");
+
+        overlay.className = "modal-overlay";
+
+        overlay.id = "rejectModalOverlay";
+
+        document.body.appendChild(overlay);
+
+        overlay.addEventListener("click", (e) => {
+
+          if (e.target === overlay) {
+            overlay.classList.remove("open");
+          }
+
+        });
+      }
+
+      overlay.innerHTML = `
+
+        <div class="modal-box">
+
+          <div class="modal-header">
+
+            <h3>Reject Leave · ${s.name}</h3>
+
+            <button class="modal-close"
+              onclick="document.getElementById('rejectModalOverlay').classList.remove('open')">
+
+              <i class="fa-solid fa-xmark"></i>
+
+            </button>
+
+          </div>
+
+          <div class="modal-body">
+
+            <div class="form-row">
+
+              <label>Reason for Rejection</label>
+
+              <select id="rejectReasonSelect">
+
+                <option>Insufficient Reason Provided</option>
+
+                <option>Overlaps With Exam Schedule</option>
+
+                <option>Parent/Guardian Confirmation Pending</option>
+
+                <option>Other</option>
+
+              </select>
+
+            </div>
+
+          </div>
+
+          <div class="modal-footer">
+
+            <button class="btn btn-ghost"
+              onclick="document.getElementById('rejectModalOverlay').classList.remove('open')">
+
+              Cancel
+
+            </button>
+
+            <button class="btn btn-danger" id="confirmRejectBtn">
+
+              <i class="fa-solid fa-xmark"></i>
+              Reject Leave
+
+            </button>
+
+          </div>
+
+        </div>
+      `;
+
+      document.getElementById("confirmRejectBtn").addEventListener(
+        "click",
+        async () => {
+
+          const reason =
+            document.getElementById("rejectReasonSelect").value;
+
+          try {
+
+            const res = await fetch(
+              `${LEAVE_API_BASE}/api/leave/${s.id}`,
+              {
+                method: "PATCH",
+
+                headers: {
+                  "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                  status: "Rejected",
+                  rejection_reason: reason,
+                  approved_by: WARDEN.name
+                })
+              }
+            );
+
+            const result = await res.json();
+
+            if (!res.ok || !result.success) {
+              throw new Error(result.message);
+            }
+
+            overlay.classList.remove("open");
+
+            showToast(
+              "error",
+              "Leave rejected",
+              `${s.name}'s request has been rejected.`
+            );
+
+            await fetchLeaves();
+
+            render();
+            renderExtensions();
+
+          } catch (err) {
+
+            showToast(
+              "error",
+              "Error",
+              err.message || "Failed to reject leave"
+            );
+          }
+
+        }
+      );
+
+      overlay.classList.add("open");
+    }
+
+
+
+// ==========================================
+// VIEW EXTENSION DETAILS
+// ==========================================
+
+function viewExtensionDetails(id) {
+
+  const s = allLeaves.find(x =>
+    String(x.id) === String(id)
+  );
+
+  if (!s) return;
+
+  openDetailsModal({
+
+    title: `Leave Extension · ${s.name || "Student"}`,
+
+    bodyHtml: `
+
+      <div class="detail-grid">
+
+        <div class="d-item">
+          <span>Student Name</span>
+          <p>${s.name || "—"}</p>
+        </div>
+
+        <div class="d-item">
+          <span>Roll Number</span>
+          <p>${s.roll_no || s.student_id || "—"}</p>
+        </div>
+
+        <div class="d-item">
+          <span>Room Number</span>
+          <p>${s.room_no || "—"}</p>
+        </div>
+
+        <div class="d-item">
+          <span>Extension Status</span>
+          <p>${s.extension_status || "Pending"}</p>
+        </div>
+
+        <div class="d-item">
+          <span>Current Return Date</span>
+          <p>${displayDate(s.to_date)}</p>
+        </div>
+
+        <div class="d-item">
+          <span>Requested Return Date</span>
+          <p>${displayDate(s.extension_to_date)}</p>
+        </div>
+
+        <div class="d-item" style="grid-column:1/-1;">
+
+          <span>
+            <i class="fa-solid fa-comment-dots"></i>
+            Extension Reason
+          </span>
+
+          <p style="white-space:pre-wrap;">
+            ${s.extension_reason || "No reason provided."}
+          </p>
+
+        </div>
+
+        <div class="d-item">
+          <span>Requested At</span>
+          <p>
+            ${s.extension_requested_at
+              ? displayDate(s.extension_requested_at.substring(0, 10))
+              : "—"}
+          </p>
+        </div>
+
+      </div>
+
+    `,
+
+    footerHtml: `
+      <button class="btn btn-primary"
+        onclick="closeDetailsModal()">
+        Close
+      </button>
+    `
+
+  });
+
+}
+
+
+    // ==========================================
+    // APPROVE EXTENSION
+    // ==========================================
+
+    function approveExtension(id) {
+
+      const s = allLeaves.find(x =>
+        String(x.id) === String(id)
+      );
+
+      if (!s) return;
+
+      openConfirmModal({
+
+        title: "Approve Leave Extension?",
+
+        message:
+          `Approve the extension for ${s.name}? Their return date will change from ${displayDate(s.to_date)} to ${displayDate(s.extension_to_date)}.`,
+
+        confirmLabel: "Approve Extension",
+
+        confirmClass: "btn-success",
+
+        onConfirm: async () => {
+
+          try {
+
+            const res = await fetch(
+              `${LEAVE_API_BASE}/api/leave/${id}/extension`,
+              {
+                method: "PATCH",
+
+                headers: {
+                  "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                  status: "Approved",
+                  reviewed_by: WARDEN.name
+                })
+              }
+            );
+
+            const result = await res.json();
+
+            if (!res.ok || !result.success) {
+              throw new Error(result.message || "Extension approval failed.");
+            }
+
+            showToast(
+              "success",
+              "Extension Approved",
+              `${s.name}'s new return date is ${displayDate(result.leave?.to_date)}.`
+            );
+
+            await fetchLeaves();
+
+            render();
+            renderExtensions();
+
+          } catch (err) {
+
+            showToast(
+              "error",
+              "Error",
+              err.message || "Failed to approve extension."
+            );
+          }
+        }
+      });
+    }
+
+
+    // ==========================================
+    // REJECT EXTENSION
+    // ==========================================
+
+    async function rejectExtension(id) {
+
+      const s = allLeaves.find(x =>
+        String(x.id) === String(id)
+      );
+
+      if (!s) return;
+
+      const reason = window.prompt(
+        `Enter rejection reason for ${s.name}'s extension request:`
+      );
+
+      if (reason === null) return;
+
+      if (!reason.trim()) {
+
+        showToast(
+          "error",
+          "Reason Required",
+          "Please enter a rejection reason."
+        );
+
+        return;
+      }
+
+      try {
+
+        const res = await fetch(
+          `${LEAVE_API_BASE}/api/leave/${id}/extension`,
+          {
+            method: "PATCH",
+
+            headers: {
+              "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+              status: "Rejected",
+              rejection_reason: reason.trim(),
+              reviewed_by: WARDEN.name
+            })
+          }
+        );
+
+        const result = await res.json();
+
+        if (!res.ok || !result.success) {
+          throw new Error(result.message || "Extension rejection failed.");
+        }
+
+        showToast(
+          "success",
+          "Extension Rejected",
+          `${s.name}'s extension request has been rejected.`
+        );
+
+        await fetchLeaves();
+
+        render();
+        renderExtensions();
+
+      } catch (err) {
+
+        showToast(
+          "error",
+          "Error",
+          err.message || "Failed to reject extension."
+        );
+      }
+    }
+
+
+    // ==========================================
+    // VIEW LEAVE DETAILS
+    // ==========================================
+
+    function viewDetails(id) {
+
+      const s = allLeaves.find(x =>
+        String(x.id) === String(id)
+      );
+
+      if (!s) return;
+
+      openDetailsModal({
+
+        title: `Leave · ${s.name}`,
+
+        bodyHtml: `
+
+          <div class="detail-grid">
+
+            <div class="d-item">
+              <span>Roll Number</span>
+              <p>${s.roll_no || s.student_id}</p>
+            </div>
+
+            <div class="d-item">
+              <span>Room</span>
+              <p>${s.room_no || "Not Allocated"}</p>
+            </div>
+
+            <div class="d-item">
+              <span>Status</span>
+              <p>${s.status}</p>
+            </div>
+
+            <div class="d-item" style="grid-column:1/-1;">
+              <span>Reason</span>
+              <p>${s.reason}</p>
+            </div>
+
+            <div class="d-item">
+              <span>From Date</span>
+              <p>${displayDate(s.from_date)}</p>
+            </div>
+
+            <div class="d-item">
+              <span>To Date</span>
+              <p>${displayDate(s.to_date)}</p>
+            </div>
+
+            ${s.token_no ? `
+              <div class="d-item">
+                <span>Token Number</span>
+                <p style="color:var(--royal-blue);font-weight:700;">
+                  ${s.token_no}
+                </p>
+              </div>
+            ` : ""}
+
+            ${s.rejection_reason ? `
+              <div class="d-item" style="grid-column:1/-1;">
+                <span>Rejection Reason</span>
+                <p style="color:#991B1B;">
+                  ${s.rejection_reason}
+                </p>
+              </div>
+            ` : ""}
+
+          </div>
+        `,
+
+        footerHtml: `
+          <a href="student-profile.html?roll=${s.roll_no || s.student_id}"
+            class="btn btn-outline">
+            Full Profile
+          </a>
+
+          <button class="btn btn-primary"
+            onclick="closeDetailsModal()">
+            Close
+          </button>
+        `
+      });
+    }
+
+
+    // ==========================================
+    // FILTER EVENT
+    // ==========================================
+
+    statusFilter.addEventListener("change", () => {
+
+      currentPage = 1;
+
+      render();
+
+    });
+
+
+    // ==========================================
+    // INITIAL LOAD
+    // ==========================================
+
+    async function loadPage() {
+
+      await fetchLeaves();
+
+      render();
+
+      renderExtensions();
+    }
+
+    loadPage();
+
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grievance Management | HostelERP Admin Portal</title>
+  <link rel="stylesheet" href="warden_dashboard.css">
+  <link rel="stylesheet" href="admin-section.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebar-root"></div>
+    <div class="main-content">
+      <div id="topbar-root"></div>
+      <main class="page">
+        <div class="breadcrumb"><a href="admin-dashboard.html">Dashboard</a><i class="fa-solid fa-chevron-right"></i> Grievance Management</div>
+        <div class="greeting-banner">
+          <div><h2>Grievance Management</h2><p>Review room inspection issues and update repair progress.</p></div>
+          <i class="fa-solid fa-triangle-exclamation greet-icon"></i>
+        </div>
+        <section class="card panel">
+          <div class="panel-title">
+            <span>Room grievances</span>
+            <button type="button" class="btn-primary" id="refreshGrievances"><i class="fa-solid fa-rotate"></i> Refresh</button>
+          </div>
+          <div class="muted" id="grievanceMessage" role="status" style="margin-bottom:12px;">Loading grievances...</div>
+          <div class="table-wrap">
+            <table class="manage-table">
+              <thead>
+                <tr>
+                  <th>Grievance ID</th><th>Room</th><th>Block / Floor</th><th>Amenity</th>
+                  <th>Issue Category</th><th>Description</th><th>Severity</th><th>Inspection Date</th>
+                  <th>Submitted By</th><th>Submission Date</th><th>Status</th><th>Update</th>
+                </tr>
+              </thead>
+              <tbody id="grievanceRows"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="js/script.js"></script>
+  <script src="warden_dashboard.js"></script>
+  <script src="admin-shell.js"></script>
+  <script src="admin-grievances.js"></script>
+</body>
+</html>

@@ -1,0 +1,780 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Grievances | HostelERP</title>
+
+    <link rel="stylesheet" href="warden_dashboard.css">
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        .grievance-page {
+            padding: 25px;
+            width: 100%;
+        }
+
+        .page-heading {
+            margin-bottom: 25px;
+        }
+
+        .page-heading h1 {
+            margin: 0 0 8px;
+            font-size: 27px;
+            color: #202938;
+        }
+
+        .page-heading p {
+            color: #718096;
+            margin: 0;
+        }
+
+        .stats-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+            border: 1px solid #edf0f4;
+        }
+
+        .stat-card p {
+            margin: 0 0 10px;
+            color: #718096;
+            font-size: 14px;
+        }
+
+        .stat-card h2 {
+            margin: 0;
+            font-size: 27px;
+            color: #202938;
+        }
+
+        .filter-container {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 22px;
+        }
+
+        .filter-container select {
+            padding: 11px 14px;
+            border: 1px solid #dce1e8;
+            border-radius: 8px;
+            background: white;
+            min-width: 180px;
+            outline: none;
+        }
+
+        .refresh-btn {
+            padding: 11px 16px;
+            background: #263b80;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .refresh-btn:hover {
+            background: #1b2d68;
+        }
+
+        .grievance-list {
+            display: grid;
+            gap: 18px;
+        }
+
+        .grievance-card {
+            background: white;
+            border: 1px solid #e7eaf0;
+            border-radius: 13px;
+            padding: 22px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.04);
+        }
+
+        .card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .card-top h3 {
+            margin: 0 0 7px;
+            color: #202938;
+            font-size: 19px;
+        }
+
+        .submitted-info {
+            color: #718096;
+            font-size: 13px;
+        }
+
+        .badges {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            padding: 6px 11px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .severity-low {
+            background: #e5f5e9;
+            color: #258047;
+        }
+
+        .severity-medium {
+            background: #fff3d6;
+            color: #9a6700;
+        }
+
+        .severity-high {
+            background: #ffe4e4;
+            color: #c53030;
+        }
+
+        .status-pending {
+            background: #fff3d6;
+            color: #9a6700;
+        }
+
+        .status-progress {
+            background: #e0edff;
+            color: #2458a6;
+        }
+
+        .status-resolved {
+            background: #e5f5e9;
+            color: #258047;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 15px;
+            margin: 18px 0;
+        }
+
+        .detail-item {
+            color: #596579;
+            font-size: 14px;
+            line-height: 1.6;
+            overflow-wrap: anywhere;
+        }
+
+        .detail-item strong {
+            color: #273449;
+        }
+
+        .description-box {
+            background: #f7f8fb;
+            border-radius: 9px;
+            padding: 15px;
+            margin: 15px 0;
+            color: #4a5568;
+            line-height: 1.6;
+            font-size: 14px;
+            overflow-wrap: anywhere;
+        }
+
+        .description-box strong {
+            display: block;
+            color: #273449;
+            margin-bottom: 6px;
+        }
+
+        .card-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            border-top: 1px solid #edf0f4;
+            padding-top: 16px;
+        }
+
+        .status-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .status-control label {
+            color: #4a5568;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .status-control select {
+            padding: 10px;
+            border: 1px solid #dce1e8;
+            border-radius: 7px;
+            background: white;
+        }
+
+        .update-btn {
+            padding: 10px 16px;
+            background: #263b80;
+            color: white;
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        .update-btn:hover {
+            background: #1b2d68;
+        }
+
+        .update-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .empty-state,
+        .loading-state {
+            background: white;
+            padding: 45px 20px;
+            border-radius: 12px;
+            text-align: center;
+            color: #718096;
+            border: 1px solid #edf0f4;
+        }
+
+        .empty-state i {
+            font-size: 35px;
+            margin-bottom: 12px;
+            color: #a0aec0;
+        }
+
+        .toast {
+            position: fixed;
+            right: 25px;
+            bottom: 25px;
+            background: #263b80;
+            color: white;
+            padding: 13px 20px;
+            border-radius: 8px;
+            display: none;
+            z-index: 9999;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            max-width: calc(100% - 40px);
+        }
+
+        .toast.error {
+            background: #c53030;
+        }
+
+        @media (max-width: 900px) {
+            .stats-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 600px) {
+            .grievance-page {
+                padding: 16px;
+            }
+
+            .stats-container {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+
+            .stat-card {
+                padding: 15px;
+            }
+
+            .details-grid {
+                grid-template-columns: 1fr;
+                gap: 9px;
+            }
+
+            .grievance-card {
+                padding: 16px;
+            }
+
+            .card-bottom {
+                align-items: flex-start;
+            }
+
+            .status-control {
+                width: 100%;
+            }
+
+            .status-control select {
+                flex: 1;
+                min-width: 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="grievance-page">
+
+        <div class="page-heading">
+            <h1><i class="fa-solid fa-clipboard-list"></i> Student Grievances</h1>
+            <p>View, review and manage complaints submitted by hostel students.</p>
+        </div>
+
+        <div class="stats-container">
+
+            <div class="stat-card">
+                <p>Total Grievances</p>
+                <h2 id="totalCount">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Pending</p>
+                <h2 id="pendingCount">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>In Progress</p>
+                <h2 id="progressCount">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Resolved</p>
+                <h2 id="resolvedCount">0</h2>
+            </div>
+
+        </div>
+
+        <div class="filter-container">
+
+            <select id="statusFilter">
+                <option value="All">All Statuses</option>
+                <option value="Pending">Pending</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Resolved">Resolved</option>
+            </select>
+
+            <select id="severityFilter">
+                <option value="All">All Severities</option>
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
+            </select>
+
+            <button class="refresh-btn" id="refreshBtn">
+                <i class="fa-solid fa-rotate"></i> Refresh
+            </button>
+
+        </div>
+
+        <div id="grievanceList" class="grievance-list">
+            <div class="loading-state">
+                <i class="fa-solid fa-spinner fa-spin"></i>
+                <p>Loading student grievances...</p>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="students.js"></script>
+<script src="warden_dashboard.js"></script>
+
+    <script>
+        // Initialize the common warden sidebar and topbar
+        initShell("student-grievances", { showSearch: false });
+
+        const apiBase =
+            window.location.port === "3000"
+                ? ""
+                : "http://localhost:3000";
+
+        const grievanceList = document.getElementById("grievanceList");
+        const statusFilter = document.getElementById("statusFilter");
+        const severityFilter = document.getElementById("severityFilter");
+
+        let allGrievances = [];
+
+        function escapeHTML(value) {
+            return String(value ?? "").replace(/[&<>"']/g, function (char) {
+                return {
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#039;"
+                }[char];
+            });
+        }
+
+        function showToast(message, isError = false) {
+            const toast = document.getElementById("toast");
+
+            toast.textContent = message;
+            toast.className = isError ? "toast error" : "toast";
+            toast.style.display = "block";
+
+            setTimeout(() => {
+                toast.style.display = "none";
+            }, 3000);
+        }
+
+        function formatDate(dateValue) {
+            if (!dateValue) return "Not available";
+
+            const date = new Date(dateValue);
+
+            if (isNaN(date.getTime())) {
+                return escapeHTML(dateValue);
+            }
+
+            return date.toLocaleString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: true
+            });
+        }
+
+        function getStatusClass(status) {
+            if (status === "Resolved") return "status-resolved";
+            if (status === "In Progress") return "status-progress";
+            return "status-pending";
+        }
+
+        function getSeverityClass(severity) {
+            const value = String(severity || "").toLowerCase();
+
+            if (value === "high") return "severity-high";
+            if (value === "medium") return "severity-medium";
+
+            return "severity-low";
+        }
+
+        function updateStatistics() {
+            document.getElementById("totalCount").textContent =
+                allGrievances.length;
+
+            document.getElementById("pendingCount").textContent =
+                allGrievances.filter(g => g.status === "Pending").length;
+
+            document.getElementById("progressCount").textContent =
+                allGrievances.filter(g => g.status === "In Progress").length;
+
+            document.getElementById("resolvedCount").textContent =
+                allGrievances.filter(g => g.status === "Resolved").length;
+        }
+
+        async function loadGrievances() {
+            grievanceList.innerHTML = `
+                <div class="loading-state">
+                    <i class="fa-solid fa-spinner fa-spin"></i>
+                    <p>Loading student grievances...</p>
+                </div>
+            `;
+
+            try {
+                const response = await fetch(`${apiBase}/api/grievances`);
+
+                if (!response.ok) {
+                    throw new Error("Unable to fetch grievances.");
+                }
+
+                const result = await response.json();
+
+                if (!result.success) {
+                    throw new Error(result.message || "Failed to load grievances.");
+                }
+
+                allGrievances = Array.isArray(result.grievances)
+                    ? result.grievances
+                    : [];
+
+                updateStatistics();
+                displayGrievances();
+
+            } catch (error) {
+                console.error("Grievance loading error:", error);
+
+                grievanceList.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <h3>Unable to load grievances</h3>
+                        <p>Please check whether the backend server is running.</p>
+                        <p>${escapeHTML(error.message)}</p>
+                    </div>
+                `;
+
+                showToast("Failed to load grievances.", true);
+            }
+        }
+
+        function displayGrievances() {
+            const selectedStatus = statusFilter.value;
+            const selectedSeverity = severityFilter.value;
+
+            const filtered = allGrievances.filter(grievance => {
+                const statusMatch =
+                    selectedStatus === "All" ||
+                    grievance.status === selectedStatus;
+
+                const severityMatch =
+                    selectedSeverity === "All" ||
+                    String(grievance.severity || "").toLowerCase() ===
+                    selectedSeverity.toLowerCase();
+
+                return statusMatch && severityMatch;
+            });
+
+            if (filtered.length === 0) {
+                grievanceList.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fa-solid fa-inbox"></i>
+                        <h3>No grievances found</h3>
+                        <p>There are no complaints matching the selected filters.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            grievanceList.innerHTML = filtered.map(grievance => {
+                const grievanceId = escapeHTML(grievance.grievance_id);
+                const status = grievance.status || "Pending";
+                const severity = grievance.severity || "Low";
+
+                const locationType =
+                    grievance.location_type === "common_area"
+                        ? "Common Area"
+                        : "Room";
+
+                const locationDetails =
+                    grievance.location_details ||
+                    (grievance.location_type === "common_area"
+                        ? "Common Area"
+                        : "Room");
+
+                const locationInfo = [
+                    locationDetails,
+                    grievance.block ? `Block: ${grievance.block}` : "",
+                    grievance.floor ? `Floor: ${grievance.floor}` : "",
+                    grievance.room_no ? `Room: ${grievance.room_no}` : ""
+                ].filter(Boolean).join(" | ");
+
+                return `
+                    <div class="grievance-card">
+
+                        <div class="card-top">
+                            <div>
+                                <h3>
+                                    ${escapeHTML(grievance.issue_category || "Student Complaint")}
+                                </h3>
+
+                                <div class="submitted-info">
+                                    Complaint ID: ${grievanceId}
+                                </div>
+                            </div>
+
+                            <div class="badges">
+                                <span class="badge ${getSeverityClass(severity)}">
+                                    ${escapeHTML(severity)} Severity
+                                </span>
+
+                                <span class="badge ${getStatusClass(status)}">
+                                    ${escapeHTML(status)}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="details-grid">
+
+                            <div class="detail-item">
+                                <strong>Student Name:</strong><br>
+                                ${escapeHTML(grievance.submitted_by_name || "Not available")}
+                            </div>
+
+                            <div class="detail-item">
+                                <strong>Student Roll Number:</strong><br>
+                                ${escapeHTML(grievance.submitted_by_id || "Not available")}
+                            </div>
+
+                            <div class="detail-item">
+                                <strong>Location Type:</strong><br>
+                                ${escapeHTML(locationType)}
+                            </div>
+
+                            <div class="detail-item">
+                                <strong>Location Details:</strong><br>
+                                ${escapeHTML(locationInfo || "Not available")}
+                            </div>
+
+                            <div class="detail-item">
+                                <strong>Amenity:</strong><br>
+                                ${escapeHTML(grievance.amenity || "Not specified")}
+                            </div>
+
+                            <div class="detail-item">
+                                <strong>Submitted On:</strong><br>
+                                ${formatDate(grievance.submitted_at)}
+                            </div>
+
+                            <div class="detail-item">
+                                <strong>Inspection Date:</strong><br>
+                                ${formatDate(grievance.inspection_date)}
+                            </div>
+
+                        </div>
+
+                        <div class="description-box">
+                            <strong>Complaint Description</strong>
+                            ${escapeHTML(grievance.description || "No description provided.")}
+                        </div>
+
+                        <div class="card-bottom">
+
+                            <div class="submitted-info">
+                                <i class="fa-regular fa-clock"></i>
+                                Review and update the complaint status.
+                            </div>
+
+                            <div class="status-control">
+
+                                <label for="status-${grievanceId}">
+                                    Update Status:
+                                </label>
+
+                                <select id="status-${grievanceId}">
+                                    <option value="Pending"
+                                        ${status === "Pending" ? "selected" : ""}>
+                                        Pending
+                                    </option>
+
+                                    <option value="In Progress"
+                                        ${status === "In Progress" ? "selected" : ""}>
+                                        In Progress
+                                    </option>
+
+                                    <option value="Resolved"
+                                        ${status === "Resolved" ? "selected" : ""}>
+                                        Resolved
+                                    </option>
+                                </select>
+
+                                <button
+                                    class="update-btn"
+                                    data-id="${grievanceId}"
+                                    onclick="updateGrievanceStatus(this.dataset.id)">
+                                    <i class="fa-solid fa-check"></i> Update
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+                `;
+            }).join("");
+        }
+
+        async function updateGrievanceStatus(grievanceId) {
+            const select = document.getElementById(`status-${grievanceId}`);
+            const button = document.querySelector(
+                `.update-btn[data-id="${CSS.escape(grievanceId)}"]`
+            );
+
+            if (!select || !button) return;
+
+            const newStatus = select.value;
+
+            const originalGrievance = allGrievances.find(
+                g => String(g.grievance_id) === String(grievanceId)
+            );
+
+            if (!originalGrievance) {
+                showToast("Grievance not found.", true);
+                return;
+            }
+
+            if (originalGrievance.status === newStatus) {
+                showToast("This grievance already has that status.");
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = "Updating...";
+
+            try {
+                const response = await fetch(
+                    `${apiBase}/api/grievances/${encodeURIComponent(grievanceId)}/status`,
+                    {
+                        method: "PATCH",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            status: newStatus
+                        })
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(
+                        result.message || "Unable to update grievance status."
+                    );
+                }
+
+                showToast("Grievance status updated successfully!");
+
+                await loadGrievances();
+
+            } catch (error) {
+                console.error("Status update error:", error);
+                showToast(error.message || "Status update failed.", true);
+
+                button.disabled = false;
+                button.innerHTML =
+                    '<i class="fa-solid fa-check"></i> Update';
+            }
+        }
+
+        statusFilter.addEventListener("change", displayGrievances);
+        severityFilter.addEventListener("change", displayGrievances);
+
+        document.getElementById("refreshBtn").addEventListener(
+            "click",
+            loadGrievances
+        );
+
+        // Load grievances when the page opens
+        loadGrievances();
+    </script>
+
+</body>
+</html>

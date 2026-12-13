@@ -1,0 +1,214 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grievance Entry | HostelERP Warden Portal</title>
+
+  <link rel="stylesheet" href="warden_dashboard.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    .feature-form {
+      display: grid;
+      gap: 15px;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 15px;
+    }
+
+    .feature-field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .feature-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .feature-field input,
+    .feature-field select,
+    .feature-field textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1px solid rgba(11,61,145,.18);
+      border-radius: 10px;
+      background: var(--white);
+      color: var(--text-main);
+      font: inherit;
+    }
+
+    .feature-field textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    @media(max-width:700px) {
+      .feature-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app-shell">
+
+    <div id="sidebar-root"></div>
+
+    <div class="main-content">
+
+      <div id="topbar-root"></div>
+
+      <main class="page">
+
+        <div class="breadcrumb">
+          <a href="warden_dashboard.html">Dashboard</a>
+          <i class="fa-solid fa-chevron-right"></i>
+          Grievance Entry
+        </div>
+
+        <div class="greeting-banner">
+          <div>
+            <h2>Grievance Entry</h2>
+            <p>Record damaged or missing room amenities found during inspection.</p>
+          </div>
+
+          <i class="fa-solid fa-triangle-exclamation greet-icon"></i>
+        </div>
+
+        <section class="card panel">
+
+          <div class="panel-title">
+            <span>Room inspection issue</span>
+          </div>
+
+          <form id="grievanceForm" class="feature-form">
+
+            <div class="feature-grid">
+
+              <div class="feature-field">
+                <label for="roomNo">Room number</label>
+                <select id="roomNo" required>
+                  <option value="">Loading rooms...</option>
+                </select>
+              </div>
+
+              <div class="feature-field">
+                <label for="block">Block</label>
+                <input id="block" readonly required>
+              </div>
+
+              <div class="feature-field">
+                <label for="floor">Floor</label>
+                <input id="floor" readonly required>
+              </div>
+
+              <!-- Category -->
+              <div class="feature-field">
+                <label for="issueCategory">Category</label>
+                <select id="issueCategory" required>
+                  <option value="">Select category</option>
+                  <option value="Electricity">Electricity</option>
+                  <option value="Plumbing">Plumbing</option>
+                  <option value="Furniture">Furniture</option>
+                  <option value="Cleaning">Cleaning</option>
+                  <option value="Internet">Internet</option>
+                </select>
+              </div>
+
+              <!-- Related Item -->
+              <div class="feature-field">
+                <label for="amenity">Related Item</label>
+                <select id="amenity" required disabled>
+                  <option value="">Select a category first</option>
+                </select>
+              </div>
+
+              <!-- Other Item Input -->
+              <div class="feature-field"
+                   id="otherAmenityField"
+                   style="display: none;">
+
+                <label for="otherAmenity">Specify Other Item</label>
+
+                <input
+                  type="text"
+                  id="otherAmenity"
+                  placeholder="Please specify the item"
+                >
+
+              </div>
+
+              <!-- Severity -->
+              <div class="feature-field">
+                <label for="severity">Severity</label>
+
+                <select id="severity" required>
+                  <option value="">Select severity</option>
+                  <option>Low</option>
+                  <option>Medium</option>
+                  <option>High</option>
+                </select>
+              </div>
+
+              <!-- Inspection Date -->
+              <div class="feature-field">
+                <label for="inspectionDate">Date of inspection</label>
+
+                <input
+                  id="inspectionDate"
+                  type="date"
+                  required
+                >
+              </div>
+
+            </div>
+
+            <!-- Description -->
+            <div class="feature-field">
+              <label for="description">
+                Description of damage or issue
+              </label>
+
+              <textarea
+                id="description"
+                required
+                placeholder="Describe the damage or missing facility"
+              ></textarea>
+            </div>
+
+            <!-- Submit -->
+            <button
+              class="btn btn-primary"
+              id="submitGrievance"
+              type="submit"
+            >
+              <i class="fa-solid fa-paper-plane"></i>
+              Submit Grievance
+            </button>
+
+          </form>
+
+        </section>
+
+      </main>
+
+    </div>
+
+  </div>
+
+  <script src="students.js"></script>
+  <script src="warden_dashboard.js"></script>
+  <script src="warden-grievances.js"></script>
+
+</body>
+</html>

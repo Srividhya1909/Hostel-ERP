@@ -1,0 +1,505 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | HostelERP Warden Portal</title>
+  <link rel="stylesheet" href="warden_dashboard.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    .alerts-panel {
+      margin-top: 22px;
+    }
+
+    .alerts-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .alerts-heading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 19px;
+      font-weight: 600;
+    }
+
+    .alerts-count {
+      background: #fee2e2;
+      color: #b91c1c;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .alert-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .alert-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 15px;
+      border: 1px solid #e5e7eb;
+      border-left: 4px solid #f59e0b;
+      border-radius: 9px;
+      background: #fff;
+    }
+
+    .alert-item.unread {
+      border-left-color: #dc2626;
+      background: #fffafa;
+    }
+
+    .alert-icon {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: #fff1f2;
+      color: #dc2626;
+    }
+
+    .alert-details {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .alert-details h4 {
+      margin: 0 0 5px;
+      font-size: 14px;
+    }
+
+    .alert-details p {
+      margin: 0 0 6px;
+      color: #64748b;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .alert-time {
+      color: #94a3b8;
+      font-size: 11px;
+    }
+
+    .alert-empty {
+      text-align: center;
+      padding: 28px 12px;
+      color: #64748b;
+    }
+
+    .alert-empty i {
+      font-size: 25px;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .alert-refresh {
+      border: 0;
+      background: transparent;
+      color: #2563eb;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    body.dark .alert-item {
+      background: #1e293b;
+      border-color: #334155;
+    }
+
+    body.dark .alert-item.unread {
+      background: #2b2028;
+    }
+
+    body.dark .alert-details p,
+    body.dark .alert-empty {
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="app-shell">
+    <div id="sidebar-root"></div>
+
+    <div class="main-content">
+      <div id="topbar-root"></div>
+
+      <main class="page">
+
+        <div class="greeting-banner">
+          <div>
+            <h2 id="greetingText">Good Morning, Warden</h2>
+            <p>Here's what's happening across the hostel today.</p>
+          </div>
+          <i class="fa-solid fa-building-user greet-icon"></i>
+        </div>
+
+        <div class="stat-grid">
+
+          <div class="stat-card" onclick="location.href='students.html'">
+            <div class="stat-icon blue"><i class="fa-solid fa-users"></i></div>
+            <div class="stat-info">
+              <h3 id="statTotal">0</h3>
+              <p>Total Students</p>
+            </div>
+            <i class="fa-solid fa-arrow-up-right-from-square stat-arrow"></i>
+          </div>
+
+          <div class="stat-card" onclick="location.href='students.html'">
+            <div class="stat-icon blue"><i class="fa-solid fa-bed"></i></div>
+            <div class="stat-info">
+              <h3 id="statAllocated">0</h3>
+              <p>Allocated Students</p>
+            </div>
+            <i class="fa-solid fa-arrow-up-right-from-square stat-arrow"></i>
+          </div>
+
+          <div class="stat-card" onclick="location.href='pending-requests.html'">
+            <div class="stat-icon amber"><i class="fa-solid fa-hourglass-half"></i></div>
+            <div class="stat-info">
+              <h3 id="statPending">0</h3>
+              <p>Pending Requests</p>
+            </div>
+            <i class="fa-solid fa-arrow-up-right-from-square stat-arrow"></i>
+          </div>
+
+          <div class="stat-card" onclick="location.href='notifications.html'">
+            <div class="stat-icon red"><i class="fa-solid fa-bell"></i></div>
+            <div class="stat-info">
+              <h3 id="statNotif">0</h3>
+              <p>Notifications</p>
+            </div>
+            <i class="fa-solid fa-arrow-up-right-from-square stat-arrow"></i>
+          </div>
+
+        </div>
+
+        <!-- ALERTS SECTION -->
+
+        <div class="card panel alerts-panel">
+
+          <div class="alerts-header">
+            <div class="alerts-heading">
+              <i class="fa-solid fa-bell" style="color:#dc2626;"></i>
+              <span>Alerts</span>
+              <span class="alerts-count" id="dashboardAlertCount">0 New</span>
+            </div>
+
+            <button class="alert-refresh" type="button" onclick="loadDashboardAlerts()">
+              <i class="fa-solid fa-rotate"></i> Refresh
+            </button>
+          </div>
+
+          <div class="alert-list" id="dashboardAlertList">
+            <div class="alert-empty">
+              <i class="fa-solid fa-spinner fa-spin"></i>
+              Loading alerts...
+            </div>
+          </div>
+
+        </div>
+
+        <!-- QUICK ACTIONS -->
+
+        <div class="dashboard-grid" style="grid-template-columns: 1fr;">
+          <div class="card panel">
+            <div class="panel-title"><span>Quick Actions</span></div>
+
+            <div style="display:flex; flex-direction:column; gap:10px;">
+
+              <a href="outpass-requests.html" class="btn btn-outline" style="justify-content:flex-start;">
+                <i class="fa-solid fa-door-open"></i> Review Outpasses
+              </a>
+
+              <a href="leave-requests.html" class="btn btn-outline" style="justify-content:flex-start;">
+                <i class="fa-solid fa-calendar-days"></i> Review Leaves
+              </a>
+
+              <a href="registration-requests.html" class="btn btn-outline" style="justify-content:flex-start;">
+                <i class="fa-solid fa-user-plus"></i> Review Registrations
+              </a>
+
+              <a href="room-allocation.html" class="btn btn-outline" style="justify-content:flex-start;">
+                <i class="fa-solid fa-key"></i> Room Allocation
+              </a>
+
+              <a href="warden-room-transfer.html" class="btn btn-outline" style="justify-content:flex-start;">
+                <i class="fa-solid fa-right-left"></i> Room Transfer
+              </a>
+
+              <!-- EXISTING WARDEN GRIEVANCE ENTRY -->
+
+              <a href="warden-grievances.html" class="btn btn-outline" style="justify-content:flex-start;">
+                <i class="fa-solid fa-triangle-exclamation"></i> Grievance Entry
+              </a>
+
+              <!-- NEW STUDENT GRIEVANCE MANAGEMENT -->
+
+              <a href="view-grievances.html" class="btn btn-outline" style="justify-content:flex-start;">
+                <i class="fa-solid fa-clipboard-list"></i> View Student Grievances
+              </a>
+
+              <a href="profile.html" class="btn btn-outline" style="justify-content:flex-start;">
+                <i class="fa-solid fa-id-badge"></i> My Profile
+              </a>
+
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="students.js"></script>
+  <script src="registrations.js"></script>
+  <script src="warden_dashboard.js"></script>
+
+  <script>
+    initShell("dashboard", { showSearch: false });
+
+    const apiBase = (window.location.port === "3000") ? "" : "http://localhost:3000";
+
+    async function renderDashboard() {
+
+      if (
+        typeof getGreeting === "function" &&
+        typeof WARDEN !== "undefined" &&
+        WARDEN.name
+      ) {
+        document.getElementById("greetingText").textContent =
+          `${getGreeting()}, ${WARDEN.name.split(" ")[0]}`;
+      }
+
+      try {
+        const res = await fetch(`${apiBase}/api/wardens/dashboard-stats`);
+        const data = await res.json();
+
+        if (data.success && data.stats) {
+          document.getElementById("statTotal").textContent = data.stats.totalStudents ?? 0;
+          document.getElementById("statAllocated").textContent = data.stats.allocatedStudents ?? 0;
+          document.getElementById("statPending").textContent = data.stats.pendingRequests ?? 0;
+          document.getElementById("statNotif").textContent = data.stats.unreadNotifications ?? 0;
+          return;
+        }
+
+      } catch (e) {
+        console.warn("Dashboard stats API unavailable. Trying fallback:", e);
+      }
+
+      try {
+        const [students, registrations, notifications, leavesRes, outpassesRes] =
+          await Promise.all([
+            fetchStudentsFromBackend(),
+            fetchRegistrationsFromBackend(),
+            fetchNotificationsFromBackend(),
+            fetch(`${apiBase}/api/leave`).then(r => r.json()).catch(() => ({ leaves: [] })),
+            fetch(`${apiBase}/api/outpass`).then(r => r.json()).catch(() => ({ outpasses: [] }))
+          ]);
+
+        const leaves = leavesRes.leaves || [];
+        const outpasses = outpassesRes.outpasses || [];
+
+        document.getElementById("statTotal").textContent =
+          (students || []).filter(s => String(s.status).toLowerCase() === "approved").length;
+
+        document.getElementById("statAllocated").textContent =
+          (students || []).filter(s =>
+            String(s.status || "").trim().toLowerCase() === "approved" &&
+            String(s.room || "").trim() !== "" &&
+            String(s.room || "").trim().toLowerCase() !== "not allocated"
+          ).length;
+
+        const pendingRegs = (registrations || []).filter(r =>
+          String(r.status).toLowerCase() === "pending"
+        ).length;
+
+        const pendingLeaves = leaves.filter(l =>
+          String(l.status).toLowerCase() === "pending"
+        ).length;
+
+        const pendingOutpasses = outpasses.filter(o =>
+          String(o.status).toLowerCase() === "pending"
+        ).length;
+
+        document.getElementById("statPending").textContent =
+          pendingRegs + pendingLeaves + pendingOutpasses;
+
+        document.getElementById("statNotif").textContent =
+          (notifications || []).filter(n =>
+            String(n.read).toLowerCase() !== "true"
+          ).length;
+
+      } catch (err) {
+        console.error("Dashboard fallback render error:", err);
+      }
+    }
+
+    function escapeAlertText(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    function getAlertIcon(notification) {
+      const title = String(notification.title || "").toLowerCase();
+      const text = String(notification.text || "").toLowerCase();
+
+      if (title.includes("outpass") || text.includes("outpass")) {
+        return "fa-door-open";
+      }
+
+      if (
+        title.includes("leave") ||
+        title.includes("early return") ||
+        text.includes("leave")
+      ) {
+        return "fa-calendar-days";
+      }
+
+      if (
+        title.includes("postpon") ||
+        title.includes("prepon")
+      ) {
+        return "fa-calendar-check";
+      }
+
+      if (title.includes("grievance") || text.includes("grievance")) {
+        return "fa-clipboard-list";
+      }
+
+      return "fa-triangle-exclamation";
+    }
+
+    function formatAlertTime(value) {
+      if (!value) return "Time unavailable";
+
+      const date = new Date(value);
+
+      if (Number.isNaN(date.getTime())) return "Time unavailable";
+
+      return date.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    async function loadDashboardAlerts() {
+
+      const alertList = document.getElementById("dashboardAlertList");
+      const alertCount = document.getElementById("dashboardAlertCount");
+
+      try {
+
+        const response = await fetch(
+          `${apiBase}/api/notifications?audience=warden`
+        );
+
+        if (!response.ok) {
+          throw new Error("Could not fetch Warden alerts");
+        }
+
+        const data = await response.json();
+
+        const notifications = Array.isArray(data.notifications)
+          ? data.notifications
+          : [];
+
+        const unreadCount = notifications.filter(n =>
+          String(n.read || "false").toLowerCase() !== "true"
+        ).length;
+
+        alertCount.textContent = `${unreadCount} New`;
+
+        if (notifications.length === 0) {
+          alertList.innerHTML = `
+            <div class="alert-empty">
+              <i class="fa-regular fa-bell-slash"></i>
+              <p>No alerts right now.</p>
+            </div>
+          `;
+          return;
+        }
+
+        alertList.innerHTML = notifications.map(notification => {
+
+          const title = escapeAlertText(
+            notification.title || "Hostel Alert"
+          );
+
+          const message = escapeAlertText(
+            notification.text || ""
+          );
+
+          const time = escapeAlertText(
+            formatAlertTime(notification.time)
+          );
+
+          const isUnread =
+            String(notification.read || "false").toLowerCase() !== "true";
+
+          const icon = getAlertIcon(notification);
+
+          return `
+            <div class="alert-item ${isUnread ? "unread" : ""}">
+              <div class="alert-icon">
+                <i class="fa-solid ${icon}"></i>
+              </div>
+
+              <div class="alert-details">
+                <h4>${title}</h4>
+                <p>${message}</p>
+                <span class="alert-time">${time}</span>
+              </div>
+
+              ${isUnread ? '<span class="alerts-count">New</span>' : ""}
+            </div>
+          `;
+
+        }).join("");
+
+      } catch (error) {
+
+        console.error("Dashboard alerts error:", error);
+
+        alertList.innerHTML = `
+          <div class="alert-empty">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            <p>Unable to load alerts. Please try again.</p>
+          </div>
+        `;
+      }
+    }
+
+    renderDashboard();
+    loadDashboardAlerts();
+
+    setInterval(loadDashboardAlerts, 15000);
+
+  </script>
+
+</body>
+</html>

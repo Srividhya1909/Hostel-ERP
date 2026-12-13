@@ -1,0 +1,339 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Leave Form</title>
+
+<link rel="stylesheet" href="dashboard.css">
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+</head>
+
+<body>
+
+<div class="main-content">
+
+    <div class="welcome">
+        <h2>Leave Application</h2>
+        <p>Submit your hostel leave request.</p>
+    </div>
+
+    <!-- ================================= -->
+    <!-- NORMAL LEAVE APPLICATION -->
+    <!-- ================================= -->
+
+    <div class="card">
+
+        <div class="form-alert" id="leaveAlert"></div>
+
+        <label>Student Name</label>
+        <input type="text" class="textbox" id="leaveStudentName" placeholder="Enter your name">
+
+        <br><br>
+
+        <label>Roll Number</label>
+        <input type="text" class="textbox" id="leaveRollNumber" placeholder="Enter Roll Number">
+
+        <br><br>
+
+        <label>Room Number</label>
+        <input type="text" class="textbox" id="leaveRoomNumber" placeholder="Enter Room Number">
+
+        <br><br>
+
+        <label>From Date</label>
+        <input
+            type="text"
+            class="textbox"
+            id="fromDate"
+            placeholder="Select From Date"
+            readonly
+        >
+
+        <br><br>
+
+        <label>To Date</label>
+        <input
+            type="text"
+            class="textbox"
+            id="toDate"
+            placeholder="Select To Date"
+            readonly
+        >
+
+        <br><br>
+
+        <label>Reason</label>
+        <textarea
+            rows="5"
+            class="textbox"
+            id="leaveReason"
+            placeholder="Reason for Leave"
+        ></textarea>
+
+        <br><br>
+
+        <div class="form-group">
+            <label for="proof">Upload Proof</label><br>
+            <input
+                type="file"
+                id="proof"
+                name="proof"
+                accept=".jpg,.jpeg,.png,.pdf"
+            >
+        </div>
+
+        <br>
+
+        <button type="button" id="leaveSubmitBtn">
+            Apply Leave
+        </button>
+
+    </div>
+
+
+    <!-- ================================= -->
+    <!-- LEAVE EXTENSION REQUEST -->
+    <!-- ================================= -->
+
+    <div class="card" id="leaveExtensionCard" style="margin-top:25px;">
+
+        <div class="welcome">
+            <h2>Leave Extension Request</h2>
+            <p>
+                Need more time away from the hostel?
+                Request an extension for an already approved leave.
+            </p>
+        </div>
+
+        <div class="form-alert" id="extensionAlert"></div>
+
+        <label for="extensionLeaveSelect">Select Approved Leave</label>
+
+        <select class="textbox" id="extensionLeaveSelect">
+            <option value="">Loading your approved leaves...</option>
+        </select>
+
+        <br><br>
+
+        <label for="currentReturnDate">Current Return Date</label>
+
+        <input
+            type="text"
+            class="textbox"
+            id="currentReturnDate"
+            placeholder="Current approved return date"
+            readonly
+        >
+
+        <br><br>
+
+        <label for="extensionReturnDate">New Return Date</label>
+
+        <input
+            type="text"
+            class="textbox"
+            id="extensionReturnDate"
+            placeholder="Select your new return date"
+            readonly
+        >
+
+        <br><br>
+
+        <label for="extensionReason">Emergency Reason</label>
+
+        <textarea
+            rows="5"
+            class="textbox"
+            id="extensionReason"
+            placeholder="Explain why you need to extend your leave..."
+        ></textarea>
+
+        <br><br>
+
+        <button type="button" id="extensionSubmitBtn">
+            Request Leave Extension
+        </button>
+
+        <p style="font-size:13px;color:#666;margin-top:12px;">
+            Your extension will take effect only after Warden approval.
+        </p>
+
+    </div>
+
+
+    <!-- ================================= -->
+    <!-- EARLY RETURN NOTIFICATION -->
+    <!-- ================================= -->
+
+    <div class="card" id="earlyReturnCard" style="margin-top:25px;">
+
+        <div class="welcome">
+            <h2>Early Return Notification</h2>
+
+            <p>
+                Returning to the hostel earlier than your approved
+                leave date? Inform your warden.
+            </p>
+        </div>
+
+        <div class="form-alert" id="earlyReturnAlert"></div>
+
+        <label for="earlyReturnLeaveSelect">
+            Select Approved Leave
+        </label>
+
+        <select class="textbox" id="earlyReturnLeaveSelect">
+
+            <option value="">
+                Loading your approved leaves...
+            </option>
+
+        </select>
+
+        <br><br>
+
+        <label for="earlyCurrentReturnDate">
+            Current Return Date
+        </label>
+
+        <input
+            type="text"
+            class="textbox"
+            id="earlyCurrentReturnDate"
+            placeholder="Current approved return date"
+            readonly
+        >
+
+        <br><br>
+
+        <label for="earlyNewReturnDate">
+            New Return Date
+        </label>
+
+        <input
+            type="text"
+            class="textbox"
+            id="earlyNewReturnDate"
+            placeholder="Select your earlier return date"
+            readonly
+        >
+
+        <br><br>
+
+        <label for="earlyReturnTime">
+            Expected Arrival Time
+        </label>
+
+        <input
+            type="time"
+            class="textbox"
+            id="earlyReturnTime"
+        >
+
+        <br><br>
+
+        <label for="earlyReturnReason">
+            Additional Information (Optional)
+        </label>
+
+        <textarea
+            rows="4"
+            class="textbox"
+            id="earlyReturnReason"
+            placeholder="Any additional information for the warden..."
+        ></textarea>
+
+        <br><br>
+
+        <button type="button" id="earlyReturnSubmitBtn">
+            Notify Warden
+        </button>
+
+        <p style="font-size:13px;color:#666;margin-top:12px;">
+            Your warden will receive a notification about your earlier return.
+        </p>
+
+    </div>
+
+
+    <!-- BACK TO DASHBOARD -->
+
+    <a href="dashboard.html" class="back-to-dashboard">
+        &larr; Back to Dashboard
+    </a>
+
+</div>
+
+
+<!-- ================================= -->
+<!-- DATE PICKER CONFIGURATION -->
+<!-- ================================= -->
+
+<script>
+
+    // Normal leave dates
+
+    flatpickr("#fromDate", {
+
+        dateFormat: "d-m-Y",
+        minDate: "today",
+        allowInput: false,
+        clickOpens: true
+
+    });
+
+
+    const tomorrow = new Date();
+
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+
+    flatpickr("#toDate", {
+
+        dateFormat: "d-m-Y",
+        minDate: tomorrow,
+        allowInput: false,
+        clickOpens: true
+
+    });
+
+
+    // Early return date picker
+
+    flatpickr("#earlyNewReturnDate", {
+
+        dateFormat: "d-m-Y",
+        minDate: "today",
+        allowInput: false,
+        clickOpens: true
+
+    });
+
+
+</script>
+
+
+<!-- ================================= -->
+<!-- EXISTING JAVASCRIPT FILES -->
+<!-- ================================= -->
+
+<script src="students.js"></script>
+
+<script src="registrations.js"></script>
+
+<script src="student.js"></script>
+
+
+</body>
+</html>
