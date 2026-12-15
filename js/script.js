@@ -278,6 +278,7 @@ function handleStudentRegistration() {
   const name = document.getElementById("regName").value.trim();
   const dept = document.getElementById("regDept").value;
   const year = document.getElementById("regYear").value;
+  const gender = document.getElementById("regGender").value;
   const phone = document.getElementById("regStudentContact").value.trim();
   const email = document.getElementById("regEmail").value.trim();
   const parentPhone = document.getElementById("regParentContact").value.trim();
@@ -351,6 +352,7 @@ function handleStudentRegistration() {
 
       dept: dept,
       year: year,
+      gender: gender,
       phone: phone,
       email: email,
       parentPhone: parentPhone,
@@ -773,13 +775,11 @@ function prefillStudentRegistration() {
    Init on load — each page calls only what it needs
    --------------------------------------------------------- */
 document.addEventListener("DOMContentLoaded", () => {
-  initRoleCards();
-  initPasswordToggles();
-  initPassportPhotoPreview();
-  initForgotPassword();
-  initStudentVerification();
-  prefillStudentRegistration();
-  initStudentCsvAutocomplete();
+ initRoleCards();
+ initPasswordToggles();
+ initPassportPhotoPreview();
+ initForgotPassword();
+ initStudentVerification();
 
 
   const wardenLoginForm = document.getElementById("wardenLoginForm");

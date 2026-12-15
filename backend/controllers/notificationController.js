@@ -1,7 +1,7 @@
 const path = require("path");
 const { readCSV, writeCSV } = require("../services/csvService");
 const { notificationHeaders } = require("../services/dbInit");
-
+const { getHostelStudentIds, notificationVisibleToHostel } = require("../middleware/wardenHostelAccess");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
 
 // GET /api/notifications
@@ -9,7 +9,8 @@ const getNotifications = async (req, res) => {
     try {
         const { audience, roll, read } = req.query;
         let notifs = await readCSV(notifCsv);
-
+        const hostelIds = await getHostelStudentIds(req);
+        notifs = notifs.filter(n => notificationVisibleToHostel(n, hostelIds));
         if (audience) {
             notifs = notifs.filter(n => String(n.audience || "").toLowerCase() === audience.toLowerCase());
         }
@@ -77,11 +78,11 @@ const createNotification = async (req, res) => {
 // PATCH /api/notifications/:id/read
 const markAsRead = async (req, res) => {
     try {
-        const { id } = req.params;
         const notifs = await readCSV(notifCsv);
+        const hostelIds = await getHostelStudentIds(req);
         const idx = notifs.findIndex(n => String(n.id) === String(id));
 
-        if (idx !== -1) {
+        if (idx !== -1 && notificationVisibleToHostel(notifs[idx], hostelIds)) {
             notifs[idx].read = "true";
             await writeCSV(notifCsv, notificationHeaders, notifs);
         }
@@ -101,8 +102,10 @@ const markAllAsRead = async (req, res) => {
     try {
         const { audience, roll } = req.body;
         let notifs = await readCSV(notifCsv);
+        const hostelIds = await getHostelStudentIds(req);
 
         notifs = notifs.map(n => {
+            if (!notificationVisibleToHostel(n, hostelIds)) return n;
             if (audience && String(n.audience).toLowerCase() !== audience.toLowerCase()) return n;
             if (roll && String(n.roll).toLowerCase() !== roll.toLowerCase()) return n;
             return { ...n, read: "true" };

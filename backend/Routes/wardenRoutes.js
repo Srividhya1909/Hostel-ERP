@@ -1,7 +1,7 @@
 
 const express = require("express");
 const router = express.Router();
-
+const { requireWardenHostel } = require("../middleware/wardenHostelAccess");
 const {
     registerWarden,
     loginWarden,
@@ -32,8 +32,8 @@ router.post("/reset-password", completeWardenPasswordReset);
 router.post("/grievances", submitWardenGrievance);
 
 // Dashboard statistics
-router.get("/dashboard-stats", getDashboardStats);
-router.get("/stats", getDashboardStats);
+router.get("/dashboard-stats", requireWardenHostel, getDashboardStats);
+router.get("/stats", requireWardenHostel, getDashboardStats);
 
 // Warden profile routes
 router.get("/profile/:employee_id", getWardenProfile);

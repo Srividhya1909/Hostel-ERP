@@ -22,7 +22,7 @@ const {
 } = require("../services/qrService");
 
 const qrTokenStore = require("../services/qrTokenStore");
-
+const { filterRowsByHostel } = require("../middleware/wardenHostelAccess");
 const outpassCsv = path.join(__dirname, "../database/outpass_requests.csv");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
 const studentsCsv = path.join(__dirname, "../database/students.csv");
@@ -630,9 +630,9 @@ const getAllOutpasses = async (req, res) => {
         const { status, student_id, q } = req.query;
 
         let outpasses = await readCSV(outpassCsv);
+        outpasses = await filterRowsByHostel(req, outpasses);
 
-        if (status) {
-            outpasses = outpasses.filter(o =>
+        if (status) { outpasses.filter(o =>
                 String(o.status || "").toLowerCase() ===
                 status.toLowerCase()
             );
@@ -681,7 +681,7 @@ const getPendingOutpasses = async (req, res) => {
     try {
         await checkLateOutpassAlerts();
 
-        const outpasses = await readCSV(outpassCsv);
+        const outpasses = await filterRowsByHostel(req, await readCSV(outpassCsv));
 
         const pending = outpasses.filter(o =>
             String(o.status || "").toLowerCase() === "pending"
@@ -786,9 +786,18 @@ const updateOutpassStatus = async (req, res) => {
             });
         }
 
+                if (!(await filterRowsByHostel(req, [outpasses[idx]])).length) {
+            return res.status(403).json({
+                success: false,
+                message: "This request does not belong to your hostel."
+            });
+        }
+
         const normStatus =
             status.charAt(0).toUpperCase() +
             status.slice(1).toLowerCase();
+
+        outpasses[idx].status = normStatus;
 
         outpasses[idx].status = normStatus;
         outpasses[idx].approved_by = approved_by || "Warden";

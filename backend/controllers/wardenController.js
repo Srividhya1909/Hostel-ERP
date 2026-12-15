@@ -2,7 +2,7 @@ const path = require("path");
 const bcrypt = require("bcrypt");
 const { readCSV, appendCSV, writeCSV } = require("../services/csvService");
 const { createWardenSessionToken, SESSION_TTL_SECONDS } = require("../services/wardenSession");
-
+const { notificationVisibleToHostel } = require("../middleware/wardenHostelAccess");
 const csvFile = path.join(__dirname, "../database/warden.csv");
 
 const header = [
@@ -226,10 +226,12 @@ const getWardenProfile = async (req, res) => {
             );
         }
 
-        // Default fallback to first warden if no specific match
-        if (!warden && wardens.length > 0) {
-            warden = wardens[0];
-        }
+       if (!empId) {
+    return res.status(400).json({
+        success: false,
+        message: "Warden employee ID is required."
+    });
+}
 
         if (!warden) {
             return res.status(404).json({ success: false, message: "Warden profile not found." });
@@ -248,8 +250,7 @@ const getWardenProfile = async (req, res) => {
 const updateWardenProfile = async (req, res) => {
     try {
         const empId = String(req.params.employee_id || req.body.employee_id || req.query.employee_id || "").trim().toLowerCase();
-        const { full_name, name, email, phone_no, phone, shift, Shift, department, dept, address } = req.body;
-
+        const { full_name, name, email, phone_no, phone, shift, Shift, address } = req.body;
         const wardens = await readCSV(csvFile);
 
         let index = -1;
@@ -261,10 +262,12 @@ const updateWardenProfile = async (req, res) => {
             );
         }
 
-        // Fallback to first warden if empty id and wardens exist
-        if (index === -1 && wardens.length > 0) {
-            index = 0;
-        }
+        if (!empId) {
+    return res.status(400).json({
+        success: false,
+        message: "Warden employee ID is required."
+    });
+}
 
         if (index === -1) {
             return res.status(404).json({ success: false, message: "Warden not found." });
@@ -274,14 +277,12 @@ const updateWardenProfile = async (req, res) => {
         const newEmail = email !== undefined ? email : wardens[index].email;
         const newPhone = phone_no !== undefined ? phone_no : (phone !== undefined ? phone : wardens[index].phone_no);
         const newShift = shift !== undefined ? shift : (Shift !== undefined ? Shift : (wardens[index].shift || wardens[index].Shift || "Shift 1"));
-        const newDept = department !== undefined ? department : (dept !== undefined ? dept : wardens[index].department);
         const newAddress = address !== undefined ? address : (wardens[index].address || "");
 
         wardens[index].full_name = newName || "";
         wardens[index].email = newEmail || "";
         wardens[index].phone_no = newPhone || "";
         wardens[index].shift = newShift || "Shift 1";
-        wardens[index].department = newDept || "";
         wardens[index].address = newAddress || "";
         wardens[index].status = wardens[index].status || "Active";
         wardens[index].created_at = wardens[index].created_at || "";
@@ -300,7 +301,10 @@ const updateWardenProfile = async (req, res) => {
             password: w.password || "",
             id_proof: w.id_proof || "",
             created_at: w.created_at || "",
-            status: w.status || "Active"
+            status: w.status || "Active",
+            approved_by: w.approved_by || "",
+            approved_date: w.approved_date || "",
+            rejection_reason: w.rejection_reason || ""
         }));
 
         await writeCSV(csvFile, header, cleanWardens);
@@ -332,23 +336,58 @@ const getDashboardStats = async (req, res) => {
             readCSV(outpassCsv),
             readCSV(notifCsv)
         ]);
+        const allowedGender = req.wardenAllowedGender;
+        
+        const hostelStudents = students.filter(s =>
+    String(s.gender || "").trim().toLowerCase() === allowedGender.toLowerCase()
+);
+        const hostelStudentIds = new Set();
 
-        const totalStudents = students.filter(s => String(s.status || "").trim().toLowerCase() === "approved").length;
-        const allocatedStudents = students.filter(s =>
-            String(s.status || "").trim().toLowerCase() === "approved" &&
-            String(s.room_no || "").trim() !== "" &&
-            String(s.room_no || "").trim().toLowerCase() !== "not allocated"
-        ).length;
-        const pendingRegistrations = students.filter(s => String(s.status || "").trim().toLowerCase() === "pending").length;
-        const pendingLeaves = leaves.filter(l => String(l.status || "").trim().toLowerCase() === "pending").length;
-        const pendingOutpasses = outpasses.filter(o => String(o.status || "").trim().toLowerCase() === "pending").length;
+hostelStudents.forEach(s => {
+    if (s.admission_no) {
+        hostelStudentIds.add(String(s.admission_no).trim().toLowerCase());
+    }
+    if (s.roll_no) {
+        hostelStudentIds.add(String(s.roll_no).trim().toLowerCase());
+    }
+});
+
+const hostelLeaves = leaves.filter(l => {
+    const studentId = String(l.student_id || "").trim().toLowerCase();
+    const rollNo = String(l.roll_no || "").trim().toLowerCase();
+
+    return hostelStudentIds.has(studentId) || hostelStudentIds.has(rollNo);
+});
+const hostelOutpasses = outpasses.filter(o => {
+    const studentId = String(o.student_id || "").trim().toLowerCase();
+    const rollNo = String(o.roll_no || "").trim().toLowerCase();
+
+    return hostelStudentIds.has(studentId) || hostelStudentIds.has(rollNo);
+});
+
+        const totalStudents = hostelStudents.filter(s =>
+    String(s.status || "").trim().toLowerCase() === "approved"
+).length;
+        const allocatedStudents = hostelStudents.filter(s =>
+    String(s.status || "").trim().toLowerCase() === "approved" &&
+    String(s.room_no || "").trim() !== "" &&
+    String(s.room_no || "").trim().toLowerCase() !== "not allocated"
+).length;
+        const pendingRegistrations = hostelStudents.filter(s =>
+    String(s.status || "").trim().toLowerCase() === "pending"
+).length;
+        const pendingLeaves = hostelLeaves.filter(l =>
+    String(l.status || "").trim().toLowerCase() === "pending"
+).length;
+        const pendingOutpasses = hostelOutpasses.filter(o =>
+    String(o.status || "").trim().toLowerCase() === "pending"
+).length;
         const pendingRequests = pendingRegistrations + pendingLeaves + pendingOutpasses;
 
-        const unreadNotifications = notifs.filter(n =>
+                const unreadNotifications = notifs.filter(n =>
             String(n.read || "").trim().toLowerCase() === "false" &&
-            (String(n.audience || "").trim().toLowerCase() === "warden" || !n.audience || String(n.audience).toLowerCase() === "all")
+            notificationVisibleToHostel(n, hostelStudentIds)
         ).length;
-
         return res.status(200).json({
             success: true,
             stats: {

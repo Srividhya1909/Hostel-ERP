@@ -500,7 +500,11 @@
             `;
 
             try {
-                const response = await fetch(`${apiBase}/api/grievances`);
+                const response = await fetch(`${apiBase}/api/grievances`, {
+                    headers: {
+                        "Authorization": `Bearer ${sessionStorage.getItem("wardenAuthToken")}`
+                    }
+                });
 
                 if (!response.ok) {
                     throw new Error("Unable to fetch grievances.");
@@ -734,7 +738,8 @@
                     {
                         method: "PATCH",
                         headers: {
-                            "Content-Type": "application/json"
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${sessionStorage.getItem("wardenAuthToken")}`
                         },
                         body: JSON.stringify({
                             status: newStatus

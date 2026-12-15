@@ -16,6 +16,7 @@ const {
 } = require("../services/dbInit");
 
 const roomsCsv = path.join(__dirname, "../database/rooms.csv");
+const studentsCsv = path.join(__dirname, "../database/students.csv");
 
 const allowedStatuses = [
     "Pending",
@@ -172,15 +173,33 @@ async function getGrievances(req, res) {
             );
         });
 
-        studentGrievances.sort((a, b) =>
+                studentGrievances.sort((a, b) =>
             clean(b.submitted_at).localeCompare(
                 clean(a.submitted_at)
             )
         );
 
+        // Restrict Warden to students of their own hostel
+        let visibleGrievances = studentGrievances;
+        if (req.wardenAllowedGender) {
+            const students = await readCSV(studentsCsv);
+            const allowed = req.wardenAllowedGender.toLowerCase();
+            const allowedIds = new Set();
+            students.forEach(s => {
+                if (clean(s.gender).toLowerCase() === allowed) {
+                    [s.admission_no, s.roll_no].forEach(v => {
+                        if (clean(v)) allowedIds.add(clean(v).toLowerCase());
+                    });
+                }
+            });
+            visibleGrievances = studentGrievances.filter(g =>
+                allowedIds.has(clean(g.submitted_by_id).toLowerCase())
+            );
+        }
+
         return res.status(200).json({
             success: true,
-            grievances: studentGrievances
+            grievances: visibleGrievances
         });
 
     } catch (error) {
@@ -229,11 +248,19 @@ async function updateGrievanceStatus(req, res) {
             grievance.submitted_by_id
         ).toUpperCase();
 
-        if (!submittedById || submittedById.startsWith("WRD")) {
-            return res.status(403).json({
-                success: false,
-                message: "This is not a student grievance."
-            });
+                // The student must belong to this Warden's hostel
+        if (req.wardenAllowedGender) {
+            const students = await readCSV(studentsCsv);
+            const student = students.find(s =>
+                clean(s.admission_no).toLowerCase() === submittedById.toLowerCase() ||
+                clean(s.roll_no).toLowerCase() === submittedById.toLowerCase()
+            );
+            if (!student || clean(student.gender).toLowerCase() !== req.wardenAllowedGender.toLowerCase()) {
+                return res.status(403).json({
+                    success: false,
+                    message: "This grievance does not belong to your hostel."
+                });
+            }
         }
 
         grievances[index].status = newStatus;

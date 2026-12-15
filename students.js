@@ -6,6 +6,15 @@
 
 const STU_API_BASE = (window.location.port === "3000") ? "" : "http://localhost:3000";
 
+function wardenFetch(url, options = {}) {
+  const token = sessionStorage.getItem("wardenAuthToken");
+  if (!token) return fetch(url, options);
+  return fetch(url, {
+    ...options,
+    headers: { ...(options.headers || {}), "Authorization": `Bearer ${token}` }
+  });
+}
+
 let backendStudents = [];
 let backendNotifications = [];
 
@@ -31,7 +40,13 @@ function fmtTime(d) {
 /* ---------- Persistence / API Layer ---------- */
 async function fetchStudentsFromBackend() {
   try {
-    const res = await fetch(`${STU_API_BASE}/api/students`);
+    const wardenToken = sessionStorage.getItem("wardenAuthToken");
+
+    const res = wardenToken
+      ? await fetch(`${STU_API_BASE}/api/students/warden-list`, {
+          headers: { "Authorization": `Bearer ${wardenToken}` }
+        })
+      : await fetch(`${STU_API_BASE}/api/students`);
     const data = await res.json();
     if (!res.ok || !data.success) {
       throw new Error(data.message || "Failed to load students");
@@ -42,6 +57,7 @@ async function fetchStudentsFromBackend() {
       admissionNo: s.admission_no || "",
       roll: s.roll_no || s.admission_no || "",
       name: s.full_name || "",
+      gender: s.gender || "",
       email: s.email || "",
       phone: s.phone_no || "",
       dept: s.department || "",
@@ -68,7 +84,7 @@ async function fetchStudentsFromBackend() {
 
 async function fetchNotificationsFromBackend() {
   try {
-    const res = await fetch(`${STU_API_BASE}/api/notifications?audience=warden`);
+        const res = await wardenFetch(`${STU_API_BASE}/api/notifications?audience=warden`);
     const data = await res.json();
     if (!res.ok || !data.success) {
       throw new Error(data.message || "Failed to load notifications");
@@ -101,7 +117,7 @@ function getNotifications() {
 
 async function markNotificationRead(id) {
   try {
-    await fetch(`${STU_API_BASE}/api/notifications/${id}/read`, { method: "PATCH" });
+            await wardenFetch(`${STU_API_BASE}/api/notifications/${id}/read`, { method: "PATCH" });
     const idx = backendNotifications.findIndex((n) => n.id === id);
     if (idx !== -1) {
       backendNotifications[idx].read = true;
@@ -113,7 +129,7 @@ async function markNotificationRead(id) {
 
 async function markAllNotificationsRead() {
   try {
-    await fetch(`${STU_API_BASE}/api/notifications/read-all`, {
+       await wardenFetch(`${STU_API_BASE}/api/notifications/read-all`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ audience: "warden" })

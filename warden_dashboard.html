@@ -288,7 +288,10 @@
       }
 
       try {
-        const res = await fetch(`${apiBase}/api/wardens/dashboard-stats`);
+                const dashboardToken = sessionStorage.getItem("wardenAuthToken");
+        const res = await fetch(`${apiBase}/api/wardens/dashboard-stats`, {
+          headers: { "Authorization": `Bearer ${dashboardToken}` }
+        });
         const data = await res.json();
 
         if (data.success && data.stats) {
@@ -309,8 +312,8 @@
             fetchStudentsFromBackend(),
             fetchRegistrationsFromBackend(),
             fetchNotificationsFromBackend(),
-            fetch(`${apiBase}/api/leave`).then(r => r.json()).catch(() => ({ leaves: [] })),
-            fetch(`${apiBase}/api/outpass`).then(r => r.json()).catch(() => ({ outpasses: [] }))
+            wardenFetch(`${apiBase}/api/leave`).then(r => r.json()).catch(() => ({ leaves: [] })),
+            wardenFetch(`${apiBase}/api/outpass`).then(r => r.json()).catch(() => ({ outpasses: [] }))
           ]);
 
         const leaves = leavesRes.leaves || [];
@@ -414,7 +417,7 @@
 
       try {
 
-        const response = await fetch(
+        const response = await wardenFetch(
           `${apiBase}/api/notifications?audience=warden`
         );
 

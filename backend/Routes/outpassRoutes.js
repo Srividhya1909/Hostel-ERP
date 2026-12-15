@@ -29,11 +29,12 @@ const {
     getStudentOutpasses,
     updateOutpassStatus
 } = require("../controllers/outpassController");
+const { optionalWardenHostel } = require("../middleware/wardenHostelAccess");
 
 router.post("/", upload.single("proof"), applyOutpass);
-router.get("/pending", getPendingOutpasses);
+router.get("/pending", optionalWardenHostel, getPendingOutpasses);
 router.get("/student/:id", getStudentOutpasses);
-router.get("/", getAllOutpasses);
-router.patch("/:id", updateOutpassStatus);
+router.get("/", optionalWardenHostel, getAllOutpasses);
+router.patch("/:id", optionalWardenHostel, updateOutpassStatus);
 
 module.exports = router;

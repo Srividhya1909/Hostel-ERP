@@ -289,7 +289,7 @@
 
       try {
 
-        const res = await fetch(`${LEAVE_API_BASE}/api/leave`);
+                const res = await wardenFetch(`${LEAVE_API_BASE}/api/leave`);
 
         const data = await res.json();
 
@@ -611,7 +611,7 @@ function renderExtensions() {
 
           try {
 
-            const res = await fetch(
+            const res = await wardenFetch(
               `${LEAVE_API_BASE}/api/leave/${id}`,
               {
                 method: "PATCH",
@@ -765,7 +765,7 @@ function renderExtensions() {
 
           try {
 
-            const res = await fetch(
+            const res = await wardenFetch(
               `${LEAVE_API_BASE}/api/leave/${s.id}`,
               {
                 method: "PATCH",
@@ -933,7 +933,7 @@ function viewExtensionDetails(id) {
 
           try {
 
-            const res = await fetch(
+                        const res = await wardenFetch(
               `${LEAVE_API_BASE}/api/leave/${id}/extension`,
               {
                 method: "PATCH",
@@ -1010,7 +1010,7 @@ function viewExtensionDetails(id) {
 
       try {
 
-        const res = await fetch(
+        const res = await wardenFetch(
           `${LEAVE_API_BASE}/api/leave/${id}/extension`,
           {
             method: "PATCH",
