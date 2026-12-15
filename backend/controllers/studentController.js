@@ -2,6 +2,7 @@ const path = require("path");
 const bcrypt = require("bcrypt");
 const { sendStudentApprovalEmail } = require("../services/emailService");
 const { readCSV, appendCSV, writeCSV } = require("../services/csvService");
+const { studentBelongsToWardenHostel } = require("../middleware/wardenHostelAccess");
 
 const csvFile = path.join(__dirname, "../database/students.csv");
 const regCsvFile = path.join(__dirname, "../database/registrations.csv");
@@ -10,6 +11,7 @@ const header = [
     { id: "admission_no", title: "admission_no" },
     { id: "roll_no", title: "roll_no" },
     { id: "full_name", title: "full_name" },
+    { id: "gender", title: "gender" },
     { id: "email", title: "email" },
     { id: "phone_no", title: "phone_no" },
     { id: "department", title: "department" },
@@ -43,6 +45,13 @@ const getAllStudents = async (req, res) => {
         let students = await readCSV(csvFile);
 
         let filtered = students.map(({ password, ...s }) => s);
+        // Restrict Warden student list to their assigned hostel
+if (req.wardenAllowedGender) {
+    filtered = filtered.filter(s =>
+        String(s.gender || "").trim().toLowerCase() ===
+        req.wardenAllowedGender.toLowerCase()
+    );
+}
 
         if (status) {
             filtered = filtered.filter(s => String(s.status || "").toLowerCase() === status.toLowerCase());
@@ -105,6 +114,15 @@ const registerStudent = async (req, res) => {
     try {
         const students = await readCSV(csvFile);
         const student = req.body;
+
+        const allowedGenders = ["Male", "Female"];
+
+if (!allowedGenders.includes(String(student.gender || "").trim())) {
+    return res.status(400).json({
+        success: false,
+        message: "Please select a valid gender."
+    });
+}
 
         // Uploaded file paths supplied by multer middleware
         student.id_proof = req.files?.idProof?.[0]?.filename || req.body.id_proof || "";
@@ -233,6 +251,7 @@ const loginStudent = async (req, res) => {
                 admission_no: student.admission_no,
                 roll_no: student.roll_no,
                 full_name: student.full_name,
+                gender: student.gender || "",
                 email: student.email,
                 phone_no: student.phone_no,
                 department: student.department,
@@ -319,8 +338,16 @@ const searchStudentsByName = async (req, res) => {
 
 const getStudentRegistrations = async (req, res) => {
     try {
-        const students = await readCSV(csvFile);
-        const safeStudents = students.map(({ password, ...student }) => student);
+                const students = await readCSV(csvFile);
+        let safeStudents = students.map(({ password, ...student }) => student);
+
+        // Restrict Warden registration list to their assigned hostel
+        if (req.wardenAllowedGender) {
+            safeStudents = safeStudents.filter(s =>
+                String(s.gender || "").trim().toLowerCase() ===
+                req.wardenAllowedGender.toLowerCase()
+            );
+        }
 
         return res.status(200).json({
             success: true,
@@ -355,6 +382,12 @@ const approveStudent = async (req, res) => {
                 message: "Student not found."
             });
         }
+                if (!studentBelongsToWardenHostel(req, students[index])) {
+            return res.status(403).json({
+                success: false,
+                message: "This student does not belong to your hostel."
+            });
+        }
 
         students[index].status = "Approved";
 
@@ -366,7 +399,7 @@ const approveStudent = async (req, res) => {
             students[index].room_no = room_no;
         }
 
-        students[index].approved_by = approved_by || "Warden";
+        students[index].approved_by = req.warden?.employee_id || approved_by || "Warden";
         students[index].approved_date = new Date().toLocaleDateString("en-IN");
         students[index].rejection_reason = "";
 
@@ -418,6 +451,12 @@ const rejectStudent = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Student not found."
+            });
+        }
+                if (!studentBelongsToWardenHostel(req, students[index])) {
+            return res.status(403).json({
+                success: false,
+                message: "This student does not belong to your hostel."
             });
         }
 

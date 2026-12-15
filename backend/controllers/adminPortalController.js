@@ -198,6 +198,16 @@ async function decideWardenApproval(req, res) {
         message: `This registration has already been processed (current status: ${wardenState(warden)}).`
       });
     }
+    if (decision === 'approve') {
+    const hostel = String(warden.department || '').trim();
+
+    if (!['Boys Hostel', 'Girls Hostel'].includes(hostel)) {
+        return res.status(400).json({
+            success: false,
+            message: 'Please assign this Warden to Boys Hostel or Girls Hostel before approval.'
+        });
+    }
+}
 
     warden.status = decision === 'approve' ? 'Active' : 'Rejected';
     warden.approved_by = (req.admin && (req.admin.admin_id || req.admin.full_name)) || 'Admin';

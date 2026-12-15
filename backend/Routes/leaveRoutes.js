@@ -47,7 +47,7 @@ const {
     requestLeaveExtension,
     reviewLeaveExtension
 } = require("../controllers/leaveController");
-
+const { optionalWardenHostel } = require("../middleware/wardenHostelAccess");
 // =====================================================
 // APPLY FOR LEAVE
 // =====================================================
@@ -59,17 +59,17 @@ router.post("/", upload.single("proof"), applyLeave);
 // GET LEAVE REQUESTS
 // =====================================================
 
-router.get("/pending", getPendingLeaves);
+router.get("/pending", optionalWardenHostel, getPendingLeaves);
 
 router.get("/student/:id", getStudentLeaves);
 
-router.get("/", getAllLeaves);
+router.get("/", optionalWardenHostel, getAllLeaves);
 
 // =====================================================
 // APPROVE / REJECT LEAVE
 // =====================================================
 
-router.patch("/:id", updateLeaveStatus);
+router.patch("/:id", optionalWardenHostel, updateLeaveStatus);
 
 // =====================================================
 // LEAVE EXTENSION
@@ -77,7 +77,7 @@ router.patch("/:id", updateLeaveStatus);
 
 router.post("/:id/extension", requestLeaveExtension);
 
-router.patch("/:id/extension", reviewLeaveExtension);
+router.patch("/:id/extension", optionalWardenHostel, reviewLeaveExtension);
 
 // =====================================================
 // EXPORT

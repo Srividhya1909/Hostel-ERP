@@ -1,0 +1,106 @@
+
+const { requireWarden } = require("../services/wardenSession");
+const path = require("path");
+const { readCSV } = require("../services/csvService");
+const studentsCsvPath = path.join(__dirname, "../database/students.csv");
+// Determines which student gender this Warden can access.
+function getAllowedGender(department) {
+    const hostel = String(department || "").trim().toLowerCase();
+
+    if (hostel === "boys hostel") {
+        return "Male";
+    }
+
+    if (hostel === "girls hostel") {
+        return "Female";
+    }
+
+    return null;
+}
+
+// Authenticate Warden and validate permanent hostel assignment.
+async function requireWardenHostel(req, res, next) {
+    return requireWarden(req, res, () => {
+        const allowedGender = getAllowedGender(req.warden.department);
+
+        if (!allowedGender) {
+            return res.status(403).json({
+                success: false,
+                message: "Your account does not have a valid hostel assignment. Contact Admin."
+            });
+        }
+
+        req.wardenAllowedGender = allowedGender;
+
+        next();
+    });
+}
+
+// For routes shared by Admin and Warden: if a Warden token is sent, enforce
+// hostel rules; if no token is sent, continue as before (Admin).
+function optionalWardenHostel(req, res, next) {
+    if (!req.headers.authorization) return next();
+    return requireWardenHostel(req, res, next);
+}
+
+// True for Admin (no restriction) or when the student's gender matches the Warden's hostel.
+function studentBelongsToWardenHostel(req, student) {
+    if (!req.wardenAllowedGender) return true;
+    return String(student.gender || "").trim().toLowerCase() ===
+        req.wardenAllowedGender.toLowerCase();
+}
+
+// Set of admission_no / roll_no (lowercase) of students in the Warden's hostel.
+// Returns null for Admin (no restriction).
+async function getHostelStudentIds(req) {
+    if (!req.wardenAllowedGender) return null;
+    const students = await readCSV(studentsCsvPath);
+    const allowed = req.wardenAllowedGender.toLowerCase();
+    const ids = new Set();
+    students.forEach(s => {
+        if (String(s.gender || "").trim().toLowerCase() === allowed) {
+            [s.admission_no, s.roll_no].forEach(v => {
+                const id = String(v || "").trim().toLowerCase();
+                if (id) ids.add(id);
+            });
+        }
+    });
+    return ids;
+}
+
+// Keeps only leave/outpass rows whose student is in the Warden's hostel. Admin: unchanged.
+async function filterRowsByHostel(req, rows) {
+    const ids = await getHostelStudentIds(req);
+    if (!ids) return rows;
+    return rows.filter(r =>
+        ids.has(String(r.student_id || "").trim().toLowerCase()) ||
+        ids.has(String(r.roll_no || "").trim().toLowerCase())
+    );
+}
+
+// Which student a notification is about: the roll column, else "(ID)" inside the text.
+function notificationStudentId(n) {
+    const roll = String(n.roll || "").trim().toLowerCase();
+    if (roll) return roll;
+    const m = String(n.text || "").match(/\(([A-Za-z0-9]+)[,)]/);
+    return m ? m[1].toLowerCase() : "";
+}
+
+// Can this Warden see this notification? (ids = result of getHostelStudentIds)
+function notificationVisibleToHostel(n, ids) {
+    if (!ids) return true; // Admin / student requests
+    const audience = String(n.audience || "").trim().toLowerCase();
+    if (audience !== "warden" && audience !== "all") return false;
+    const sid = notificationStudentId(n);
+    return sid ? ids.has(sid) : true; // general notices (no student) stay visible
+}
+
+module.exports = {
+    requireWardenHostel,
+    optionalWardenHostel,
+    studentBelongsToWardenHostel,
+    getAllowedGender,
+    getHostelStudentIds,
+    filterRowsByHostel,
+    notificationVisibleToHostel
+};

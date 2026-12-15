@@ -7,14 +7,15 @@ const {
     getGrievances,
     updateGrievanceStatus
 } = require("../controllers/grievanceController");
+const { requireWardenHostel } = require("../middleware/wardenHostelAccess");
 
 // Student submits a grievance
 router.post("/", submitGrievance);
 
-// Warden and Admin view grievances
-router.get("/", getGrievances);
+// Warden views grievances of their own hostel only
+router.get("/", requireWardenHostel, getGrievances);
 
-// Warden updates a particular grievance status
-router.patch("/:grievance_id/status", updateGrievanceStatus);
+// Warden updates a grievance status (own hostel only)
+router.patch("/:grievance_id/status", requireWardenHostel, updateGrievanceStatus);
 
 module.exports = router;

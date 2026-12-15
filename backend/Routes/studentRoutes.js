@@ -1,4 +1,5 @@
 const express = require("express");
+const { requireWardenHostel, optionalWardenHostel } = require("../middleware/wardenHostelAccess");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
@@ -78,12 +79,15 @@ router.post(
 router.post("/login", loginStudent);
 
 // Student actions
-router.patch("/:admission_no/approve", approveStudent);
-router.patch("/:admission_no/reject", rejectStudent);
+router.patch("/:admission_no/approve", optionalWardenHostel, approveStudent);
+router.patch("/:admission_no/reject", optionalWardenHostel, rejectStudent);
 router.delete("/:admission_no/vacate", vacateStudent);
 
 // General collection & parameterized student ID
 router.get("/", getAllStudents);
+// Warden-only student list with hostel isolation
+router.get("/warden-list", requireWardenHostel, getAllStudents);
+router.get("/warden-registrations", requireWardenHostel, getStudentRegistrations);
 router.get("/:id", getStudentById);
 
 module.exports = router;

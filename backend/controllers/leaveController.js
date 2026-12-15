@@ -10,7 +10,7 @@ const { leaveHeaders, notificationHeaders } = require("../services/dbInit");
 
 const { buildQrPayload, generateQrDataUrl } = require("../services/qrService");
 const qrTokenStore = require("../services/qrTokenStore");
-
+const { filterRowsByHostel } = require("../middleware/wardenHostelAccess");
 const leaveCsv = path.join(__dirname, "../database/leave_requests.csv");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
 const studentsCsv = path.join(__dirname, "../database/students.csv");
@@ -184,6 +184,7 @@ const getAllLeaves = async (req, res) => {
         const { status, student_id, q } = req.query;
 
         let leaves = await readCSV(leaveCsv);
+        leaves = await filterRowsByHostel(req, leaves);
 
         if (status) {
             leaves = leaves.filter(l =>
@@ -232,7 +233,7 @@ const getAllLeaves = async (req, res) => {
 
 const getPendingLeaves = async (req, res) => {
     try {
-        const leaves = await readCSV(leaveCsv);
+        const leaves = await filterRowsByHostel(req, await readCSV(leaveCsv));
 
         const pending = leaves.filter(l =>
             String(l.status || "").toLowerCase() === "pending"
@@ -321,7 +322,12 @@ const updateLeaveStatus = async (req, res) => {
                 message: "Leave request not found."
             });
         }
-
+        if (!(await filterRowsByHostel(req, [leaves[idx]])).length) {
+            return res.status(403).json({
+                success: false,
+                message: "This request does not belong to your hostel."
+            });
+        }
         const normStatus =
             status.charAt(0).toUpperCase() +
             status.slice(1).toLowerCase();
@@ -699,6 +705,13 @@ const reviewLeaveExtension = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Leave request not found."
+            });
+        }
+
+                if (!(await filterRowsByHostel(req, [leaves[idx]])).length) {
+            return res.status(403).json({
+                success: false,
+                message: "This request does not belong to your hostel."
             });
         }
 

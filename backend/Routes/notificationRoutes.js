@@ -7,10 +7,11 @@ const {
     markAsRead,
     markAllAsRead
 } = require("../controllers/notificationController");
+const { optionalWardenHostel } = require("../middleware/wardenHostelAccess");
 
-router.get("/", getNotifications);
+router.get("/", optionalWardenHostel, getNotifications);
 router.post("/", createNotification);
-router.patch("/read-all", markAllAsRead);
-router.patch("/:id/read", markAsRead);
+router.patch("/read-all", optionalWardenHostel, markAllAsRead);
+router.patch("/:id/read", optionalWardenHostel, markAsRead);
 
 module.exports = router;

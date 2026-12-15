@@ -281,7 +281,7 @@
          */
 
         const response =
-          await fetch(
+          await wardenFetch(
             `${API_BASE}/outpass`
           );
 
@@ -1103,7 +1103,7 @@
 
 
         const response =
-          await fetch(
+          await wardenFetch(
             `${API_BASE}/outpass/${encodeURIComponent(id)}`,
             {
               method: "PATCH",
@@ -1427,7 +1427,7 @@
       try {
 
         const response =
-          await fetch(
+          await wardenFetch(
             `${API_BASE}/outpass/${encodeURIComponent(id)}`,
             {
               method: "PATCH",

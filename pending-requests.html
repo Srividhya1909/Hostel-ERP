@@ -176,9 +176,9 @@
 
       try {
         const [outpassRes, leaveRes, regRes] = await Promise.all([
-          fetch(`${API_BASE}/api/outpass/pending`).then(r => r.json()).catch(() => ({ outpasses: [] })),
-          fetch(`${API_BASE}/api/leave/pending`).then(r => r.json()).catch(() => ({ leaves: [] })),
-          fetch(`${API_BASE}/api/registrations`).then(r => r.json()).catch(() => ({ students: [] }))
+                    wardenFetch(`${API_BASE}/api/outpass/pending`).then(r => r.json()).catch(() => ({ outpasses: [] })),
+          wardenFetch(`${API_BASE}/api/leave/pending`).then(r => r.json()).catch(() => ({ leaves: [] })),
+          wardenFetch(`${API_BASE}/api/students/warden-registrations`).then(r => r.json()).catch(() => ({ students: [] }))
         ]);
 
         const outpasses = (outpassRes.success && Array.isArray(outpassRes.outpasses)) ? outpassRes.outpasses : [];

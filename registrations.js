@@ -9,7 +9,12 @@ let backendRegistrations = [];
 
 async function fetchRegistrationsFromBackend() {
   try {
-    const response = await fetch(`${REG_API_BASE}/api/registrations`);
+    const regToken = sessionStorage.getItem("wardenAuthToken");
+    const response = regToken
+      ? await fetch(`${REG_API_BASE}/api/students/warden-registrations`, {
+          headers: { "Authorization": `Bearer ${regToken}` }
+        })
+      : await fetch(`${REG_API_BASE}/api/registrations`);
     const result = await response.json();
 
     if (!response.ok || !result.success) {
@@ -21,6 +26,7 @@ async function fetchRegistrationsFromBackend() {
       admissionNo: student.admission_no || "",
       roll: student.roll_no || "",
       name: student.full_name || "",
+      gender: student.gender || "",
       email: student.email || "",
       phone: student.phone_no || "",
       dept: student.department || "",
@@ -74,6 +80,7 @@ async function submitRegistration(data) {
     formData.append("admission_no", data.admissionNo || "");
     formData.append("roll_no", data.roll || "");
     formData.append("full_name", data.name || "");
+    formData.append("gender", data.gender || "");
     formData.append("email", data.email || "");
     formData.append("phone_no", data.phone || "");
     formData.append("department", data.dept || "");
@@ -131,7 +138,12 @@ async function approveSeniorRegistration(id) {
       `${REG_API_BASE}/api/students/${encodeURIComponent(admissionNo)}/approve`,
       {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(sessionStorage.getItem("wardenAuthToken")
+            ? { "Authorization": `Bearer ${sessionStorage.getItem("wardenAuthToken")}` }
+            : {})
+        },
         body: JSON.stringify({
           roll_no: reg.roll || admissionNo,
           room_no: reg.room || "",
@@ -168,7 +180,12 @@ async function rejectRegistration(id, reason) {
       `${REG_API_BASE}/api/students/${encodeURIComponent(admissionNo)}/reject`,
       {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(sessionStorage.getItem("wardenAuthToken")
+            ? { "Authorization": `Bearer ${sessionStorage.getItem("wardenAuthToken")}` }
+            : {})
+        },
         body: JSON.stringify({ reason: reason || "Rejected by Warden" })
       }
     );
