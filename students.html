@@ -8,6 +8,19 @@
   <link rel="stylesheet" href="warden_dashboard.css">
   <link rel="stylesheet" href="students.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    .form-row textarea {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid rgba(11, 61, 145, 0.12);
+      background: var(--white);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 13px;
+      resize: vertical;
+    }
+  </style>
 </head>
 
 <body>
@@ -52,6 +65,7 @@
                 <th>Department</th>
                 <th>Year</th>
                 <th>Room</th>
+                <th>Allocation Status</th>
                 <th>Phone</th>
                 <th>Actions</th>
               </tr>
@@ -68,6 +82,7 @@
 
   <script src="students.js"></script>
   <script src="registrations.js"></script>
+  <script src="rooms.js"></script>
   <script src="warden_dashboard.js"></script>
   <script>
     initShell("students", { showSearch: false });
@@ -147,10 +162,12 @@
         <td>${s.dept}</td>
         <td>${s.year}</td>
         <td>${s.room || "Not Allocated"}</td>
+        <td>${s.room && s.room !== "Not Allocated" ? '<span class="status-badge approved">Active</span>' : '<span class="status-badge pending">No Allocation</span>'}</td>
         <td>${s.phone}</td>
         <td>
           <div class="action-cell">
             <button class="btn btn-ghost icon-only" title="View profile" onclick="location.href='student-profile.html?roll=${encodeURIComponent(s.roll)}&admissionNo=${encodeURIComponent(s.admissionNo)}'"><i class="fa-solid fa-eye"></i></button>
+            ${s.room && s.room !== "Not Allocated" ? `<button class="btn btn-danger btn-sm" title="Remove room allocation" onclick="openStudentRoomRemoval('${encodeURIComponent(s.admissionNo || s.roll)}', '${encodeURIComponent(s.roll)}', '${encodeURIComponent(s.name)}', '${encodeURIComponent(s.room)}')"><i class="fa-solid fa-user-xmark"></i> Remove Room Allocation</button>` : ""}
           </div>
         </td>
       </tr>`).join("");
@@ -165,6 +182,95 @@
     [searchInput, deptFilter, yearFilter].forEach(el => {
       el.addEventListener("input", () => { currentPage = 1; render(); });
     });
+
+    function openStudentRoomRemoval(encodedStudentId, encodedRoll, encodedName, encodedRoom) {
+      const studentId = decodeURIComponent(encodedStudentId);
+      const roll = decodeURIComponent(encodedRoll);
+      const name = decodeURIComponent(encodedName);
+      const room = decodeURIComponent(encodedRoom);
+
+      openConfirmModal({
+        title: "Remove Student from Room?",
+        message: `Student Name: ${name}\nRoll Number: ${roll}\nCurrent Room: ${room}\nBlock: ${room ? room[0] : ""}`,
+        confirmLabel: "Confirm Removal",
+        confirmClass: "btn-danger",
+        onConfirm: async () => {
+          openStudentRoomRemovalReason(studentId, roll, name, room);
+        }
+      });
+    }
+
+    function openStudentRoomRemovalReason(studentId, roll, name, room) {
+      let overlay = document.getElementById("studentRoomRemovalOverlay");
+      if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "studentRoomRemovalOverlay";
+        overlay.className = "modal-overlay";
+        document.body.appendChild(overlay);
+        overlay.addEventListener("click", (event) => {
+          if (event.target === overlay) overlay.classList.remove("open");
+        });
+      }
+
+      overlay.innerHTML = `
+        <div class="modal-box" style="max-width:520px;">
+          <div class="modal-header">
+            <h3><i class="fa-solid fa-person-walking-arrow-right"></i> Removal Reason</h3>
+            <button class="modal-close" type="button" onclick="document.getElementById('studentRoomRemovalOverlay').classList.remove('open')"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="modal-body">
+            <div class="detail-grid" style="grid-template-columns:1fr 1fr 1fr; margin-top:0;">
+              <div class="d-item"><span>Student Name</span><p>${name}</p></div>
+              <div class="d-item"><span>Roll Number</span><p>${roll}</p></div>
+              <div class="d-item"><span>Allocated Room</span><p>${room}</p></div>
+            </div>
+            <div class="form-row">
+              <label for="studentRoomRemovalReason">Reason for Removal <span style="color:#dc2626;">*</span></label>
+              <textarea id="studentRoomRemovalReason" rows="4" maxlength="500" required placeholder="Enter the reason for removing this room allocation"></textarea>
+            </div>
+            <div class="validation-msg" id="studentRoomRemovalValidation"></div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-ghost" type="button" onclick="document.getElementById('studentRoomRemovalOverlay').classList.remove('open')">Cancel</button>
+            <button class="btn btn-danger" type="button" id="submitStudentRoomRemoval"><i class="fa-solid fa-user-xmark"></i> Submit Removal</button>
+          </div>
+        </div>`;
+
+      const submitButton = document.getElementById("submitStudentRoomRemoval");
+      const reasonInput = document.getElementById("studentRoomRemovalReason");
+      const validation = document.getElementById("studentRoomRemovalValidation");
+      submitButton.addEventListener("click", async () => {
+        const reason = reasonInput.value.trim();
+        if (!reason) {
+          validation.textContent = "Removal reason is required.";
+          validation.style.display = "block";
+          reasonInput.focus();
+          return;
+        }
+        submitButton.disabled = true;
+        submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Removing...';
+        try {
+          const result = await removeStudentFromRoom(room, studentId, reason);
+          overlay.classList.remove("open");
+          showToast(
+            "success",
+            "Room allocation cancelled",
+            result.notificationSent
+              ? `${name} was removed and notified.`
+              : `${name} was removed. Notifications could not be delivered.`
+          );
+          await fetchStudentsFromBackend();
+          render();
+        } catch (error) {
+          submitButton.disabled = false;
+          submitButton.innerHTML = '<i class="fa-solid fa-user-xmark"></i> Submit Removal';
+          validation.textContent = error.message;
+          validation.style.display = "block";
+        }
+      });
+      overlay.classList.add("open");
+      reasonInput.focus();
+    }
 
     /* Load students from backend first, then render */
     fetchStudentsFromBackend().then(() => render());

@@ -14,6 +14,7 @@ const NOTIFICATIONS_CSV = path.join(dbDir, "notifications.csv");
 const MOVEMENTS_CSV = path.join(dbDir, "movements.csv");
 const QR_TOKENS_CSV = path.join(dbDir, "qr_tokens.csv");
 const GRIEVANCES_CSV = path.join(dbDir, "grievances.csv");
+const ROOM_REMOVALS_CSV = path.join(dbDir, "room_removals.csv");
 
 const BLOCKS_CSV = path.join(dbDir, "blocks.csv");
 const DEPARTMENTS_CSV = path.join(dbDir, "departments.csv");
@@ -167,6 +168,20 @@ const grievanceHeaders = [
     { id: "submitted_by_name", title: "submitted_by_name" },
     { id: "submitted_by_id", title: "submitted_by_id" },
     { id: "submitted_at", title: "submitted_at" },
+    { id: "status", title: "status" }
+];
+
+const roomRemovalHeaders = [
+    { id: "removal_id", title: "removal_id" },
+    { id: "student_id", title: "student_id" },
+    { id: "roll_no", title: "roll_no" },
+    { id: "student_name", title: "student_name" },
+    { id: "room_no", title: "room_no" },
+    { id: "block", title: "block" },
+    { id: "reason", title: "reason" },
+    { id: "removed_by_id", title: "removed_by_id" },
+    { id: "removed_by_name", title: "removed_by_name" },
+    { id: "removed_at", title: "removed_at" },
     { id: "status", title: "status" }
 ];
 
@@ -399,6 +414,11 @@ async function initDB() {
         await writeCSV(GRIEVANCES_CSV, grievanceHeaders, []);
     }
 
+    // 7b. Initialize room removal history if missing
+    if (!fs.existsSync(ROOM_REMOVALS_CSV)) {
+        await writeCSV(ROOM_REMOVALS_CSV, roomRemovalHeaders, []);
+    }
+
     // 8. Admin management data
     const adminManagementHeaders = {
         blocks: [
@@ -535,6 +555,8 @@ module.exports = {
     qrTokenHeaders,
     GRIEVANCES_CSV,
     grievanceHeaders,
+    ROOM_REMOVALS_CSV,
+    roomRemovalHeaders,
     BLOCKS_CSV,
     DEPARTMENTS_CSV,
     ROLES_CSV,

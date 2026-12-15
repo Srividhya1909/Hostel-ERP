@@ -1,6 +1,6 @@
 room_id,block,floor,capacity,occupied,status,maintenance,occupants
 A101,A,1,4,0,Available,false,
-A102,A,1,4,1,Partially Filled,false,26AI015
+A102,A,1,4,0,Available,false,
 A103,A,1,4,0,Available,false,
 A104,A,1,4,0,Available,false,
 A105,A,1,4,0,Available,false,
@@ -15,8 +15,8 @@ A113,A,1,4,0,Available,false,
 A114,A,1,4,0,Available,false,
 A115,A,1,4,0,Available,false,
 A116,A,1,4,0,Available,false,
-A117,A,1,4,3,Partially Filled,false,24AI002;24AI031;24AI018
-A118,A,1,4,1,Partially Filled,false,24AI009
+A117,A,1,4,0,Available,false,
+A118,A,1,4,0,Available,false,
 A119,A,1,4,0,Available,false,
 A120,A,1,4,0,Available,false,
 A201,A,2,4,0,Available,false,
@@ -71,7 +71,7 @@ B109,B,1,4,0,Available,false,
 B110,B,1,4,0,Available,false,
 B111,B,1,4,0,Available,false,
 B112,B,1,4,0,Available,false,
-B113,B,1,4,0,Available,false,
+B113,B,1,4,1,Partially Filled,false,24AI009
 B114,B,1,4,0,Available,false,
 B115,B,1,4,0,Available,false,
 B116,B,1,4,0,Available,false,
@@ -87,7 +87,7 @@ B205,B,2,4,0,Available,false,
 B206,B,2,4,0,Available,false,
 B207,B,2,4,0,Available,false,
 B208,B,2,4,0,Available,false,
-B209,B,2,4,1,Partially Filled,false,AMJ043
+B209,B,2,4,0,Available,false,
 B210,B,2,4,0,Available,false,
 B211,B,2,4,0,Available,false,
 B212,B,2,4,0,Available,false,
@@ -96,7 +96,7 @@ B214,B,2,4,0,Available,false,
 B215,B,2,4,0,Available,false,
 B216,B,2,4,0,Available,false,
 B217,B,2,4,0,Available,false,
-B218,B,2,4,1,Partially Filled,false,24AI001
+B218,B,2,4,0,Available,false,
 B219,B,2,4,1,Partially Filled,false,26AI022
 B220,B,2,4,0,Available,false,
 B301,B,3,4,0,Available,false,

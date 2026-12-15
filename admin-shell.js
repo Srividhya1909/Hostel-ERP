@@ -26,7 +26,7 @@ const ADMIN_NAV_ITEMS = [
   { key: "security", label: "Gate Staff", icon: "fa-shield-halved", href: "admin-gate-staff.html" },
   { key: "rooms", label: "Rooms", icon: "fa-bed", href: "admin-rooms-management.html" },
   { key: "grievances", label: "Grievance Management", icon: "fa-triangle-exclamation", href: "admin-grievances.html" },
-  { key: "reports", label: "Outpass / Leave Reports", icon: "fa-chart-column", href: "admin-reports.html" },
+  { key: "reports", label: "Reports & Analytics", icon: "fa-chart-column", href: "admin-reports.html" },
   { key: "audit", label: "Audit Logs", icon: "fa-clipboard-list", href: "admin-audit-logs.html" }
 ];
 

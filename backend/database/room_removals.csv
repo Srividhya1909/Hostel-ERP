@@ -1,0 +1,10 @@
+removal_id,student_id,roll_no,student_name,room_no,block,reason,removed_by_id,removed_by_name,removed_at,status
+8,24AI001,24AI001,Srividhya,A212,A,Student left the hostel,WRD103,Karthik Raj,2026-12-15T03:19:32.423Z,Cancelled
+7,24AI001,24AI001,Srividhya,B218,B,Student voluntarily vacated the room,WRD103,Karthik Raj,2026-12-14T06:20:42.494Z,Cancelled
+6,24AI031,24AI031,Vidhya,A117,A,Student left the hostel,WRD103,Karthik Raj,2026-12-14T06:14:19.737Z,Cancelled
+5,24AI002,24AI002,Jeevika,A117,A,Student transferred to another room,WRD103,Karthik Raj,2026-12-14T06:14:04.028Z,Cancelled
+4,24AI018,24AI018,saranya,A117,A,Administrative decision,WRD103,Karthik Raj,2026-12-13T16:37:47.468Z,Cancelled
+3,26AI015,26AI015,Lavanya,A102,A,Student voluntarily vacated the room,WRD103,Karthik Raj,2026-12-13T16:37:29.724Z,Cancelled
+2,AMJ043,AMJ043,Adhik,B209,B,vacated,WRD101,Arun Kumar,2026-12-13T12:31:53.537Z,Cancelled
+1,24AI009,24AI009,janu,A118,A,not a student vacated,WRD101,Arun Kumar,2026-12-13T12:30:34.572Z,Cancelled
+,,,,,,,,,,

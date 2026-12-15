@@ -1,6 +1,12 @@
 const path = require("path");
 const { readCSV, writeCSV } = require("../services/csvService");
-const { roomHeaders, studentHeaders, notificationHeaders } = require("../services/dbInit");
+const {
+    roomHeaders,
+    studentHeaders,
+    notificationHeaders,
+    roomRemovalHeaders,
+    ROOM_REMOVALS_CSV
+} = require("../services/dbInit");
 const { sendStudentApprovalEmail } = require("../services/emailService");
 const { withLock } = require("../services/asyncLock");
 
@@ -103,12 +109,24 @@ async function getLiveRooms() {
     return { liveRooms, students, rooms };
 }
 
-async function cancelStudentRoomAllocation(studentIdentifier, roomIdentifier, removedBy = "Hostel Administration") {
+async function cancelStudentRoomAllocation(
+    studentIdentifier,
+    roomIdentifier,
+    removedBy = "Hostel Administration",
+    reason = "",
+    removedById = ""
+) {
     return withLock("room-allocation-cancel", async () => {
         const studentId = String(studentIdentifier || "").trim().toLowerCase();
         const targetRoom = String(roomIdentifier || "").trim().toUpperCase();
+        const removalReason = String(reason || "").trim();
         if (!studentId || !targetRoom) {
             const error = new Error("Student ID and Room Number are required.");
+            error.statusCode = 400;
+            throw error;
+        }
+        if (!removalReason) {
+            const error = new Error("A reason for removal is required.");
             error.statusCode = 400;
             throw error;
         }
@@ -152,8 +170,9 @@ async function cancelStudentRoomAllocation(studentIdentifier, roomIdentifier, re
         const previousStudents = students.map(record => ({ ...record }));
         const previousRegistrations = await readCSV(registrationsCsv);
         const previousRooms = rooms.map(record => ({ ...record }));
-        const previousNotifications = await readCSV(notificationsCsv);
         students[index].room_no = "";
+        const removedAt = new Date().toISOString();
+        const block = targetRoom[0] || "";
 
         try {
             await writeCSV(studentsCsv, studentHeaders, students);
@@ -170,29 +189,11 @@ async function cancelStudentRoomAllocation(studentIdentifier, roomIdentifier, re
                 occupants: room.occupants.map(occupant => occupant.roll || occupant.admissionNo).join(";")
             }));
             await writeCSV(roomsCsv, roomHeaders, updatedRooms);
-
-            const recipientRoll = String(student.roll_no || student.admission_no || "").trim();
-            const nextNotificationId = previousNotifications.reduce(
-                (max, notification) => Math.max(max, parseInt(notification.id || "0", 10) || 0),
-                0
-            ) + 1;
-            const notification = {
-                id: String(nextNotificationId),
-                type: "warning",
-                title: "Room allocation cancelled",
-                text: `Your allocation for Room ${targetRoom} was cancelled by ${removedBy}. Please contact the hostel office if you have questions.`,
-                time: new Date().toISOString(),
-                read: "false",
-                roll: recipientRoll,
-                audience: "student"
-            };
-            await writeCSV(notificationsCsv, notificationHeaders, [notification, ...previousNotifications]);
         } catch (writeError) {
             const rollbackErrors = [];
             try { await writeCSV(studentsCsv, studentHeaders, previousStudents); } catch (error) { rollbackErrors.push(error); }
             try { await writeCSV(registrationsCsv, studentHeaders, previousRegistrations); } catch (error) { rollbackErrors.push(error); }
             try { await writeCSV(roomsCsv, roomHeaders, previousRooms); } catch (error) { rollbackErrors.push(error); }
-            try { await writeCSV(notificationsCsv, notificationHeaders, previousNotifications); } catch (error) { rollbackErrors.push(error); }
             if (rollbackErrors.length) {
                 console.error("Room allocation cancellation rollback errors:", rollbackErrors);
             }
@@ -202,8 +203,73 @@ async function cancelStudentRoomAllocation(studentIdentifier, roomIdentifier, re
             throw error;
         }
 
+        let notificationSent = true;
+        try {
+            const removalHistory = await readCSV(ROOM_REMOVALS_CSV);
+            const nextRemovalId = removalHistory.reduce(
+                (max, record) => Math.max(max, parseInt(record.removal_id || "0", 10) || 0),
+                0
+            ) + 1;
+            removalHistory.unshift({
+                removal_id: String(nextRemovalId),
+                student_id: String(student.admission_no || student.roll_no || "").trim(),
+                roll_no: String(student.roll_no || student.admission_no || "").trim(),
+                student_name: String(student.full_name || "").trim(),
+                room_no: targetRoom,
+                block,
+                reason: removalReason,
+                removed_by_id: removedById,
+                removed_by_name: removedBy,
+                removed_at: removedAt,
+                status: "Cancelled"
+            });
+            await writeCSV(ROOM_REMOVALS_CSV, roomRemovalHeaders, removalHistory);
+
+            const previousNotifications = await readCSV(notificationsCsv);
+            const nextNotificationId = previousNotifications.reduce(
+                (max, notification) => Math.max(max, parseInt(notification.id || "0", 10) || 0),
+                0
+            ) + 1;
+            const recipientRoll = String(student.roll_no || student.admission_no || "").trim();
+            const studentNotification = {
+                id: String(nextNotificationId),
+                type: "warning",
+                title: "Room Allocation Removed",
+                text: `Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: ${targetRoom}. Reason for Removal: ${removalReason}. Date: ${removedAt}.`,
+                time: removedAt,
+                read: "false",
+                roll: recipientRoll,
+                audience: "student"
+            };
+            const adminNotification = {
+                id: String(nextNotificationId + 1),
+                type: "warning",
+                title: "Student Room Allocation Cancelled",
+                text: `Student Name: ${student.full_name || ""}. Roll Number: ${recipientRoll}. Previous Room Number: ${targetRoom}. Block: ${block}. Removal Reason: ${removalReason}. Removed By: ${removedBy}. Date and Time: ${removedAt}.`,
+                time: removedAt,
+                read: "false",
+                roll: "",
+                audience: "admin"
+            };
+            await writeCSV(notificationsCsv, notificationHeaders, [
+                studentNotification,
+                adminNotification,
+                ...previousNotifications
+            ]);
+        } catch (notificationError) {
+            notificationSent = false;
+            console.error("Room removal succeeded but notification/history integration failed:", notificationError.message);
+        }
+
         const { password, ...safeStudent } = students[index];
-        return { student: safeStudent, room: targetRoom, notificationSent: true };
+        return {
+            student: safeStudent,
+            room: targetRoom,
+            reason: removalReason,
+            removedAt,
+            removedBy: removedBy,
+            notificationSent
+        };
     });
 }
 
@@ -481,11 +547,15 @@ const allocateRoom = async (req, res) => {
 // POST /api/rooms/vacate
 const vacateRoom = async (req, res) => {
     try {
-        const { student_id, admission_no, roll_no } = req.body;
+        const { student_id, admission_no, roll_no, reason } = req.body;
         const targetId = String(student_id || roll_no || admission_no || "").trim().toLowerCase();
+        const removalReason = String(reason || "").trim();
 
         if (!targetId) {
             return res.status(400).json({ success: false, message: "Student ID is required." });
+        }
+        if (!removalReason) {
+            return res.status(400).json({ success: false, message: "A reason for removal is required." });
         }
 
         const { students } = await getLiveRooms();
@@ -505,7 +575,14 @@ const vacateRoom = async (req, res) => {
         if (!oldRoom || oldRoom.toLowerCase() === "not allocated") {
             return res.status(409).json({ success: false, message: "Student is not currently allocated to a room." });
         }
-        const result = await cancelStudentRoomAllocation(targetId, oldRoom, "the Warden");
+        const removedByName = String(req.warden?.full_name || req.warden?.employee_id || "Hostel Warden").trim();
+        const result = await cancelStudentRoomAllocation(
+            targetId,
+            oldRoom,
+            removedByName,
+            removalReason,
+            String(req.warden?.employee_id || "").trim()
+        );
 
         return res.status(200).json({
             success: true,
@@ -524,10 +601,24 @@ const vacateRoom = async (req, res) => {
 
 const cancelStudentRoomAllocationByWarden = async (req, res) => {
     try {
+        const reason = String(req.body?.reason || "").trim();
+        if (!reason) {
+            return res.status(400).json({
+                success: false,
+                message: "A reason for removal is required."
+            });
+        }
+        const removedByName = String(
+            req.warden.full_name ||
+            req.warden.employee_id ||
+            "Hostel Warden"
+        ).trim();
         const result = await cancelStudentRoomAllocation(
             req.params.studentId,
             req.params.roomId,
-            "the Warden"
+            removedByName,
+            reason,
+            String(req.warden.employee_id || "").trim()
         );
         return res.status(200).json({
             success: true,

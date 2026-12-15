@@ -119,7 +119,7 @@
     /* Compact reference grid of rooms with available beds */
     .mini-room-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
       gap: 10px;
     }
 
@@ -179,13 +179,14 @@
     }
 
     .room-occupant-copy {
+      flex: 1;
       min-width: 0;
     }
 
-    .room-occupant-copy strong,
-    .room-occupant-copy small {
+    .room-occupant-copy strong {
       display: block;
-      overflow-wrap: anywhere;
+      line-height: 1.4;
+      overflow-wrap: break-word;
     }
 
     .room-occupant-copy strong {
@@ -193,13 +194,17 @@
     }
 
     .room-occupant-copy small {
+      display: block;
       color: var(--text-muted);
       font-size: 10px;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
     }
 
     .room-occupant-row .btn {
       flex: 0 0 auto;
       margin: 0;
+      white-space: nowrap;
     }
 
     /* Current members list, reused inside the room details popover */
@@ -268,7 +273,8 @@
     }
 
     .form-row select,
-    .form-row input {
+    .form-row input,
+    .form-row textarea {
       width: 100%;
       padding: 10px 14px;
       border-radius: var(--radius-sm);
@@ -277,6 +283,7 @@
       color: var(--text-main);
       font-family: inherit;
       font-size: 13px;
+      resize: vertical;
     }
 
     .form-row-2 {
@@ -520,31 +527,111 @@
 
       grid.querySelectorAll(".warden-remove-student").forEach(button => {
         button.addEventListener("click", () => {
-          openConfirmModal({
-            title: "Remove student from room?",
-            message: `Remove ${button.dataset.studentName} from Room ${button.dataset.roomId}? The student will be notified.`,
-            confirmLabel: "Confirm Removal",
-            confirmClass: "btn-danger",
-            onConfirm: async () => {
-              button.disabled = true;
-              try {
-                const result = await removeStudentFromRoom(button.dataset.roomId, button.dataset.studentId);
-                showToast(
-                  "success",
-                  "Room allocation cancelled",
-                  result.message || `${button.dataset.studentName} was removed and notified.`
-                );
-                await Promise.all([fetchRoomsFromBackend(), fetchRegistrationsFromBackend()]);
-                render();
-                refreshAllocBadge();
-              } catch (error) {
-                button.disabled = false;
-                showToast("error", "Could not remove student", error.message);
-              }
-            }
-          });
+          openRoomRemovalReasonModal(button);
         });
       });
+    }
+
+    function openRoomRemovalReasonModal(button) {
+      let overlay = document.getElementById("roomRemovalReasonOverlay");
+      if (!overlay) {
+        overlay = document.createElement("div");
+        overlay.id = "roomRemovalReasonOverlay";
+        overlay.className = "modal-overlay";
+        document.body.appendChild(overlay);
+        overlay.addEventListener("click", (event) => {
+          if (event.target === overlay) overlay.classList.remove("open");
+        });
+      }
+
+      overlay.innerHTML = `
+        <div class="modal-box" style="max-width:520px;">
+          <div class="modal-header">
+            <h3><i class="fa-solid fa-person-walking-arrow-right"></i> Removal Reason</h3>
+            <button class="modal-close" type="button" onclick="document.getElementById('roomRemovalReasonOverlay').classList.remove('open')"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="modal-body">
+            <div class="detail-grid" style="grid-template-columns:1fr 1fr 1fr; margin-top:0;">
+              <div class="d-item"><span>Student Name</span><p>${escapeRoomMarkup(button.dataset.studentName)}</p></div>
+              <div class="d-item"><span>Roll Number</span><p>${escapeRoomMarkup(button.dataset.studentId)}</p></div>
+              <div class="d-item"><span>Room Number</span><p>${escapeRoomMarkup(button.dataset.roomId)}</p></div>
+            </div>
+            <div class="form-row">
+              <label for="roomRemovalReason">Purpose of Removal <span style="color:#dc2626;">*</span></label>
+              <select id="roomRemovalReason" required>
+                <option value="">Select a reason</option>
+                <option value="Student voluntarily vacated the room">Student voluntarily vacated the room</option>
+                <option value="Student transferred to another room">Student transferred to another room</option>
+                <option value="Student left the hostel">Student left the hostel</option>
+                <option value="Administrative decision">Administrative decision</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div class="form-row" id="roomRemovalOtherRow" style="display:none;">
+              <label for="roomRemovalOther">Please specify <span style="color:#dc2626;">*</span></label>
+              <textarea id="roomRemovalOther" rows="3" maxlength="500" placeholder="Enter the reason for removal"></textarea>
+            </div>
+            <div class="validation-msg" id="roomRemovalValidation"></div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-ghost" type="button" onclick="document.getElementById('roomRemovalReasonOverlay').classList.remove('open')">Cancel</button>
+            <button class="btn btn-primary" type="button" id="continueRoomRemoval">Continue</button>
+          </div>
+        </div>`;
+
+      const reasonInput = document.getElementById("roomRemovalReason");
+      const otherRow = document.getElementById("roomRemovalOtherRow");
+      const otherInput = document.getElementById("roomRemovalOther");
+      const validation = document.getElementById("roomRemovalValidation");
+      reasonInput.addEventListener("change", () => {
+        const isOther = reasonInput.value === "Other";
+        otherRow.style.display = isOther ? "block" : "none";
+        otherInput.required = isOther;
+        validation.style.display = "none";
+        if (isOther) otherInput.focus();
+      });
+
+      document.getElementById("continueRoomRemoval").addEventListener("click", () => {
+        const reason = reasonInput.value === "Other"
+          ? otherInput.value.trim()
+          : reasonInput.value.trim();
+        if (!reason) {
+          validation.textContent = reasonInput.value === "Other"
+            ? "Please specify the removal reason."
+            : "Select a reason for removal.";
+          validation.style.display = "block";
+          (reasonInput.value === "Other" ? otherInput : reasonInput).focus();
+          return;
+        }
+        overlay.classList.remove("open");
+        openConfirmModal({
+          title: "Confirm Room Allocation Removal",
+          message: `Student: ${button.dataset.studentName} (${button.dataset.studentId})\nRoom: ${button.dataset.roomId} · Block: ${button.dataset.roomId[0]}\nPurpose: ${reason}\n\nRemove this student from the room?`,
+          confirmLabel: "Confirm Removal",
+          confirmClass: "btn-danger",
+          onConfirm: () => submitRoomRemoval(button, reason)
+        });
+      });
+      overlay.classList.add("open");
+      reasonInput.focus();
+    }
+
+    async function submitRoomRemoval(button, reason) {
+      try {
+        const result = await removeStudentFromRoom(button.dataset.roomId, button.dataset.studentId, reason);
+        showToast(
+          "success",
+          "Room allocation cancelled",
+          result.notificationSent
+            ? `${button.dataset.studentName} was removed and notified.`
+            : `${button.dataset.studentName} was removed. Notifications could not be delivered.`
+        );
+        await Promise.all([fetchRoomsFromBackend(), fetchRegistrationsFromBackend()]);
+        render();
+        refreshAllocBadge();
+      } catch (error) {
+        showToast("error", "Could not remove student", error.message);
+      }
     }
 
     function render() {

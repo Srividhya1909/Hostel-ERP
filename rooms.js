@@ -121,6 +121,7 @@ async function fetchRoomsFromBackend() {
         waitingStudents: backendWaitingStudents.length
       };
     }
+    refreshAllocBadge();
     return backendRoomsList;
   } catch (err) {
     console.error("fetchRoomsFromBackend error:", err);
@@ -128,17 +129,25 @@ async function fetchRoomsFromBackend() {
   }
 }
 
-async function removeStudentFromRoom(roomId, studentId) {
+async function removeStudentFromRoom(roomId, studentId, reason) {
   const token = sessionStorage.getItem("wardenAuthToken");
   if (!token) {
     throw new Error("Your Warden session needs to be renewed. Sign out and sign in again.");
+  }
+  const removalReason = String(reason || "").trim();
+  if (!removalReason) {
+    throw new Error("A reason for removal is required.");
   }
 
   const response = await fetch(
     `${ROOMS_API_BASE}/api/rooms/${encodeURIComponent(roomId)}/allocations/${encodeURIComponent(studentId)}`,
     {
       method: "DELETE",
-      headers: { Authorization: `Bearer ${token}` }
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ reason: removalReason })
     }
   );
   const result = await response.json().catch(() => ({}));
@@ -189,6 +198,15 @@ function getUnallocatedResidents() {
     String(r.status).toLowerCase() !== "inactive" &&
     (!r.room || r.room === "Not Allocated" || r.room.trim() === "")
   );
+}
+
+function refreshAllocBadge() {
+  const count = getUnallocatedResidents().length;
+  const badge = document.getElementById("sidebarAllocBadge");
+  if (badge) {
+    badge.style.display = count > 0 ? "inline-flex" : "none";
+    badge.textContent = count > 99 ? "99+" : count;
+  }
 }
 
 function residentsOfRoom(roomId) {

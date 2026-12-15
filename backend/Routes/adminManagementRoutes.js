@@ -11,6 +11,7 @@ const {
 
 const adminCsv = path.join(__dirname,'../database/admin.csv');
 const { isStaticAdminId, staticAdminRecord } = require('../config/adminCredentials');
+const { getReport, downloadReportPdf } = require('../controllers/adminReportsController');
 async function requireAdmin(req,res,next){
   try{
     const id=String(req.headers['x-admin-id']||'').trim().toLowerCase();
@@ -31,6 +32,8 @@ router.get('/overview',overview);
 router.get('/warden-approvals',listWardenApprovals);
 router.patch('/warden-approvals/:employee_id',decideWardenApproval);
 router.get('/reports/requests',requestReport);
+router.get('/reports/data', getReport);
+router.get('/reports/pdf', downloadReportPdf);
 router.get('/grievances', getAdminGrievances);
 router.patch('/grievances/:grievance_id', adminUpdateGrievanceStatus);
 router.post('/audit/auth',authAudit);

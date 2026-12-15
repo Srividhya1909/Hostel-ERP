@@ -19,56 +19,75 @@
     <main class="page">
       <div class="breadcrumb">
         <a href="admin-dashboard.html">Dashboard</a>
-        <i class="fa-solid fa-chevron-right"></i> Outpass / Leave Reports
+        <i class="fa-solid fa-chevron-right"></i> Reports &amp; Analytics
       </div>
 
       <div class="greeting-banner">
         <div>
-          <h2 id="pageTitle">Outpass / Leave Reports</h2>
-          <p>Approved and rejected outpass and leave requests, filterable by date, type and status.</p>
+          <h2 id="pageTitle">Reports &amp; Analytics</h2>
+          <p>Generate detailed reports and PDF downloads from actual hostel records.</p>
         </div>
         <i class="fa-solid fa-chart-column greet-icon" id="pageIcon"></i>
       </div>
 
-      <div class="admin-stat-strip" id="statStrip" style="display:none"></div>
-
-      <!-- Outpass / Leave approved and rejected report -->
-      <section class="card panel" id="reportPanel" style="display:none">
+      <section class="card panel" id="analyticsPanel">
         <div class="panel-title">
-          <span>Outpass &amp; Leave Report</span>
-          <button class="btn-primary" id="reportExport"><i class="fa-solid fa-download"></i> Export CSV</button>
+          <span>Report Generator</span>
+          <div class="report-actions">
+            <button class="btn-small" id="reportExportCsv" type="button"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+            <button class="btn-primary" id="reportDownloadPdf" type="button"><i class="fa-solid fa-file-pdf"></i> Download PDF</button>
+          </div>
         </div>
 
-        <div class="filter-row">
-          <label class="muted">From <input type="date" id="reportFrom"></label>
-          <label class="muted">To <input type="date" id="reportTo"></label>
-          <select id="reportType">
-            <option value="all">Outpass &amp; Leave</option>
-            <option value="outpass">Outpass only</option>
-            <option value="leave">Leave only</option>
-          </select>
-          <select id="reportStatus">
-            <option value="all">Approved &amp; Rejected &amp; Pending</option>
-            <option value="approved">Approved only</option>
-            <option value="rejected">Rejected only</option>
-            <option value="pending">Pending only</option>
-          </select>
-          <button class="btn-primary" id="reportRun"><i class="fa-solid fa-rotate"></i> Generate</button>
+        <div class="analytics-filter-grid">
+          <label>Report category
+            <select id="reportCategory">
+              <option value="students">Student Activity Reports</option>
+              <option value="outpasses">Outpass Reports</option>
+              <option value="leaves">Leave Application Reports</option>
+              <option value="gatekeeper">Gatekeeper Activity Reports</option>
+              <option value="wardens">Warden Management Reports</option>
+              <option value="movements">Student Entry and Exit Reports</option>
+              <option value="login-history">Admin and User Login History</option>
+              <option value="summary">Complete Hostel Management Summary</option>
+            </select>
+          </label>
+          <label>Date preset
+            <select id="reportPreset">
+              <option value="all">All Dates</option>
+              <option value="today">Today</option>
+              <option value="7">Last 7 Days</option>
+              <option value="30">Last 30 Days</option>
+              <option value="180">Last 6 Months</option>
+              <option value="year">This Year</option>
+              <option value="custom">Custom Date Range</option>
+            </select>
+          </label>
+          <label>From <input type="date" id="reportFrom"></label>
+          <label>To <input type="date" id="reportTo"></label>
+          <label>Status
+            <select id="reportStatus">
+              <option value="all">All Statuses</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="pending">Pending</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </label>
+          <label id="secondaryFilterLabel">Additional filter
+            <select id="reportSecondaryFilter">
+              <option value="all">All Records</option>
+            </select>
+          </label>
+          <button class="btn-primary" id="reportGenerate" type="button"><i class="fa-solid fa-rotate"></i> Generate Report</button>
         </div>
 
-        <div class="report-split" id="reportSummary"></div>
-
-        <div class="section-heading">Request details <span class="muted" id="reportCount"></span></div>
-        <div class="table-wrap">
-          <table class="manage-table">
-            <thead>
-              <tr>
-                <th>Type</th><th>Token</th><th>Student</th><th>Roll No</th><th>Room</th>
-                <th>Period</th><th>Reason / Purpose</th><th>Status</th>
-                <th>Decided By</th><th>Decided On</th><th>Rejection Reason</th>
-              </tr>
-            </thead>
-            <tbody id="reportBody"></tbody>
+        <div class="section-heading"><span id="analyticsReportTitle">Student Activity Report</span> <span class="muted" id="analyticsReportCount"></span></div>
+        <div class="table-wrap analytics-table-wrap">
+          <table class="manage-table" id="analyticsTable">
+            <thead id="analyticsHead"></thead>
+            <tbody id="analyticsBody"></tbody>
           </table>
         </div>
       </section>
@@ -105,7 +124,6 @@
 <script src="js/script.js"></script>
 <script src="warden_dashboard.js"></script>
 <script src="admin-shell.js"></script>
-<script>window.ADMIN_SECTION = "reports";</script>
-<script src="admin-section.js"></script>
+<script src="admin-reports.js"></script>
 </body>
 </html>
