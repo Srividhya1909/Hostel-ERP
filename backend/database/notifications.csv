@@ -1,34 +1,6 @@
 id,type,title,text,time,read,roll,audience
-33,success,Student Returned to Hostel,"jeno (AMJ201, Room B101) has returned. In: 09:50 pm · Out was: 21:46",2026-12-18T16:20:24.090Z,false,AMJ201,warden
-32,success,Student Returned to Hostel,jeno has returned to the hostel. In Time: 09:50 pm · Outpass · Out Time: 21:46,2026-12-18T16:20:24.085Z,false,AMJ201,student
-31,alert,Late Outpass Return — Returned,"jeno (AMJ201, Room B101) returned late from outpass. Expected Return: 09:47 pm. Actual Return: 09:50 pm. Late By: 3 minute(s). Outpass ID: 27. Movement ID: 12.",2026-12-18T16:20:24.070Z,false,AMJ201,warden
-30,info,Student Exited Hostel,"jeno (AMJ201, Room B101) has exited the hostel. Outpass · Out: 21:46 · Expected Return: 21:47",2026-12-18T16:16:43.358Z,false,AMJ201,warden
-29,info,Student Exited Hostel,jeno has exited the hostel. Out Time: 21:46 · Outpass · Expected Return: 21:47,2026-12-18T16:16:43.346Z,false,AMJ201,student
-28,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261218-518,2026-12-18T16:16:14.537Z,false,AMJ201,student
-27,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-18T16:15:47.270Z,false,AMJ201,student
-26,info,New Outpass Request Received,jeno (AMJ201) requested outpass until 21:47. Purpose: sick,2026-12-18T16:15:47.265Z,false,AMJ201,warden
-25,alert,Outpass Rejected,Your Outpass Request was rejected: Insufficient Reason Provided,2026-12-18T16:15:17.846Z,false,AMJ201,student
-24,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-18T12:48:31.688Z,false,AMJ201,student
-23,info,New Outpass Request Received,jeno (AMJ201) requested outpass until 18:25. Purpose: sick,2026-12-18T12:48:31.684Z,false,AMJ201,warden
-21,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: A117. Reason for Removal: Student voluntarily vacated the room. Date: 2026-12-17T06:05:54.869Z.",2026-12-17T06:05:54.869Z,false,26AI022,student
-22,warning,Student Room Allocation Cancelled,Student Name: priya. Roll Number: 26AI022. Previous Room Number: A117. Block: A. Removal Reason: Student voluntarily vacated the room. Removed By: Arun Kumar. Date and Time: 2026-12-17T06:05:54.869Z.,2026-12-17T06:05:54.869Z,false,,admin
-19,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: A117. Reason for Removal: Student voluntarily vacated the room. Date: 2026-12-17T05:39:27.132Z.",2026-12-17T05:39:27.132Z,false,24AI018,student
-20,warning,Student Room Allocation Cancelled,Student Name: saranya. Roll Number: 24AI018. Previous Room Number: A117. Block: A. Removal Reason: Student voluntarily vacated the room. Removed By: Arun Kumar. Date and Time: 2026-12-17T05:39:27.132Z.,2026-12-17T05:39:27.132Z,false,,admin
-17,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: A218. Reason for Removal: Student voluntarily vacated the room. Date: 2026-12-17T05:16:50.956Z.",2026-12-17T05:16:50.956Z,false,AMJ005,student
-18,warning,Student Room Allocation Cancelled,Student Name: suresh. Roll Number: AMJ005. Previous Room Number: A218. Block: A. Removal Reason: Student voluntarily vacated the room. Removed By: Arun Kumar. Date and Time: 2026-12-17T05:16:50.956Z.,2026-12-17T05:16:50.956Z,false,,admin
-15,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: A102. Reason for Removal: Student voluntarily vacated the room. Date: 2026-12-17T05:12:20.856Z.",2026-12-17T05:12:20.856Z,false,26AI015,student
-16,warning,Student Room Allocation Cancelled,Student Name: Lavanya. Roll Number: 26AI015. Previous Room Number: A102. Block: A. Removal Reason: Student voluntarily vacated the room. Removed By: Arun Kumar. Date and Time: 2026-12-17T05:12:20.856Z.,2026-12-17T05:12:20.856Z,false,,admin
-14,success,Student Returned to Hostel,"jeno (AMJ201, Room B101) has returned. In: 06:44 am · Out was: 06:43",2026-12-17T01:14:36.610Z,false,AMJ201,warden
-13,success,Student Returned to Hostel,jeno has returned to the hostel. In Time: 06:44 am · Outpass · Out Time: 06:43,2026-12-17T01:14:36.605Z,false,AMJ201,student
-12,alert,Late Outpass Return — Returned,"jeno (AMJ201, Room B101) returned late from outpass. Expected Return: 06:44 am. Actual Return: 06:44 am. Late By: 0 minute(s). Outpass ID: 25. Movement ID: 11.",2026-12-17T01:14:36.595Z,false,AMJ201,warden
-11,info,Student Exited Hostel,"jeno (AMJ201, Room B101) has exited the hostel. Outpass · Out: 06:43 · Expected Return: 06:44",2026-12-17T01:13:28.374Z,false,AMJ201,warden
-10,info,Student Exited Hostel,jeno has exited the hostel. Out Time: 06:43 · Outpass · Expected Return: 06:44,2026-12-17T01:13:28.369Z,false,AMJ201,student
-9,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261217-314,2026-12-17T01:12:50.048Z,false,AMJ201,student
-8,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-17T01:12:30.348Z,false,AMJ201,student
-7,info,New Outpass Request Received,jeno (AMJ201) requested outpass until 06:44. Purpose: vicked,2026-12-17T01:12:30.344Z,false,AMJ201,warden
-6,success,Student Returned to Hostel,"jeno (AMJ201, Room B101) has returned. In: 06:26 am · Out was: 06:23",2026-12-17T00:56:49.594Z,false,AMJ201,warden
-5,success,Student Returned to Hostel,jeno has returned to the hostel. In Time: 06:26 am · Outpass · Out Time: 06:23,2026-12-17T00:56:49.586Z,false,AMJ201,student
-4,alert,Late Outpass Return — Returned,"jeno (AMJ201, Room B101) returned late from outpass. Expected Return: 06:25 am. Actual Return: 06:26 am. Late By: 1 minute(s). Outpass ID: 24. Movement ID: 10.",2026-12-17T00:56:49.570Z,false,AMJ201,warden
-3,info,Student Exited Hostel,"jeno (AMJ201, Room B101) has exited the hostel. Outpass · Out: 06:23 · Expected Return: 06:25",2026-12-17T00:53:48.129Z,false,AMJ201,warden
-2,info,Student Exited Hostel,jeno has exited the hostel. Out Time: 06:23 · Outpass · Expected Return: 06:25,2026-12-17T00:53:48.125Z,false,AMJ201,student
-1,alert,Late Outpass Return,janu (24AI009) has not returned to the hostel after the approved outpass deadline. Expected return: 10:16 PM on 10/12/2026. Outpass ID: 20. Movement ID: 7,2026-12-17T00:52:53.783Z,false,24AI009,warden
+5,success,Student Returned to Hostel,"jeno (AMJ201, Room B101) has returned. In: 11:03 pm · Out was: 23:01",2026-12-18T17:33:23.106Z,false,AMJ201,warden
+4,success,Student Returned to Hostel,jeno has returned to the hostel. In Time: 11:03 pm · Outpass · Out Time: 23:01,2026-12-18T17:33:23.100Z,false,AMJ201,student
+3,info,Student Exited Hostel,"jeno (AMJ201, Room B101) has exited the hostel. Outpass · Out: 23:01 · Expected Return: 23:20",2026-12-18T17:31:36.235Z,false,AMJ201,warden
+2,info,Student Exited Hostel,jeno has exited the hostel. Out Time: 23:01 · Outpass · Expected Return: 23:20,2026-12-18T17:31:36.231Z,false,AMJ201,student
+1,alert,Late Outpass Return,janu (24AI009) has not returned to the hostel after the approved outpass deadline. Expected return: 10:16 PM on 10/12/2026. Outpass ID: 20. Movement ID: 7,2026-12-18T17:31:00.387Z,false,24AI009,warden
