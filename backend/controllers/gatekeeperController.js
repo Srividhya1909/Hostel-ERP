@@ -379,6 +379,87 @@ function findMovementByMovementId(movements, movementId) {
     );
 }
 
+ 
+// ------------------------------------------------------------
+// GET LATEST MOVEMENT FOR EACH STUDENT
+// ------------------------------------------------------------
+
+function getMovementTimestamp(movement) {
+    // Prefer the actual last update time.
+    const updated = new Date(
+        movement.updated_at || movement.created_at || ""
+    );
+
+    if (!isNaN(updated.getTime())) {
+        return updated.getTime();
+    }
+
+    // Fallback for older movement records.
+    const date = parseFlexibleDate(movement.out_date);
+
+    if (!date) return 0;
+
+    let minutes = parseTimeToMinutes(
+        String(movement.status || "").toUpperCase() === "IN"
+            ? movement.in_time
+            : movement.out_time
+    );
+
+    if (minutes === null) minutes = 0;
+
+    // Handle a return after midnight.
+    if (
+        String(movement.status || "").toUpperCase() === "IN" &&
+        parseTimeToMinutes(movement.out_time) !== null &&
+        minutes <= parseTimeToMinutes(movement.out_time)
+    ) {
+        date.setDate(date.getDate() + 1);
+    }
+
+    date.setHours(
+        Math.floor(minutes / 60),
+        minutes % 60,
+        0,
+        0
+    );
+
+    return date.getTime();
+}
+
+function getLatestMovementByStudent(movements) {
+    const latestMovements = new Map();
+
+    movements.forEach(movement => {
+        const roll = String(movement.roll_no || "").trim().toLowerCase();
+        const studentId = String(movement.student_id || "").trim().toLowerCase();
+
+        const key = roll || studentId;
+
+        if (!key) return;
+
+        const existing = latestMovements.get(key);
+
+        const currentTime = getMovementTimestamp(movement);
+        const existingTime = existing
+            ? getMovementTimestamp(existing)
+            : -1;
+
+        if (
+            !existing ||
+            currentTime > existingTime ||
+            (
+                currentTime === existingTime &&
+                Number(movement.movement_id || 0) >
+                Number(existing.movement_id || 0)
+            )
+        ) {
+            latestMovements.set(key, movement);
+        }
+    });
+
+    return latestMovements;
+}
+
 // ------------------------------------------------------------
 // SHARED STUDENT-IN FUNCTION
 // ------------------------------------------------------------
@@ -399,7 +480,7 @@ async function finalizeStudentIn({
     movements[openIdx].in_time = now.toLocaleTimeString("en-IN", {
         hour: "2-digit",
         minute: "2-digit",
-        hour12: false
+        hour12: true
     });
 
     movements[openIdx].gatekeeper_in_id = gatekeeper_id || "";
@@ -1222,6 +1303,7 @@ const studentIn = async (req, res) => {
 // GET /api/gatekeeper/student/:roll
 // ------------------------------------------------------------
 
+
 const searchStudent = async (req, res) => {
     try {
         const { roll } = req.params;
@@ -1243,17 +1325,15 @@ const searchStudent = async (req, res) => {
         }
 
         const movements = await readCSV(movementsCsv);
+        const latestMovements = getLatestMovementByStudent(movements);
 
         const results = matches.slice(0, 20).map(s => {
-            const openMove = movements.find(m =>
-                (
-                    String(m.roll_no).toLowerCase() ===
-                        String(s.roll_no).toLowerCase() ||
-                    String(m.student_id).toLowerCase() ===
-                        String(s.admission_no).toLowerCase()
-                ) &&
-                String(m.status).toUpperCase() === "OUT"
-            );
+            const rollKey = String(s.roll_no || "").trim().toLowerCase();
+            const admissionKey = String(s.admission_no || "").trim().toLowerCase();
+
+            const latestMove =
+                latestMovements.get(rollKey) ||
+                latestMovements.get(admissionKey);
 
             return {
                 full_name: s.full_name,
@@ -1262,7 +1342,11 @@ const searchStudent = async (req, res) => {
                 room_no: s.room_no || "Not Allocated",
                 department: s.department || "",
                 passport_photo: s.passport_photo || "",
-                gate_status: openMove ? "OUT" : "IN"
+                gate_status:
+                    latestMove &&
+                    String(latestMove.status || "").toUpperCase() === "OUT"
+                        ? "OUT"
+                        : "IN"
             };
         });
 
@@ -1271,6 +1355,7 @@ const searchStudent = async (req, res) => {
             total: results.length,
             students: results
         });
+
     } catch (error) {
         console.error("Search student error:", error);
 
@@ -1280,6 +1365,7 @@ const searchStudent = async (req, res) => {
         });
     }
 };
+
 
 // ------------------------------------------------------------
 // GET /api/gatekeeper/history
@@ -1351,18 +1437,21 @@ const getHistory = async (req, res) => {
 // GET /api/gatekeeper/currently-out
 // ------------------------------------------------------------
 
+
 const getCurrentlyOut = async (req, res) => {
     try {
         const movements = await readCSV(movementsCsv);
 
-        const currentlyOut = movements.filter(
-            m => String(m.status || "").toUpperCase() === "OUT"
+        const latestMovements = getLatestMovementByStudent(movements);
+
+        const currentlyOut = Array.from(latestMovements.values()).filter(
+            movement =>
+                String(movement.status || "").toUpperCase() === "OUT"
         );
 
         currentlyOut.sort(
             (a, b) =>
-                new Date(b.created_at || 0) -
-                new Date(a.created_at || 0)
+                getMovementTimestamp(b) - getMovementTimestamp(a)
         );
 
         return res.status(200).json({
@@ -1370,6 +1459,7 @@ const getCurrentlyOut = async (req, res) => {
             total: currentlyOut.length,
             movements: currentlyOut
         });
+
     } catch (error) {
         console.error("Get currently-out error:", error);
 
@@ -1390,13 +1480,17 @@ const getStats = async (req, res) => {
 
         const today = new Date().toISOString().split("T")[0];
 
-        const currentlyOut = movements.filter(
-            m => String(m.status).toUpperCase() === "OUT"
-        ).length;
+     
+const latestMovements = getLatestMovementByStudent(movements);
 
-        const currentlyIn = movements.filter(
-            m => String(m.status).toUpperCase() === "IN"
-        ).length;
+const currentlyOut = Array.from(latestMovements.values()).filter(
+    m => String(m.status || "").toUpperCase() === "OUT"
+).length;
+
+const currentlyIn = Array.from(latestMovements.values()).filter(
+    m => String(m.status || "").toUpperCase() === "IN"
+).length;
+
 
         const todaysOut = movements.filter(
             m => m.out_date === today

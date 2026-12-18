@@ -506,7 +506,7 @@
             ${studentId
               ? `<button type="button" class="btn btn-danger btn-sm warden-remove-student"
                    data-room-id="${escapeRoomMarkup(roomId)}"
-                   data-student-id="${escapeRoomMarkup(studentId)}"
+                  data-student-id="${escapeRoomMarkup(studentId)}"
                    data-student-name="${escapeRoomMarkup(displayName)}">Remove Student</button>`
               : '<span class="muted">Student ID unavailable</span>'}
           </div>`;
@@ -609,7 +609,10 @@
           message: `Student: ${button.dataset.studentName} (${button.dataset.studentId})\nRoom: ${button.dataset.roomId} · Block: ${button.dataset.roomId[0]}\nPurpose: ${reason}\n\nRemove this student from the room?`,
           confirmLabel: "Confirm Removal",
           confirmClass: "btn-danger",
-          onConfirm: () => submitRoomRemoval(button, reason)
+          onConfirm: () => {
+  console.log("CONFIRM BUTTON CLICKED:", reason);
+  submitRoomRemoval(button, reason);
+}
         });
       });
       overlay.classList.add("open");
@@ -749,7 +752,7 @@
       confirmBtn.addEventListener("click", async () => {
         confirmBtn.disabled = true;
         confirmBtn.textContent = "Allocating...";
-        const result = await allocateRoomToRegistration(reg.id, aRoom.value, aBed.value);
+          const result = await allocateRoomToRegistration(reg.id, aRoom.value, aBed.value);
         const msgBox = document.getElementById("allocValidation");
         if (result && result.error) {
           msgBox.textContent = result.error;

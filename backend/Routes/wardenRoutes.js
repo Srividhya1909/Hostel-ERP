@@ -11,6 +11,11 @@ const {
     getDashboardStats
 } = require("../controllers/wardenController");
 
+// Student Status controller
+const {
+    getWardenStudentStatuses
+} = require("../controllers/studentStatusController");
+
 // Separate controller for Warden inspection grievances
 const {
     submitWardenGrievance
@@ -34,6 +39,13 @@ router.post("/grievances", submitWardenGrievance);
 // Dashboard statistics
 router.get("/dashboard-stats", requireWardenHostel, getDashboardStats);
 router.get("/stats", requireWardenHostel, getDashboardStats);
+
+// Student Status
+router.get(
+    "/student-status",
+    requireWardenHostel,
+    getWardenStudentStatuses
+);
 
 // Warden profile routes
 router.get("/profile/:employee_id", getWardenProfile);
