@@ -801,9 +801,11 @@ const updateOutpassStatus = async (req, res) => {
 
         outpasses[idx].status = normStatus;
         outpasses[idx].approved_by = approved_by || "Warden";
-        outpasses[idx].updated_at = new Date().toISOString();
+        const decisionAt = new Date().toISOString();
+        outpasses[idx].updated_at = decisionAt;
 
         if (normStatus === "Approved") {
+            outpasses[idx].approved_at = decisionAt;
 
             const dateStr = new Date()
                 .toISOString()

@@ -341,11 +341,13 @@ const updateLeaveStatus = async (req, res) => {
 
         leaves[idx].status = normStatus;
         leaves[idx].approved_by = approved_by || "Warden";
-        leaves[idx].updated_at = new Date().toISOString();
+        const decisionAt = new Date().toISOString();
+        leaves[idx].updated_at = decisionAt;
 
         // APPROVED
 
         if (normStatus === "Approved") {
+            leaves[idx].approved_at = decisionAt;
 
             const dateStr = new Date()
                 .toISOString()

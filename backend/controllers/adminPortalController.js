@@ -32,6 +32,7 @@ const AUDIT_HEADERS = ['id', 'admin_id', 'action', 'entity', 'entity_id', 'detai
 /* Columns the approval workflow needs on warden.csv. They are
    created on demand so an existing warden.csv keeps working. */
 const WARDEN_EXTRA_COLUMNS = ['approved_by', 'approved_date', 'rejection_reason'];
+const REPORT_TIME_ZONE = 'Asia/Kolkata';
 
 function stripPassword(row) {
   const out = {};
@@ -265,31 +266,76 @@ function dayKey(date) {
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
 }
 
+function reportDayKey(date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: REPORT_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date);
+  const part = type => parts.find(item => item.type === type).value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+function isDateKey(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !isNaN(date) && date.toISOString().slice(0, 10) === value;
+}
+
 async function requestReport(req, res) {
   try {
     const type = lower(req.query.type) || 'all';
     const statusFilter = lower(req.query.status) || 'all';
-    const from = parseAnyDate(req.query.from);
-    const to = parseAnyDate(req.query.to);
-    if (to) to.setHours(23, 59, 59, 999);
+    const fromValue = String(req.query.from || '').trim();
+    const toValue = String(req.query.to || '').trim();
+    const approvalDateFilter = lower(req.query.dateBasis) === 'approval';
+    const from = approvalDateFilter ? null : parseAnyDate(fromValue);
+    const to = approvalDateFilter ? null : parseAnyDate(toValue);
+    if (approvalDateFilter) {
+      if (statusFilter !== 'approved' || !isDateKey(fromValue) || !isDateKey(toValue)) {
+        return res.status(400).json({ success: false, message: 'A valid date range and approved status are required.' });
+      }
+      const today = reportDayKey(new Date());
+      if (fromValue > toValue || fromValue > today || toValue > today) {
+        return res.status(400).json({ success: false, message: 'The date range must be ordered and cannot include future dates.' });
+      }
+    } else if (to) {
+      to.setHours(23, 59, 59, 999);
+    }
 
     const [leaves, outpasses] = await Promise.all([
       readCSV(FILES.leaves), readCSV(FILES.outpasses)
     ]);
+    const students = approvalDateFilter ? await readCSV(FILES.students) : [];
 
     const normalise = (row, kind) => {
       const decidedAt = parseAnyDate(row.updated_at) || parseAnyDate(row.created_at);
+      const approvalAt = parseAnyDate(row.approved_at);
       const status = String(row.status || 'Pending').trim() || 'Pending';
+      const studentId = lower(row.student_id);
+      const rollNo = lower(row.roll_no);
+      const student = (studentId && students.find(item => lower(item.admission_no) === studentId)) ||
+        (rollNo && students.find(item => lower(item.roll_no) === rollNo)) ||
+        (studentId && students.find(item => lower(item.roll_no) === studentId));
       return {
         kind,                                   // "Outpass" | "Leave"
         id: row.id,
         token_no: row.token_no || '',
         student_id: row.student_id || '',
-        name: row.name || '',
-        roll_no: row.roll_no || '',
+        name: row.name || (student && student.full_name) || '',
+        roll_no: row.roll_no || (student && student.roll_no) || '',
+        department: (student && student.department) || row.department || '',
         room_no: row.room_no || '',
         status,
         reason: kind === 'Outpass' ? (row.purpose || '') : (row.reason || ''),
+        purpose: row.purpose || '',
+        out_date: row.out_date || '',
+        out_time: row.out_time || '',
+        return_time: row.return_time || '',
+        from_date: row.from_date || '',
+        to_date: row.to_date || '',
+        approved_at: approvalAt ? approvalAt.toISOString() : '',
         period: kind === 'Outpass'
           ? [row.out_date, row.out_time, row.return_time].filter(Boolean).join(' ')
           : [row.from_date, row.to_date].filter(Boolean).join(' to '),
@@ -297,7 +343,8 @@ async function requestReport(req, res) {
         rejection_reason: row.rejection_reason || '',
         decided_at: decidedAt ? decidedAt.toISOString() : '',
         decided_on: dayKey(decidedAt),
-        _date: decidedAt
+        _date: decidedAt,
+        _approvalAt: approvalAt
       };
     };
 
@@ -305,14 +352,79 @@ async function requestReport(req, res) {
     if (type === 'all' || type === 'outpass') rows = rows.concat(outpasses.map(o => normalise(o, 'Outpass')));
     if (type === 'all' || type === 'leave') rows = rows.concat(leaves.map(l => normalise(l, 'Leave')));
 
+    const now = new Date();
+    if (approvalDateFilter && process.env.ADMIN_REPORT_DIAGNOSTICS === '1') {
+      const countByKind = records => ({
+        outpass: records.filter(row => row.kind === 'Outpass').length,
+        leave: records.filter(row => row.kind === 'Leave').length
+      });
+      const approvedRows = rows.filter(row => lower(row.status) === 'approved');
+      const dateMatchedRows = approvedRows.filter(row =>
+        row._approvalAt &&
+        row._approvalAt <= now &&
+        reportDayKey(row._approvalAt) >= fromValue &&
+        reportDayKey(row._approvalAt) <= toValue
+      );
+      const sourceRecords = [
+        ...(type === 'all' || type === 'outpass'
+          ? outpasses.map(row => ({ kind: 'Outpass', row }))
+          : []),
+        ...(type === 'all' || type === 'leave'
+          ? leaves.map(row => ({ kind: 'Leave', row }))
+          : [])
+      ];
+
+      console.info('[admin-report-diagnostic] request and counts', JSON.stringify({
+        type,
+        status: statusFilter,
+        from: fromValue,
+        to: toValue,
+        beforeFiltering: countByKind(rows),
+        afterApprovedStatusFilter: countByKind(approvedRows),
+        afterApprovalDateFilter: countByKind(dateMatchedRows)
+      }));
+      sourceRecords.forEach(({ kind, row }) => {
+        const approvalAt = parseAnyDate(row.approved_at);
+        console.info('[admin-report-diagnostic] source record', JSON.stringify({
+          kind,
+          id: row.id || '',
+          status: row.status || '',
+          approvedAtRaw: row.approved_at || '',
+          approvalDay: approvalAt ? reportDayKey(approvalAt) : ''
+        }));
+      });
+    }
+
     rows = rows.filter(r => {
-      if (from && (!r._date || r._date < from)) return false;
-      if (to && (!r._date || r._date > to)) return false;
+      if (approvalDateFilter) {
+        if (lower(r.status) !== 'approved' || !r._approvalAt || r._approvalAt > now) return false;
+        const approvalDay = reportDayKey(r._approvalAt);
+        if (approvalDay < fromValue || approvalDay > toValue) return false;
+      } else {
+        if (from && (!r._date || r._date < from)) return false;
+        if (to && (!r._date || r._date > to)) return false;
+      }
       if (statusFilter !== 'all' && lower(r.status) !== statusFilter) return false;
       return true;
     });
 
-    rows.sort((a, b) => (b._date ? b._date.getTime() : 0) - (a._date ? a._date.getTime() : 0));
+    if (approvalDateFilter) {
+      const seen = new Set();
+      rows = rows.filter(row => {
+        const id = String(row.id || '').trim();
+        if (!id) return true;
+        const key = `${row.kind}:${id}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+
+    rows.sort((a, b) => {
+      const dateA = approvalDateFilter ? a._approvalAt : a._date;
+      const dateB = approvalDateFilter ? b._approvalAt : b._date;
+      return (dateB ? dateB.getTime() : 0) - (dateA ? dateA.getTime() : 0);
+    });
 
     const tally = kind => {
       const set = rows.filter(r => r.kind === kind);
@@ -343,7 +455,7 @@ async function requestReport(req, res) {
         outpass: tally('Outpass'),
         leave: tally('Leave'),
         by_warden: Object.values(byWarden).sort((a, b) => b.total - a.total),
-        rows: rows.map(({ _date, ...rest }) => rest)
+        rows: rows.map(({ _date, _approvalAt, ...rest }) => rest)
       }
     });
   } catch (e) {

@@ -3,10 +3,37 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Outpass / Leave Reports | HostelERP Admin Portal</title>
+<title>Reports &amp; Analytics | HostelERP Admin Portal</title>
 <link rel="stylesheet" href="warden_dashboard.css">
 <link rel="stylesheet" href="admin-section.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  .report-section-card { margin-bottom: 20px; }
+  .report-heading { display: flex; align-items: center; gap: 12px; }
+  .report-icon-wrap { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 12px; background: #eaf1ff; color: #17488f; font-size: 17px; }
+  .report-heading h3 { margin: 0 0 4px; font-size: 16px; color: #202b3d; }
+  .report-count { margin: 0; color: #7a8494; font-size: 12px; }
+  .report-controls { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: 16px 0 14px; padding: 14px; border-radius: 14px; background: #f3f5fa; }
+  .report-date-fields { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+  .report-date-field { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
+  .report-date-field label { color: #627087; font-size: 11px; font-weight: 600; }
+  .report-date-field input { box-sizing: border-box; min-height: 38px; padding: 8px 10px; border: 1px solid #d5dce7; border-radius: 9px; background: #fff; color: #263248; }
+  .report-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .report-actions button { min-height: 36px; }
+  .report-outline { display: inline-flex; align-items: center; gap: 6px; border-color: #17488f; color: #17488f; background: #fff; }
+  .report-showing { margin: 8px 4px; color: #737f91; font-size: 12px; }
+  .report-table-wrap { overflow: auto; border: 1px solid #e1e6ef; border-radius: 10px; }
+  .report-table { min-width: 960px; }
+  .report-table thead th { background: #eaf1ff; color: #16427e; }
+  .report-table tbody tr:nth-child(even) { background: #f4f6fa; }
+  .report-table tbody tr:nth-child(odd) { background: #fff; }
+  @media (max-width: 720px) {
+    .report-controls { align-items: stretch; }
+    .report-date-fields { width: 100%; }
+    .report-date-field { flex: 1 1 145px; }
+    .report-actions { justify-content: flex-start; }
+  }
+</style>
 </head>
 <body>
 
@@ -19,84 +46,96 @@
     <main class="page">
       <div class="breadcrumb">
         <a href="admin-dashboard.html">Dashboard</a>
-        <i class="fa-solid fa-chevron-right"></i> Outpass / Leave Reports
+        <i class="fa-solid fa-chevron-right"></i> Reports &amp; Analytics
       </div>
 
       <div class="greeting-banner">
         <div>
-          <h2 id="pageTitle">Outpass / Leave Reports</h2>
-          <p>Approved and rejected outpass and leave requests, filterable by date, type and status.</p>
+          <h2 id="pageTitle">Reports &amp; Analytics</h2>
+          <p>Date-wise approved request details.</p>
         </div>
-        <i class="fa-solid fa-chart-column greet-icon" id="pageIcon"></i>
+        <i class="fa-solid fa-clipboard-list greet-icon" id="pageIcon"></i>
       </div>
 
-      <div class="admin-stat-strip" id="statStrip" style="display:none"></div>
-
-      <!-- Outpass / Leave approved and rejected report -->
-      <section class="card panel" id="reportPanel" style="display:none">
-        <div class="panel-title">
-          <span>Outpass &amp; Leave Report</span>
-          <button class="btn-primary" id="reportExport"><i class="fa-solid fa-download"></i> Export CSV</button>
+      <section class="card panel report-section-card" id="reportPanel" style="display:none">
+        <div class="report-heading">
+          <div class="report-icon-wrap"><i class="fa-solid fa-door-open"></i></div>
+          <div>
+            <h3>Approved Outpass Report</h3>
+            <p class="report-count" id="outpassCount">Loading approved records...</p>
+          </div>
         </div>
-
-        <div class="filter-row">
-          <label class="muted">From <input type="date" id="reportFrom"></label>
-          <label class="muted">To <input type="date" id="reportTo"></label>
-          <select id="reportType">
-            <option value="all">Outpass &amp; Leave</option>
-            <option value="outpass">Outpass only</option>
-            <option value="leave">Leave only</option>
-          </select>
-          <select id="reportStatus">
-            <option value="all">Approved &amp; Rejected &amp; Pending</option>
-            <option value="approved">Approved only</option>
-            <option value="rejected">Rejected only</option>
-            <option value="pending">Pending only</option>
-          </select>
-          <button class="btn-primary" id="reportRun"><i class="fa-solid fa-rotate"></i> Generate</button>
+        <div class="report-controls">
+          <div class="report-date-fields">
+            <div class="report-date-field">
+              <label for="outpassFrom">From Date</label>
+              <input type="date" id="outpassFrom" required>
+            </div>
+            <div class="report-date-field">
+              <label for="outpassTo">To Date</label>
+              <input type="date" id="outpassTo" required>
+            </div>
+          </div>
+          <div class="report-actions">
+            <button type="button" class="btn-primary" id="outpassApply"><i class="fa-solid fa-filter"></i> Apply</button>
+            <button type="button" class="btn-small report-outline" id="outpassPdf" title="Download Outpass report as PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+            <button type="button" class="btn-small report-outline" id="outpassCsv" title="Download Outpass report as CSV"><i class="fa-solid fa-file-csv"></i> CSV</button>
+          </div>
         </div>
-
-        <div class="report-split" id="reportSummary"></div>
-
-        <div class="section-heading">Request details <span class="muted" id="reportCount"></span></div>
-        <div class="table-wrap">
-          <table class="manage-table">
+        <p class="report-showing" id="outpassShowing">Showing 0 records.</p>
+        <div class="report-table-wrap">
+          <table class="manage-table report-table">
             <thead>
               <tr>
-                <th>Type</th><th>Token</th><th>Student</th><th>Roll No</th><th>Room</th>
-                <th>Period</th><th>Reason / Purpose</th><th>Status</th>
-                <th>Decided By</th><th>Decided On</th><th>Rejection Reason</th>
+                <th>Student Name</th><th>Roll Number</th><th>Department</th>
+                <th>Outpass Date</th><th>Out Time</th><th>Expected Return</th>
+                <th>Purpose</th><th>Status</th><th>Approved Date</th>
               </tr>
             </thead>
-            <tbody id="reportBody"></tbody>
+            <tbody id="outpassBody"></tbody>
           </table>
         </div>
       </section>
 
-      <!-- Details modal -->
-      <div class="modal" id="modal">
-        <div class="modal-panel">
-          <div class="panel-title">
-            <span id="modalTitle">Details</span>
-            <button class="btn-small" onclick="closeModal()">Close</button>
+      <section class="card panel report-section-card" id="leaveReportPanel" style="display:none">
+        <div class="report-heading">
+          <div class="report-icon-wrap"><i class="fa-solid fa-calendar-check"></i></div>
+          <div>
+            <h3>Approved Leave Report</h3>
+            <p class="report-count" id="leaveCount">Loading approved records...</p>
           </div>
-          <div id="modalBody"></div>
         </div>
-      </div>
-
-      <!-- Add / Edit modal -->
-      <div class="modal" id="formModal">
-        <div class="modal-panel">
-          <div class="panel-title">
-            <span id="formTitle">Add Record</span>
-            <button class="btn-small" onclick="closeForm()">Close</button>
+        <div class="report-controls">
+          <div class="report-date-fields">
+            <div class="report-date-field">
+              <label for="leaveFrom">From Date</label>
+              <input type="date" id="leaveFrom" required>
+            </div>
+            <div class="report-date-field">
+              <label for="leaveTo">To Date</label>
+              <input type="date" id="leaveTo" required>
+            </div>
           </div>
-          <form onsubmit="saveRecord(event)">
-            <div class="form-grid" id="formFields"></div>
-            <div style="margin-top:16px"><button class="btn-primary" type="submit">Save</button></div>
-          </form>
+          <div class="report-actions">
+            <button type="button" class="btn-primary" id="leaveApply"><i class="fa-solid fa-filter"></i> Apply</button>
+            <button type="button" class="btn-small report-outline" id="leavePdf" title="Download Leave report as PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+            <button type="button" class="btn-small report-outline" id="leaveCsv" title="Download Leave report as CSV"><i class="fa-solid fa-file-csv"></i> CSV</button>
+          </div>
         </div>
-      </div>
+        <p class="report-showing" id="leaveShowing">Showing 0 records.</p>
+        <div class="report-table-wrap">
+          <table class="manage-table report-table">
+            <thead>
+              <tr>
+                <th>Student Name</th><th>Roll Number</th><th>Department</th>
+                <th>Leave Start Date</th><th>Leave End Date</th>
+                <th>Leave Reason/Purpose</th><th>Status</th><th>Approved Date</th>
+              </tr>
+            </thead>
+            <tbody id="leaveBody"></tbody>
+          </table>
+        </div>
+      </section>
 
     </main>
   </div>

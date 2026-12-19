@@ -1,4 +1,7 @@
 id,type,title,text,time,read,roll,audience
+209,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261219-267,2026-12-19T15:09:46.741Z,false,24AI009,student
+208,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-19T15:09:10.831Z,false,24AI009,student
+207,info,New Outpass Request Received,janu (24AI009) requested outpass until 21:00. Purpose: shop,2026-12-19T15:09:10.821Z,false,24AI009,warden
 206,warning,New Warden Inspection Grievance,Arun Kumar (WRD101) reported Wifi not working in Room A106. Issue: Internet.,2026-12-12T05:21:16.036Z,false,,admin
 205,warning,New Warden Inspection Grievance,Arun Kumar (WRD101) reported Fan in Room A103. Issue: Electricity.,2026-12-12T05:04:42.502Z,false,,admin
 204,warning,New Warden Inspection Grievance,Arun Kumar (WRD101) reported Bed in Room A101. Issue: Furniture.,2026-12-12T03:50:10.077Z,false,,admin

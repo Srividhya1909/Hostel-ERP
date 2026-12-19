@@ -60,6 +60,7 @@ const leaveHeaders = [
     { id: "token_no", title: "token_no" },
     { id: "rejection_reason", title: "rejection_reason" },
     { id: "approved_by", title: "approved_by" },
+    { id: "approved_at", title: "approved_at" },
     { id: "created_at", title: "created_at" },
     { id: "updated_at", title: "updated_at" },
 
@@ -88,6 +89,7 @@ const outpassHeaders = [
     { id: "token_no", title: "token_no" },
     { id: "rejection_reason", title: "rejection_reason" },
     { id: "approved_by", title: "approved_by" },
+    { id: "approved_at", title: "approved_at" },
     { id: "created_at", title: "created_at" },
     { id: "updated_at", title: "updated_at" }
 ];
@@ -170,6 +172,36 @@ const grievanceHeaders = [
     { id: "submitted_at", title: "submitted_at" },
     { id: "status", title: "status" }
 ];
+
+async function ensureApprovalTimestampColumn(filePath, fallbackHeaders) {
+    if (!fs.existsSync(filePath)) return;
+
+    const firstLine = fs.readFileSync(filePath, "utf8")
+        .split(/\r?\n/, 1)[0]
+        .replace(/^\uFEFF/, "");
+    const columns = firstLine
+        .split(",")
+        .map(column => column.trim())
+        .filter(Boolean);
+
+    if (columns.includes("approved_at")) return;
+
+    const columnIds = columns.length
+        ? columns
+        : fallbackHeaders.map(header => header.id);
+    if (!columnIds.includes("approved_at")) columnIds.push("approved_at");
+
+    const records = await readCSV(filePath);
+    records.forEach(record => {
+        if (record.approved_at === undefined) record.approved_at = "";
+    });
+
+    await writeCSV(
+        filePath,
+        columnIds.map(id => ({ id, title: id })),
+        records
+    );
+}
 
 async function initDB() {
     if (!fs.existsSync(dbDir)) {
@@ -288,6 +320,9 @@ async function initDB() {
 
         await writeCSV(OUTPASS_CSV, outpassHeaders, initialOutpasses);
     }
+
+    await ensureApprovalTimestampColumn(LEAVE_CSV, leaveHeaders);
+    await ensureApprovalTimestampColumn(OUTPASS_CSV, outpassHeaders);
 
     // 4. Initialize rooms.csv if missing
     if (!fs.existsSync(ROOMS_CSV)) {

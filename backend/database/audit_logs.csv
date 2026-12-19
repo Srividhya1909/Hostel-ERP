@@ -1,4 +1,10 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1797692746669,admin,LOGIN,admin,admin,Admin login,2026-12-19T15:05:46.669Z
+AUD-1797690558844,admin,LOGIN,admin,admin,Admin login,2026-12-19T14:29:18.845Z
+AUD-1797680193188,admin,LOGIN,admin,admin,Admin login,2026-12-19T11:36:33.188Z
+AUD-1797678125236,admin,LOGIN,admin,admin,Admin login,2026-12-19T11:02:05.236Z
+AUD-1797664737302,admin,LOGIN,admin,admin,Admin login,2026-12-19T07:18:57.302Z
+AUD-1797663520327,admin,LOGIN,admin,admin,Admin login,2026-12-19T06:58:40.327Z
 AUD-1797661135312,admin,UPDATE,rooms,A111,Room A111 saved with capacity 5,2026-12-19T06:18:55.312Z
 AUD-1797661083484,admin,DELETE,blocks,BLK-D,Block deleted; 60 rooms and 0 student allocations affected,2026-12-19T06:18:03.484Z
 AUD-1797661005355,admin,LOGIN,admin,admin,Admin login,2026-12-19T06:16:45.355Z
