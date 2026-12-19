@@ -9,6 +9,13 @@
 const STUDENT_SESSION_KEY = "hostelERP_studentSession";
 const API_BASE_URL = (window.location.port === "3000") ? "" : "http://localhost:3000";
 
+if (
+  document.getElementById("leaveSubmitBtn") ||
+  document.getElementById("outpassSubmitBtn")
+) {
+  document.body.inert = true;
+}
+
 /* ---------- Session ---------- */
 function getStudentSessionId() {
   return localStorage.getItem(STUDENT_SESSION_KEY);
@@ -92,6 +99,94 @@ function studentRollKey(reg) {
   return reg.roll || reg.admissionNo || reg.email;
 }
 
+async function studentHasActiveOutpass(roll) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/leave/student/${encodeURIComponent(roll)}/access`
+  );
+  const result = await response.json();
+
+  if (!response.ok || !result.success || typeof result.activeOutpass !== "boolean") {
+    throw new Error(result.message || "Unable to verify hostel entry status.");
+  }
+
+  return result.activeOutpass;
+}
+
+async function studentHasActiveLeave(roll) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/leave/student/${encodeURIComponent(roll)}/access`
+  );
+  const result = await response.json();
+
+  if (!response.ok || !result.success || typeof result.activeLeave !== "boolean") {
+    throw new Error(result.message || "Unable to verify the leave period.");
+  }
+
+  return result.activeLeave;
+}
+
+function setLeaveEntryDisabled(disabled) {
+  document.querySelectorAll('a[href="leaveform.html"], .card[onclick="openLeave()"]').forEach(entry => {
+    entry.setAttribute("aria-disabled", String(disabled));
+    if (disabled) {
+      entry.setAttribute("tabindex", "-1");
+    } else {
+      entry.removeAttribute("tabindex");
+    }
+  });
+}
+
+function setOutpassEntryDisabled(disabled) {
+  document.querySelectorAll('a[href="outpass.html"], .card[onclick="openOutpass()"]').forEach(entry => {
+    entry.setAttribute("aria-disabled", String(disabled));
+    if (disabled) {
+      entry.setAttribute("tabindex", "-1");
+    } else {
+      entry.removeAttribute("tabindex");
+    }
+  });
+}
+
+async function navigateToLeaveForm() {
+  const reg = await requireStudentSessionAsync();
+  if (!reg) return;
+
+  try {
+    const blocked = await studentHasActiveOutpass(studentRollKey(reg));
+    setLeaveEntryDisabled(blocked);
+    if (blocked) {
+      window.alert("Leave Application is unavailable while you are outside the hostel. It will be enabled after the Gatekeeper scans your return QR code.");
+      return;
+    }
+
+    window.location.href = "leaveform.html";
+  } catch (error) {
+    setLeaveEntryDisabled(true);
+    console.error("Leave access verification error:", error);
+    window.alert("Unable to verify your hostel entry. Leave Application remains locked; please try again.");
+  }
+}
+
+async function navigateToOutpassForm() {
+  const reg = await requireStudentSessionAsync();
+  if (!reg) return;
+
+  try {
+    const blocked = await studentHasActiveLeave(studentRollKey(reg));
+    setOutpassEntryDisabled(blocked);
+    if (blocked) {
+      window.alert("Outpass Application is unavailable during an active approved leave.");
+      return;
+    }
+
+    window.location.href = "outpass.html";
+  } catch (error) {
+    setOutpassEntryDisabled(true);
+    console.error("Outpass access verification error:", error);
+    window.alert("Unable to verify your leave status. Outpass Application remains locked; please try again.");
+  }
+}
+
 /* ---------- Logout ---------- */
 function wireStudentLogout() {
   document.querySelectorAll(".logout, .logout-btn").forEach((el) => {
@@ -106,8 +201,8 @@ function wireStudentLogout() {
 }
 
 /* ---------- Quick-access navigation ---------- */
-function openOutpass() { window.location.href = "outpass.html"; }
-function openLeave() { window.location.href = "leaveform.html"; }
+function openOutpass() { navigateToOutpassForm(); }
+function openLeave() { navigateToLeaveForm(); }
 function openProfile() { window.location.href = "my-profile.html"; }
 function openNotification() { window.location.href = "my-notifications.html"; }
 function openHistory() { window.location.href = "history.html"; }
@@ -119,6 +214,15 @@ async function initStudentDashboard() {
   const reg = await requireStudentSessionAsync();
   if (!reg) return;
   const roll = studentRollKey(reg);
+
+  try {
+    setLeaveEntryDisabled(await studentHasActiveOutpass(roll));
+    setOutpassEntryDisabled(await studentHasActiveLeave(roll));
+  } catch (error) {
+    setLeaveEntryDisabled(true);
+    setOutpassEntryDisabled(true);
+    console.error("Leave access verification error:", error);
+  }
 
   const nameEl = document.getElementById("studentWelcomeName");
   const roleEl = document.getElementById("studentWelcomeRole");
@@ -197,10 +301,23 @@ async function loadStudentNotificationsBanner(roll) {
    LEAVE APPLICATION + LEAVE EXTENSION + EARLY RETURN
    ============================================================ */
 async function initLeaveForm() {
+  document.body.inert = true;
   const reg = await requireStudentSessionAsync();
   if (!reg) return;
 
   const roll = studentRollKey(reg);
+  try {
+    if (await studentHasActiveOutpass(roll)) {
+      window.location.replace("dashboard.html");
+      return;
+    }
+  } catch (error) {
+    console.error("Leave access verification error:", error);
+    window.alert("Unable to verify your hostel entry. Leave Application remains locked.");
+    window.location.replace("dashboard.html");
+    return;
+  }
+
   wireStudentLogout();
 
   // Normal leave application elements
@@ -308,7 +425,78 @@ async function initLeaveForm() {
     return `${day}-${month}-${year}`;
   }
 
+  function getLocalDateKey(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+  }
+
+  function isLeaveCurrentlyActive(leave) {
+    const startDate = parseLeaveDate(leave.from_date);
+    const endDate = parseLeaveDate(leave.to_date);
+
+    if (!startDate || !endDate) return false;
+
+    const today = getLocalDateKey(new Date());
+    const start = getLocalDateKey(startDate);
+    const end = getLocalDateKey(endDate);
+
+    return start <= today && today <= end;
+  }
+
+  function hasExtensionRequest(leave) {
+    return Boolean(
+      String(leave.extension_requested_at || "").trim() ||
+      String(leave.extension_status || "").trim()
+    );
+  }
+
+  function setLeaveApplicationDisabled(disabled) {
+    applicationLocked = disabled;
+    [
+      nameInput,
+      rollInput,
+      roomInput,
+      fromInput,
+      toInput,
+      reasonInput,
+      proofInput,
+      submitBtn
+    ].forEach(input => {
+      if (input) input.disabled = disabled;
+    });
+  }
+
+  function updateLeaveApplicationAvailability() {
+    if (applicationLocked || !submitBtn) return;
+
+    const requestedStart = parseLeaveDate(fromInput ? fromInput.value : "");
+    const requestedEnd = parseLeaveDate(toInput ? toInput.value : "");
+    const overlapsApprovedLeave = requestedStart && requestedEnd &&
+      allApprovedLeaves.some(leave => {
+        const existingStart = parseLeaveDate(leave.from_date);
+        const existingEnd = parseLeaveDate(leave.to_date);
+        return existingStart && existingEnd &&
+          requestedStart <= existingEnd && existingStart <= requestedEnd;
+      });
+
+    submitBtn.disabled = Boolean(overlapsApprovedLeave);
+    if (overlapsApprovedLeave) {
+      showFormAlert(
+        alertBox,
+        "Your requested dates overlap an existing approved leave.",
+        "error"
+      );
+    } else {
+      hideFormAlert(alertBox);
+    }
+  }
+
   let approvedLeaves = [];
+  let allApprovedLeaves = [];
+  let applicationLocked = false;
   let extensionDatePicker = null;
   let earlyReturnDatePicker = null;
 
@@ -330,6 +518,20 @@ async function initLeaveForm() {
         minDate: "today",
         allowInput: false
       });
+  }
+
+  function markLeaveOptionSubmitted(select, leaveId, label) {
+    if (!select) return;
+
+    const option = Array.from(select.options).find(
+      item => String(item.value) === String(leaveId)
+    );
+    if (!option) return;
+
+    option.disabled = true;
+    if (!option.textContent.includes(label)) {
+      option.textContent += ` — ${label}`;
+    }
   }
 
   // Disable early return controls until a leave is selected
@@ -359,6 +561,16 @@ async function initLeaveForm() {
     if (!selectedLeave) {
       resetEarlyReturnSelection();
       hideFormAlert(earlyReturnAlert);
+      return;
+    }
+
+    if (selectedLeave.early_return_submitted) {
+      resetEarlyReturnSelection();
+      showFormAlert(
+        earlyReturnAlert,
+        "An Early Return Notification has already been submitted for this leave.",
+        "error"
+      );
       return;
     }
 
@@ -436,8 +648,10 @@ async function initLeaveForm() {
         : (selectedLeave.to_date || "");
     }
 
-    const isPending =
-      String(selectedLeave.extension_status || "").toLowerCase() === "pending";
+    const extensionStatus =
+      String(selectedLeave.extension_status || "").trim().toLowerCase();
+    const hasRequestedExtension = hasExtensionRequest(selectedLeave);
+    const isPending = extensionStatus === "pending";
 
     if (extensionDatePicker) {
       extensionDatePicker.clear();
@@ -454,7 +668,7 @@ async function initLeaveForm() {
         extensionDatePicker.set("minDate", "today");
       }
 
-      extensionDatePicker.set("clickOpens", !isPending);
+      extensionDatePicker.set("clickOpens", !hasRequestedExtension);
     } else if (extensionReturnDateInput) {
       extensionReturnDateInput.value = "";
 
@@ -470,36 +684,31 @@ async function initLeaveForm() {
     }
 
     if (extensionReturnDateInput) {
-      extensionReturnDateInput.disabled = isPending;
+      extensionReturnDateInput.disabled = hasRequestedExtension || !currentDate;
     }
 
     if (extensionReasonInput) {
-      extensionReasonInput.disabled = isPending;
+      extensionReasonInput.disabled = hasRequestedExtension || !currentDate;
     }
 
     if (extensionSubmitBtn) {
-      extensionSubmitBtn.disabled = isPending || !currentDate;
-      extensionSubmitBtn.textContent = isPending
-        ? "Extension Pending"
+      extensionSubmitBtn.disabled = hasRequestedExtension || !currentDate;
+      extensionSubmitBtn.textContent = hasRequestedExtension
+        ? isPending
+          ? "Extension Pending"
+          : "Extension Request Submitted"
         : "Request Extension";
     }
 
-    if (isPending) {
-      showFormAlert(
-        extensionAlert,
-        "An extension request for this leave is already pending with the Warden.",
-        "error"
-      );
-    } else if (
-      String(selectedLeave.extension_status || "").toLowerCase() === "rejected"
-    ) {
-      const rejection = selectedLeave.extension_rejection_reason
+    if (hasRequestedExtension) {
+      const rejection = extensionStatus === "rejected" && selectedLeave.extension_rejection_reason
         ? ` Reason: ${selectedLeave.extension_rejection_reason}`
         : "";
-
       showFormAlert(
         extensionAlert,
-        `Your previous extension request was rejected. You can submit a new request.${rejection}`,
+        isPending
+          ? "An extension request for this leave is already pending with the Warden."
+          : `An extension request has already been submitted for this leave${extensionStatus ? ` (${extensionStatus}).` : "."}${rejection}`,
         "error"
       );
     } else {
@@ -522,19 +731,26 @@ async function initLeaveForm() {
         leave => String(leave.status).toLowerCase() === "pending"
       );
 
+      allApprovedLeaves = leaves.filter(
+        leave => String(leave.status).toLowerCase() === "approved"
+      );
+      approvedLeaves = allApprovedLeaves.filter(isLeaveCurrentlyActive);
+
       if (pending) {
+        setLeaveApplicationDisabled(true);
         showFormAlert(
           alertBox,
           `You already have a pending Leave request submitted on ${pending.from_date || "recently"} awaiting Warden review.`,
           "error"
         );
-
-        if (submitBtn) submitBtn.disabled = true;
+      } else if (approvedLeaves.length > 0) {
+        setLeaveApplicationDisabled(true);
+        showFormAlert(
+          alertBox,
+          "A new Leave Application is unavailable while an approved leave is active.",
+          "error"
+        );
       }
-
-      approvedLeaves = leaves.filter(
-        leave => String(leave.status).toLowerCase() === "approved"
-      );
 
       // Populate extension leave dropdown
       if (extensionLeaveSelect) {
@@ -547,22 +763,28 @@ async function initLeaveForm() {
 
           const extensionStatus =
             String(leave.extension_status || "").toLowerCase();
+          const extensionRequested = hasExtensionRequest(leave);
 
-          const statusText = extensionStatus === "pending"
-            ? " — Extension Pending"
-            : extensionStatus === "rejected"
-              ? " — Previous Extension Rejected"
-              : "";
+          const statusText = !extensionRequested
+            ? ""
+            : extensionStatus === "pending"
+              ? " — Extension Pending"
+              : ` — Extension Request Submitted${extensionStatus ? ` (${extensionStatus})` : ""}`;
 
+          option.disabled = extensionRequested;
           option.textContent =
             `${leave.from_date || "Leave"} to ${leave.to_date || "—"}${statusText}`;
 
           extensionLeaveSelect.appendChild(option);
         });
 
+        const extensionAvailable = approvedLeaves.some(
+          leave => !hasExtensionRequest(leave)
+        );
+
         if (approvedLeaves.length === 0) {
           extensionLeaveSelect.innerHTML =
-            '<option value="">No approved leaves available for extension</option>';
+            '<option value="">No approved leave is active today</option>';
 
           extensionLeaveSelect.disabled = true;
 
@@ -572,15 +794,22 @@ async function initLeaveForm() {
 
           showFormAlert(
             extensionAlert,
-            "Only approved leave requests can be extended.",
+            "Leave extension is available only during an approved leave period.",
             "error"
           );
         } else {
-          extensionLeaveSelect.disabled = false;
+          extensionLeaveSelect.disabled = !extensionAvailable;
 
           if (extensionReturnDateInput) extensionReturnDateInput.disabled = true;
           if (extensionReasonInput) extensionReasonInput.disabled = true;
           if (extensionSubmitBtn) extensionSubmitBtn.disabled = true;
+          if (!extensionAvailable) {
+            showFormAlert(
+              extensionAlert,
+              "An extension request has already been submitted for each active leave.",
+              "error"
+            );
+          }
 
           extensionLeaveSelect.addEventListener("change", () => {
             if (extensionReasonInput) extensionReasonInput.value = "";
@@ -594,7 +823,7 @@ async function initLeaveForm() {
 
               if (
                 selected &&
-                String(selected.extension_status || "").toLowerCase() !== "pending"
+                !hasExtensionRequest(selected)
               ) {
                 extensionReasonInput.disabled = false;
               }
@@ -611,15 +840,20 @@ async function initLeaveForm() {
         approvedLeaves.forEach(leave => {
           const option = document.createElement("option");
           option.value = leave.id;
+          option.disabled = Boolean(leave.early_return_submitted);
           option.textContent =
-            `${leave.from_date || "Leave"} to ${leave.to_date || "—"}`;
+            `${leave.from_date || "Leave"} to ${leave.to_date || "—"}${leave.early_return_submitted ? " — Early Return Sent" : ""}`;
 
           earlyReturnLeaveSelect.appendChild(option);
         });
 
+        const earlyReturnAvailable = approvedLeaves.some(
+          leave => !leave.early_return_submitted
+        );
+
         if (approvedLeaves.length === 0) {
           earlyReturnLeaveSelect.innerHTML =
-            '<option value="">No approved leaves available</option>';
+            '<option value="">No approved leave is active today</option>';
 
           earlyReturnLeaveSelect.disabled = true;
 
@@ -627,12 +861,19 @@ async function initLeaveForm() {
 
           showFormAlert(
             earlyReturnAlert,
-            "You need an approved leave before you can submit an early return notification.",
+            "Early return is available only during an approved leave period.",
             "error"
           );
         } else {
-          earlyReturnLeaveSelect.disabled = false;
+          earlyReturnLeaveSelect.disabled = !earlyReturnAvailable;
           resetEarlyReturnSelection();
+          if (!earlyReturnAvailable) {
+            showFormAlert(
+              earlyReturnAlert,
+              "An Early Return Notification has already been submitted for each active leave.",
+              "error"
+            );
+          }
 
           earlyReturnLeaveSelect.addEventListener("change", () => {
             if (earlyReturnReason) earlyReturnReason.value = "";
@@ -643,6 +884,13 @@ async function initLeaveForm() {
         }
       }
     } else {
+      setLeaveApplicationDisabled(true);
+      showFormAlert(
+        alertBox,
+        "Unable to load your leave requests. New applications remain disabled until your leave status can be verified.",
+        "error"
+      );
+
       if (extensionLeaveSelect) {
         extensionLeaveSelect.innerHTML =
           '<option value="">Unable to load approved leaves</option>';
@@ -657,6 +905,12 @@ async function initLeaveForm() {
     }
   } catch (err) {
     console.warn("Could not check existing leaves:", err);
+    setLeaveApplicationDisabled(true);
+    showFormAlert(
+      alertBox,
+      "Unable to load your leave requests. New applications remain disabled until your leave status can be verified.",
+      "error"
+    );
 
     if (extensionLeaveSelect) {
       extensionLeaveSelect.innerHTML =
@@ -671,10 +925,16 @@ async function initLeaveForm() {
     }
   }
 
+  if (fromInput) fromInput.addEventListener("change", updateLeaveApplicationAvailability);
+  if (toInput) toInput.addEventListener("change", updateLeaveApplicationAvailability);
+  if (!applicationLocked) updateLeaveApplicationAvailability();
+  document.body.inert = false;
+
   // Existing normal leave application submission
   if (submitBtn) {
     submitBtn.addEventListener("click", async e => {
       e.preventDefault();
+      if (applicationLocked) return;
       hideFormAlert(alertBox);
 
       const reason = reasonInput ? reasonInput.value.trim() : "";
@@ -732,6 +992,7 @@ async function initLeaveForm() {
           "success"
         );
 
+        setLeaveApplicationDisabled(true);
         submitBtn.textContent = "Applied";
         window.scrollTo({ top: 0, behavior: "smooth" });
 
@@ -744,7 +1005,14 @@ async function initLeaveForm() {
           "error"
         );
 
-        submitBtn.disabled = false;
+        if (
+          String(err.message || "").toLowerCase().includes("pending leave") ||
+          String(err.message || "").toLowerCase().includes("active approved leave")
+        ) {
+          setLeaveApplicationDisabled(true);
+        } else {
+          updateLeaveApplicationAvailability();
+        }
         submitBtn.textContent = "Apply Leave";
       }
     });
@@ -779,12 +1047,19 @@ async function initLeaveForm() {
         return;
       }
 
-      if (
-        String(selectedLeave.extension_status || "").toLowerCase() === "pending"
-      ) {
+      if (!isLeaveCurrentlyActive(selectedLeave)) {
         showFormAlert(
           extensionAlert,
-          "An extension request for this leave is already pending.",
+          "This leave is no longer within its approved period.",
+          "error"
+        );
+        return;
+      }
+
+      if (hasExtensionRequest(selectedLeave)) {
+        showFormAlert(
+          extensionAlert,
+          "Only one extension request is allowed for each leave.",
           "error"
         );
         return;
@@ -849,14 +1124,27 @@ async function initLeaveForm() {
         const result = await res.json();
 
         if (!res.ok || !result.success) {
+          if (res.status === 409) {
+            selectedLeave.extension_requested_at =
+              selectedLeave.extension_requested_at || new Date().toISOString();
+            selectedLeave.extension_status =
+              selectedLeave.extension_status || "Submitted";
+            markLeaveOptionSubmitted(
+              extensionLeaveSelect,
+              selectedLeave.id,
+              "Extension Request Submitted"
+            );
+          }
           throw new Error(
             result.message || "Unable to submit leave extension request."
           );
         }
 
-        selectedLeave.extension_status = "Pending";
+        selectedLeave.extension_status = result.leave?.extension_status || "Pending";
         selectedLeave.extension_reason = reason;
         selectedLeave.extension_to_date = newReturnDate;
+        selectedLeave.extension_requested_at =
+          result.leave?.extension_requested_at || new Date().toISOString();
 
         const selectedOption =
           extensionLeaveSelect.options[extensionLeaveSelect.selectedIndex];
@@ -867,11 +1155,16 @@ async function initLeaveForm() {
         ) {
           selectedOption.textContent += " — Extension Pending";
         }
+        if (selectedOption) selectedOption.disabled = true;
 
         if (extensionReturnDateInput) extensionReturnDateInput.disabled = true;
         if (extensionReasonInput) extensionReasonInput.disabled = true;
 
-        extensionSubmitBtn.textContent = "Extension Pending";
+        extensionSubmitBtn.disabled = true;
+        extensionSubmitBtn.textContent =
+          selectedLeave.extension_status === "Pending"
+            ? "Extension Pending"
+            : "Extension Request Submitted";
 
         showFormAlert(
           extensionAlert,
@@ -888,8 +1181,15 @@ async function initLeaveForm() {
           "error"
         );
 
-        extensionSubmitBtn.disabled = false;
-        extensionSubmitBtn.textContent = "Request Extension";
+        const alreadySubmitted = hasExtensionRequest(selectedLeave);
+        extensionSubmitBtn.disabled = alreadySubmitted;
+        extensionSubmitBtn.textContent = alreadySubmitted
+          ? "Extension Request Submitted"
+          : "Request Extension";
+        if (alreadySubmitted) {
+          if (extensionReturnDateInput) extensionReturnDateInput.disabled = true;
+          if (extensionReasonInput) extensionReasonInput.disabled = true;
+        }
       }
     });
   }
@@ -914,6 +1214,24 @@ async function initLeaveForm() {
         showFormAlert(
           earlyReturnAlert,
           "Please select an approved leave.",
+          "error"
+        );
+        return;
+      }
+
+      if (selectedLeave.early_return_submitted) {
+        showFormAlert(
+          earlyReturnAlert,
+          "An Early Return Notification has already been submitted for this leave.",
+          "error"
+        );
+        return;
+      }
+
+      if (!isLeaveCurrentlyActive(selectedLeave)) {
+        showFormAlert(
+          earlyReturnAlert,
+          "This leave is no longer within its approved period.",
           "error"
         );
         return;
@@ -1001,13 +1319,22 @@ async function initLeaveForm() {
             title: "Early Return Notification",
             text: notificationText,
             roll: roll,
-            audience: "warden"
+            audience: "warden",
+            leave_id: selectedLeave.id
           })
         });
 
         const result = await res.json();
 
         if (!res.ok || !result.success) {
+          if (res.status === 409) {
+            selectedLeave.early_return_submitted = true;
+            markLeaveOptionSubmitted(
+              earlyReturnLeaveSelect,
+              selectedLeave.id,
+              "Early Return Sent"
+            );
+          }
           throw new Error(
             result.message || "Unable to notify the Warden."
           );
@@ -1019,6 +1346,16 @@ async function initLeaveForm() {
           "success"
         );
 
+        selectedLeave.early_return_submitted = true;
+        markLeaveOptionSubmitted(
+          earlyReturnLeaveSelect,
+          selectedLeave.id,
+          "Early Return Sent"
+        );
+        if (earlyNewReturnDate) earlyNewReturnDate.disabled = true;
+        if (earlyReturnTime) earlyReturnTime.disabled = true;
+        if (earlyReturnReason) earlyReturnReason.disabled = true;
+        if (earlyReturnSubmitBtn) earlyReturnSubmitBtn.disabled = true;
         earlyReturnSubmitBtn.textContent = "Notification Sent";
 
       } catch (err) {
@@ -1030,8 +1367,15 @@ async function initLeaveForm() {
           "error"
         );
 
-        earlyReturnSubmitBtn.disabled = false;
-        earlyReturnSubmitBtn.textContent = "Notify Warden";
+        earlyReturnSubmitBtn.disabled = Boolean(selectedLeave.early_return_submitted);
+        earlyReturnSubmitBtn.textContent = selectedLeave.early_return_submitted
+          ? "Notification Sent"
+          : "Notify Warden";
+        if (selectedLeave.early_return_submitted) {
+          if (earlyNewReturnDate) earlyNewReturnDate.disabled = true;
+          if (earlyReturnTime) earlyReturnTime.disabled = true;
+          if (earlyReturnReason) earlyReturnReason.disabled = true;
+        }
       }
     });
   }
@@ -1042,9 +1386,24 @@ async function initLeaveForm() {
    OUTPASS APPLICATION (outpass.html)
    ============================================================ */
 async function initOutpassForm() {
+  document.body.inert = true;
   const reg = await requireStudentSessionAsync();
   if (!reg) return;
   const roll = studentRollKey(reg);
+
+  try {
+    if (await studentHasActiveLeave(roll)) {
+      window.location.replace("dashboard.html");
+      return;
+    }
+  } catch (error) {
+    console.error("Outpass access verification error:", error);
+    window.alert("Unable to verify your leave status. Outpass Application remains locked.");
+    window.location.replace("dashboard.html");
+    return;
+  }
+
+  document.body.inert = false;
   wireStudentLogout();
 
   const nameInput = document.getElementById("outpassStudentName");
@@ -1075,6 +1434,9 @@ async function initOutpassForm() {
       if (pending) {
         showFormAlert(alertBox, "You already have a pending Outpass request awaiting Warden review.", "error");
         if (submitBtn) submitBtn.disabled = true;
+        if (typeof window.lockOutpassProof === "function") {
+          window.lockOutpassProof(pending.proof || "");
+        }
       }
     }
   } catch (err) {
@@ -1152,6 +1514,9 @@ async function initOutpassForm() {
       );
 
       submitBtn.textContent = "Submitted";
+      if (typeof window.lockOutpassProof === "function") {
+        window.lockOutpassProof(result.outpass?.proof || proofInput?.files?.[0]?.name || "");
+      }
 
       window.scrollTo({
         top: 0,
@@ -1360,11 +1725,24 @@ async function initStudentProfile() {
     }
   });
 
-  const photoImg = document.querySelector(".profile-image img") || document.getElementById("profilePhotoImg");
+  const photoImg = document.getElementById("profilePhotoImg");
 
-  if (photoImg && reg.passportPhoto) {
-    photoImg.src = `${API_BASE_URL}/uploads/students/${reg.passportPhoto}`;
-    photoImg.onerror = () => { photoImg.src = "students.jpg"; };
+  if (photoImg) {
+    const photoContainer = photoImg.parentElement;
+    if (reg.passportPhoto) {
+      const photoUrl = `${API_BASE_URL}/uploads/students/${encodeURIComponent(reg.passportPhoto)}`;
+      if (photoImg.getAttribute("src") !== photoUrl) {
+        photoContainer.removeAttribute("data-photo-state");
+        photoImg.addEventListener("error", () => {
+          photoImg.hidden = true;
+          photoImg.removeAttribute("src");
+          photoContainer.dataset.photoState = "unavailable";
+        }, { once: true });
+        photoImg.src = photoUrl;
+      }
+    } else {
+      photoContainer.dataset.photoState = "unavailable";
+    }
   }
 }
 
@@ -1373,6 +1751,18 @@ async function initStudentProfile() {
    ============================================================ */
 document.addEventListener("DOMContentLoaded", () => {
   if (document.getElementById("studentWelcomeName")) initStudentDashboard();
+  document.querySelectorAll('a[href="leaveform.html"]').forEach(link => {
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      navigateToLeaveForm();
+    });
+  });
+  document.querySelectorAll('a[href="outpass.html"]').forEach(link => {
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      navigateToOutpassForm();
+    });
+  });
   if (document.getElementById("leaveSubmitBtn")) initLeaveForm();
   if (document.getElementById("outpassSubmitBtn")) initOutpassForm();
   if (document.getElementById("notifList")) initStudentNotifications();

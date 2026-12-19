@@ -22,6 +22,7 @@ const {
 } = require("../services/qrService");
 
 const qrTokenStore = require("../services/qrTokenStore");
+const { isStudentOnActiveLeave } = require("./leaveController");
 
 const outpassCsv = path.join(__dirname, "../database/outpass_requests.csv");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
@@ -436,6 +437,13 @@ const applyOutpass = async (req, res) => {
             });
         }
 
+        if (await isStudentOnActiveLeave([studentId, roll_no, admission_no])) {
+            return res.status(403).json({
+                success: false,
+                message: "Outpass applications are unavailable during an active approved leave."
+            });
+        }
+
         const requestedOutDateTime = parseDateTime(
             out_date,
             out_time
@@ -456,12 +464,6 @@ const applyOutpass = async (req, res) => {
             });
         }
 
-        if (requestedReturnDateTime <= requestedOutDateTime) {
-            requestedReturnDateTime.setDate(
-                requestedReturnDateTime.getDate() + 1
-            );
-        }
-
         if (requestedOutDateTime <= new Date()) {
             return res.status(400).json({
                 success: false,
@@ -472,7 +474,7 @@ const applyOutpass = async (req, res) => {
         if (requestedReturnDateTime <= requestedOutDateTime) {
             return res.status(400).json({
                 success: false,
-                message: "Expected return time must be after the outpass time."
+                message: "Expected return time must be later than out time on the same date."
             });
         }
 
