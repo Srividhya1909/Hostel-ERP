@@ -263,11 +263,21 @@ async function allocateRoomAndApprove(id, roomData) {
   return result.student;
 }
 
-async function allocateRoomToRegistration(regId, roomId, bed, opts = {}) {
+async function allocateRoomToRegistration(studentIdentifier, roomId, bed) {
   try {
-    const reg = findRegistration(regId);
+    const identifier = String(studentIdentifier || "").trim();
+    if (!identifier) return { error: "Student ID is required." };
+    const waitingStudents = getUnallocatedResidents();
+    const normalizedIdentifier = identifier.toLowerCase();
+    const waitingStudent = waitingStudents.find(student =>
+      [student.admissionNo, student.roll].some(value =>
+        String(value || "").trim().toLowerCase() === normalizedIdentifier
+      )
+    ) || waitingStudents.find(student =>
+      Number.isInteger(Number(identifier)) && student.id === Number(identifier)
+    );
+    const reg = waitingStudent || findRegistration(identifier);
     if (!reg) return { error: "Registration not found in active list." };
-
     const studentId = reg.admissionNo || reg.roll;
     const response = await fetch(`${ROOMS_API_BASE}/api/rooms/allocate`, {
       method: "POST",

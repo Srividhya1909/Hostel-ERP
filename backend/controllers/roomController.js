@@ -24,29 +24,10 @@ async function getLiveRooms() {
     let rooms = await readCSV(roomsCsv);
     const students = await readCSV(studentsCsv);
 
-    // Fallback: If rooms is completely empty, initialize from defaults
+    // An empty rooms CSV is a valid state after an Admin deletes the final room/block.
+    // Never recreate the default room inventory automatically.
     if (!rooms || rooms.length === 0) {
-        const blocks = ["A", "B", "C", "D"];
-        const floors = [1, 2, 3];
-        rooms = [];
-        blocks.forEach(b => {
-            floors.forEach(f => {
-                for (let num = 1; num <= 20; num++) {
-                    const padNum = String(num).padStart(2, "0");
-                    rooms.push({
-                        room_id: `${b}${f}${padNum}`,
-                        block: b,
-                        floor: String(f),
-                        capacity: "4",
-                        occupied: "0",
-                        status: "Available",
-                        maintenance: "false",
-                        occupants: ""
-                    });
-                }
-            });
-        });
-        await writeCSV(roomsCsv, roomHeaders, rooms);
+        return { liveRooms: [], students, rooms: [] };
     }
 
     // Only students who are Approved with a valid room count as actively occupying a bed
@@ -376,11 +357,15 @@ const allocateRoom = async (req, res) => {
         // The frontend sends registration_status explicitly, so this remains true
         // even if the student record contains stale room data.
         const isPendingRegistration = requestStatus === "pending" || studentStatus === "pending";
+        const existingRoomIsAvailable = liveRooms.some(room =>
+            String(room.room_id || "").trim().toUpperCase() === existingRoom
+        );
         const hasActiveApprovedRoom =
             !isPendingRegistration &&
             studentStatus === "approved" &&
             existingRoom &&
-            existingRoom !== "NOT ALLOCATED";
+            existingRoom !== "NOT ALLOCATED" &&
+            existingRoomIsAvailable;
 
         if (hasActiveApprovedRoom && existingRoom !== targetRoom) {
             return res.status(400).json({

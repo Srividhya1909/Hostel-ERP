@@ -81,7 +81,7 @@ const DEFINITIONS = {
     statuses: ['Active', 'Inactive']
   },
   rooms: {
-    title: 'Room Details',
+    title: 'Hostel Infrastructure Management',
     icon: 'fa-bed',
     key: 'room_id',
     type: 'entity',
@@ -90,12 +90,12 @@ const DEFINITIONS = {
       { k: 'room_id', t: 'Room' },
       { k: 'block', t: 'Block' },
       { k: 'floor', t: 'Floor' },
-      { k: 'capacity', t: 'Capacity' },
+      { k: 'capacity', t: 'Occupancy / Capacity' },
       { k: 'occupied', t: 'Occupied' },
       { k: 'occupants', t: 'Occupants' },
       { k: 'status', t: 'Status', pill: true }
     ],
-    formFields: ['room_id', 'block', 'floor', 'capacity', 'occupied', 'status'],
+    formFields: ['room_id', 'block', 'floor', 'capacity'],
     statuses: ['Available', 'Partially Filled', 'Full', 'Maintenance']
   },
   audit: {
@@ -216,6 +216,9 @@ function renderTable() {
     const cells = def.cols.map(c => {
       let value = row[c.k];
       if (c.date) return `<td>${fmtDate(value)}</td>`;
+      if (SECTION === 'rooms' && c.k === 'capacity') {
+        return `<td>${esc(row.occupied || 0)} / ${esc(value || 0)} students</td>`;
+      }
       if (c.pill) {
         const status = value || (def.type === 'users' ? 'Active' : '');
         return `<td><span class="${pillClass(status)}">${esc(status || '—')}</span></td>`;
@@ -386,10 +389,18 @@ function openForm(item = {}) {
   const def = DEFINITIONS[SECTION];
   const fields = def.formFields || Object.keys(item);
   el('formTitle').textContent = `${item[def.key] ? 'Edit' : 'Add'} ${def.title.replace(/ Details$/, '')}`;
-  el('formFields').innerHTML = fields.map(f => `
-    <div><label>${esc(f.replace(/_/g, ' '))}</label>
-      <input name="${esc(f)}" value="${esc(item[f] || '')}" ${item[def.key] && f === def.key ? 'readonly' : ''}></div>
-  `).join('');
+  el('formFields').innerHTML = fields.map(f => {
+    if (SECTION === 'rooms' && f === 'block') {
+      const blocks = (data.blocks || []).filter(block => String(block.status || 'Active').toLowerCase() !== 'inactive');
+      return `<div><label>Block</label><select name="block" required>${blocks.map(block => {
+        const identifier = block.identifier || block.block_id;
+        return `<option value="${esc(identifier)}" ${String(item.block || '').toUpperCase() === String(identifier).toUpperCase() ? 'selected' : ''}>${esc(identifier)} — ${esc(block.name || '')}</option>`;
+      }).join('')}</select></div>`;
+    }
+    const inputType = f === 'capacity' ? 'number' : 'text';
+    return `<div><label>${esc(f.replace(/_/g, ' '))}</label>
+      <input name="${esc(f)}" type="${inputType}" ${inputType === 'number' ? 'min="1" step="1"' : ''} value="${esc(item[f] || '')}" ${item[def.key] && f === def.key ? 'readonly' : ''} required></div>`;
+  }).join('');
   el('formModal').classList.add('show');
 }
 
@@ -404,7 +415,15 @@ async function saveRecord(event) {
   event.preventDefault();
   const payload = Object.fromEntries(new FormData(event.target).entries());
   try {
-    await api(`/api/admin-management/entity/${SECTION}`, { method: 'POST', body: JSON.stringify(payload) });
+    if (SECTION === 'rooms') {
+      const existing = (data.rooms || []).find(row => String(row.room_id).toUpperCase() === String(payload.room_id).toUpperCase());
+      const url = existing
+        ? `/api/admin-management/infrastructure/rooms/${encodeURIComponent(payload.room_id)}`
+        : '/api/admin-management/infrastructure/rooms';
+      await api(url, { method: existing ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+    } else {
+      await api(`/api/admin-management/entity/${SECTION}`, { method: 'POST', body: JSON.stringify(payload) });
+    }
     closeForm();
     await loadManagement();
     renderTable();
@@ -413,12 +432,43 @@ async function saveRecord(event) {
 }
 
 async function deleteRecord(id) {
-  if (!confirm('Delete this record permanently?')) return;
+  if (SECTION !== 'rooms') {
+    if (!confirm('Delete this record permanently?')) return;
+  }
+
+  const performDelete = async () => {
+    try {
+      const url = SECTION === 'rooms'
+        ? `/api/admin-management/infrastructure/rooms/${encodeURIComponent(id)}`
+        : `/api/admin-management/entity/${SECTION}/${encodeURIComponent(id)}`;
+      const result = await api(url, { method: 'DELETE' });
+      await loadManagement();
+      renderTable();
+      renderBlocks();
+      notify('success', 'Deleted', result.message || `Record ${id} was removed.`);
+    } catch (e) { notify('error', 'Could not delete', e.message); }
+  };
+
+  if (SECTION === 'rooms') {
+    const room = (data.rooms || []).find(row => String(row.room_id).toUpperCase() === String(id).toUpperCase());
+    const occupied = Number(room?.occupied || 0);
+    openConfirmModal({
+      title: occupied > 0 ? 'Delete occupied room?' : 'Delete room?',
+      message: occupied > 0
+        ? `This room currently has ${occupied} allocated student${occupied === 1 ? '' : 's'}. Deleting this room will move all ${occupied} student${occupied === 1 ? '' : 's'} to Room Not Allocated. Their student information will remain unchanged.`
+        : `Delete Room ${id}? This action cannot be undone.`,
+      confirmLabel: occupied > 0 ? 'Continue to Final Confirmation' : 'Delete Room',
+      confirmClass: 'btn-danger',
+      onConfirm: () => {
+        if (occupied > 0 && !window.confirm(`Final confirmation: permanently delete Room ${id} and move ${occupied} student${occupied === 1 ? '' : 's'} to Room Not Allocated?`)) return;
+        performDelete();
+      }
+    });
+    return;
+  }
+
   try {
-    await api(`/api/admin-management/entity/${SECTION}/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    await loadManagement();
-    renderTable();
-    notify('success', 'Deleted', `Record ${id} was removed.`);
+    await performDelete();
   } catch (e) { notify('error', 'Could not delete', e.message); }
 }
 
@@ -433,6 +483,109 @@ async function assignStudent(roomId) {
     renderTable();
     notify('success', 'Student assigned', `${admission} is now allotted to ${roomId}.`);
   } catch (e) { notify('error', 'Could not assign student', e.message); }
+}
+
+function blockIdentifier(block) {
+  return block?.identifier || block?.block_id || '';
+}
+
+function renderBlocks() {
+  const tableBody = el('blockTableBody');
+  if (!tableBody) return;
+  const blocks = data.blocks || [];
+  tableBody.innerHTML = blocks.length
+    ? blocks.map(block => {
+      const identifier = blockIdentifier(block);
+      const roomCount = (data.rooms || []).filter(room =>
+        String(room.block || '').toUpperCase() === String(identifier).toUpperCase()
+      ).length;
+      const studentCount = (data.students || []).filter(student => {
+        const roomId = String(student.room_no || '').toUpperCase();
+        return roomId !== '' && roomId !== 'NOT ALLOCATED' &&
+          (data.rooms || []).some(room => String(room.room_id).toUpperCase() === roomId &&
+            String(room.block).toUpperCase() === String(identifier).toUpperCase());
+      }).length;
+      return `<tr>
+        <td>${esc(identifier)}</td><td>${esc(block.name || '—')}</td><td>${esc(block.description || '—')}</td>
+        <td>${roomCount} rooms · ${studentCount} students</td><td>${esc(block.status || 'Active')}</td>
+        <td><div class="actions">
+          <button class="btn-small" type="button" onclick="editBlock('${esc(block.block_id)}')">Edit</button>
+          <button class="btn-small" type="button" onclick="deleteBlock('${esc(block.block_id)}')">Delete</button>
+        </div></td>
+      </tr>`;
+    }).join('')
+    : '<tr><td colspan="6"><div class="empty-state">No building blocks have been configured.</div></td></tr>';
+}
+
+function openBlockForm(block = null) {
+  const form = el('blockForm');
+  form.dataset.blockId = block?.block_id || '';
+  form.elements.identifier.value = blockIdentifier(block);
+  form.elements.name.value = block?.name || '';
+  form.elements.description.value = block?.description || '';
+  form.elements.status.value = block?.status || 'Active';
+  el('blockModalTitle').textContent = block ? 'Edit Building Block' : 'Add Building Block';
+  el('blockModal').classList.add('show');
+}
+
+function closeBlockForm() {
+  el('blockModal').classList.remove('show');
+}
+
+function editBlock(blockId) {
+  const block = (data.blocks || []).find(row => String(row.block_id) === String(blockId));
+  if (block) openBlockForm(block);
+}
+
+async function saveBlock(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const payload = Object.fromEntries(new FormData(form).entries());
+  const blockId = form.dataset.blockId;
+  try {
+    await api(blockId
+      ? `/api/admin-management/infrastructure/blocks/${encodeURIComponent(blockId)}`
+      : '/api/admin-management/infrastructure/blocks',
+    {
+      method: blockId ? 'PUT' : 'POST',
+      body: JSON.stringify(payload)
+    });
+    closeBlockForm();
+    await loadManagement();
+    renderBlocks();
+    renderTable();
+    notify('success', 'Block saved', `Block ${payload.identifier} was saved successfully.`);
+  } catch (error) {
+    notify('error', 'Could not save block', error.message);
+  }
+}
+
+async function deleteBlock(blockId) {
+  const block = (data.blocks || []).find(row => String(row.block_id) === String(blockId));
+  const identifier = blockIdentifier(block);
+  const rooms = (data.rooms || []).filter(room => String(room.block || '').toUpperCase() === String(identifier).toUpperCase());
+  const students = rooms.reduce((count, room) =>
+    count + Number(room.occupied || 0), 0);
+
+  openConfirmModal({
+    title: 'Delete building block?',
+    message: rooms.length
+      ? `This block contains ${rooms.length} room${rooms.length === 1 ? '' : 's'} and ${students} allocated student${students === 1 ? '' : 's'}. Deleting it will remove all rooms and move affected students to Room Not Allocated.`
+      : `Delete Block ${identifier}?`,
+    confirmLabel: rooms.length ? 'Continue to Final Confirmation' : 'Delete Block',
+    confirmClass: 'btn-danger',
+    onConfirm: () => {
+      if (rooms.length && !window.confirm(`Final confirmation: delete Block ${identifier}, all ${rooms.length} room${rooms.length === 1 ? '' : 's'}, and move ${students} student${students === 1 ? '' : 's'} to Room Not Allocated?`)) return;
+      api(`/api/admin-management/infrastructure/blocks/${encodeURIComponent(blockId)}`, { method: 'DELETE' })
+        .then(async result => {
+          await loadManagement();
+          renderBlocks();
+          renderTable();
+          notify('success', 'Block deleted', result.message || `Block ${identifier} was removed.`);
+        })
+        .catch(error => notify('error', 'Could not delete block', error.message));
+    }
+  });
 }
 
 /* ------------------------------------------------------------
@@ -692,6 +845,7 @@ function buildFilters() {
     el('tablePanel').style.display = 'block';
     buildFilters();
     renderStatStrip();
+    renderBlocks();
 
     el('search').oninput = renderTable;
     if (el('statusFilter')) el('statusFilter').onchange = renderTable;
@@ -701,6 +855,9 @@ function buildFilters() {
     if (addBtn) {
       addBtn.style.display = def.type === 'entity' ? 'inline-flex' : 'none';
       addBtn.onclick = () => openForm();
+    }
+    if (el('addBlockButton')) {
+      el('addBlockButton').onclick = () => openBlockForm();
     }
 
     renderTable();

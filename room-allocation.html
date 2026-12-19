@@ -662,7 +662,7 @@
       confirmBtn.addEventListener("click", async () => {
         confirmBtn.disabled = true;
         confirmBtn.textContent = "Allocating...";
-        const result = await allocateRoomToRegistration(reg.id, aRoom.value, aBed.value);
+        const result = await allocateRoomToRegistration(reg.admissionNo || reg.roll, aRoom.value, aBed.value);
         const msgBox = document.getElementById("allocValidation");
         if (result && result.error) {
           msgBox.textContent = result.error;

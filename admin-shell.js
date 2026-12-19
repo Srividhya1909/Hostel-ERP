@@ -24,7 +24,7 @@ const ADMIN_NAV_ITEMS = [
   { key: "wardens", label: "Wardens", icon: "fa-user-tie", href: "admin-wardens-management.html" },
   { key: "approvals", label: "Warden Approvals", icon: "fa-user-check", href: "admin-warden-approvals.html", badgeId: "navPendingWardens" },
   { key: "security", label: "Gate Staff", icon: "fa-shield-halved", href: "admin-gate-staff.html" },
-  { key: "rooms", label: "Rooms", icon: "fa-bed", href: "admin-rooms-management.html" },
+  { key: "rooms", label: "Hostel Infrastructure", icon: "fa-bed", href: "admin-rooms-management.html" },
   { key: "grievances", label: "Grievance Management", icon: "fa-triangle-exclamation", href: "admin-grievances.html" },
   { key: "reports", label: "Outpass / Leave Reports", icon: "fa-chart-column", href: "admin-reports.html" },
   { key: "audit", label: "Audit Logs", icon: "fa-clipboard-list", href: "admin-audit-logs.html" }
