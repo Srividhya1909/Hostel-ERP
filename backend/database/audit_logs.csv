@@ -1,4 +1,6 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1797686978655,admin,APPROVE_WARDEN,wardens,WRD106,Warden registration approved,2026-12-19T13:29:38.655Z
+AUD-1797686723664,admin,LOGIN,admin,admin,Admin login,2026-12-19T13:25:23.665Z
 AUD-1797381974607,admin,LOGIN,admin,admin,Admin login,2026-12-16T00:46:14.607Z
 AUD-1797236318863,admin,LOGIN,admin,admin,Admin login,2026-12-14T08:18:38.863Z
 AUD-1797235862650,admin,LOGIN,admin,admin,Admin login,2026-12-14T08:11:02.650Z

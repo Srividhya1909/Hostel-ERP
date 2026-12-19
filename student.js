@@ -247,49 +247,143 @@ async function initStudentDashboard() {
     }
   }
 
-  await loadStudentNotificationsBanner(roll);
+  await loadStudentNotificationPopups(roll);
+  startStudentNotificationPolling(roll);
   wireStudentLogout();
 }
 
-async function loadStudentNotificationsBanner(roll) {
+const studentNotificationPopupQueue = [];
+const studentNotificationPopupSeen = new Set();
+const studentNotificationPopupAcknowledged = new Set();
+let activeStudentNotificationPopup = null;
+let studentNotificationUnreadIds = [];
+let studentNotificationPollTimer = null;
+
+function bindStudentNotificationPopup() {
+  const popup = document.getElementById("studentNotificationPopup");
+  if (!popup || popup.dataset.bound === "true") return;
+  popup.dataset.bound = "true";
+
+  popup.querySelectorAll("[data-dismiss-student-notification]").forEach(button => {
+    button.addEventListener("click", dismissStudentNotificationPopup);
+  });
+  popup.addEventListener("cancel", event => {
+    event.preventDefault();
+    dismissStudentNotificationPopup();
+  });
+}
+
+function showNextStudentNotificationPopup() {
+  const popup = document.getElementById("studentNotificationPopup");
+  if (!popup || popup.open || activeStudentNotificationPopup || !studentNotificationPopupQueue.length) return;
+
+  const notification = studentNotificationPopupQueue.shift();
+  activeStudentNotificationPopup = notification;
+
+  const title = document.getElementById("studentNotificationPopupTitle");
+  const message = document.getElementById("studentNotificationPopupMessage");
+  const time = document.getElementById("studentNotificationPopupTime");
+  const icon = document.getElementById("studentNotificationPopupIcon");
+  const iconByType = {
+    alert: "fa-circle-exclamation",
+    success: "fa-circle-check",
+    warning: "fa-triangle-exclamation",
+    info: "fa-circle-info"
+  };
+  const date = new Date(notification.time);
+
+  title.textContent = notification.title || "Notification";
+  message.textContent = notification.text || "";
+  time.textContent = Number.isNaN(date.getTime())
+    ? "Time unavailable"
+    : date.toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  icon.className = `fa-solid ${iconByType[notification.type] || iconByType.info}`;
+
+  popup.showModal();
+  document.getElementById("studentNotificationPopupOk").focus();
+}
+
+async function dismissStudentNotificationPopup() {
+  const notification = activeStudentNotificationPopup;
+  if (!notification) return;
+
+  activeStudentNotificationPopup = null;
+  const popup = document.getElementById("studentNotificationPopup");
+  if (popup && popup.open) popup.close();
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/notifications/${encodeURIComponent(notification.id)}/read`,
+      { method: "PATCH" }
+    );
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Could not acknowledge this notification.");
+    }
+
+    studentNotificationPopupAcknowledged.add(String(notification.id));
+    const badge = document.getElementById("studentNotifBadge");
+    const unreadCount = studentNotificationUnreadIds.filter(id =>
+      !studentNotificationPopupAcknowledged.has(id)
+    ).length;
+    if (badge) {
+      badge.style.display = unreadCount > 0 ? "inline-flex" : "none";
+      badge.textContent = unreadCount > 99 ? "99+" : unreadCount;
+    }
+  } catch (error) {
+    console.warn("Could not acknowledge student notification:", error);
+  }
+
+  showNextStudentNotificationPopup();
+}
+
+function startStudentNotificationPolling(roll) {
+  if (studentNotificationPollTimer) {
+    window.clearInterval(studentNotificationPollTimer);
+  }
+  studentNotificationPollTimer = window.setInterval(
+    () => loadStudentNotificationPopups(roll),
+    15000
+  );
+}
+
+async function loadStudentNotificationPopups(roll) {
   try {
     const res = await fetch(`${API_BASE_URL}/api/notifications?roll=${encodeURIComponent(roll)}&audience=student`);
     const data = await res.json();
     if (!res.ok || !data.success) return;
 
-    const notifs = data.notifications || [];
-    const unread = notifs.filter(n => String(n.read).toLowerCase() === "false");
+    const unread = (data.notifications || []).filter(n =>
+      String(n.read || "false").toLowerCase() !== "true"
+    );
+    studentNotificationUnreadIds = unread.map(n => String(n.id));
 
     const badge = document.getElementById("studentNotifBadge");
+    const visibleUnreadCount = studentNotificationUnreadIds.filter(id =>
+      !studentNotificationPopupAcknowledged.has(id)
+    ).length;
     if (badge) {
-      badge.style.display = unread.length > 0 ? "inline-flex" : "none";
-      badge.textContent = unread.length > 99 ? "99+" : unread.length;
+      badge.style.display = visibleUnreadCount > 0 ? "inline-flex" : "none";
+      badge.textContent = visibleUnreadCount > 99 ? "99+" : visibleUnreadCount;
     }
 
-    const banner = document.getElementById("latestNotifBanner");
-    if (banner && unread.length > 0) {
-      const latest = unread[0];
-      banner.style.display = "block";
-      banner.innerHTML = `
-        <button class="notif-banner-close" id="dismissNotifBanner" aria-label="Dismiss">&times;</button>
-        <strong>${latest.title}</strong>
-        <p style="margin-top:6px;white-space:pre-line;">${latest.text}</p>
-      `;
-      const dismissBtn = document.getElementById("dismissNotifBanner");
-      if (dismissBtn) {
-        dismissBtn.onclick = async () => {
-          await fetch(`${API_BASE_URL}/api/notifications/${latest.id}/read`, { method: "PATCH" });
-          banner.style.display = "none";
-          if (badge) {
-            const rem = unread.length - 1;
-            badge.style.display = rem > 0 ? "inline-flex" : "none";
-            badge.textContent = rem > 99 ? "99+" : rem;
-          }
-        };
-      }
-    }
+    bindStudentNotificationPopup();
+    unread.sort((a, b) => Date.parse(a.time || 0) - Date.parse(b.time || 0));
+    unread.forEach(notification => {
+      const id = String(notification.id || "");
+      if (!id || studentNotificationPopupSeen.has(id)) return;
+      studentNotificationPopupSeen.add(id);
+      studentNotificationPopupQueue.push(notification);
+    });
+    showNextStudentNotificationPopup();
   } catch (err) {
-    console.warn("Could not load notifications banner:", err);
+    console.warn("Could not load student notifications:", err);
   }
 }
 

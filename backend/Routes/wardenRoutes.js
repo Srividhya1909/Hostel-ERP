@@ -1,6 +1,11 @@
 
 const express = require("express");
 const router = express.Router();
+const { requireWarden } = require("../services/wardenSession");
+const {
+    getWardenReport,
+    downloadWardenReportPdf
+} = require("../controllers/wardenReportsController");
 
 const {
     registerWarden,
@@ -40,6 +45,9 @@ router.get("/profile/:employee_id", getWardenProfile);
 router.put("/profile/:employee_id", updateWardenProfile);
 router.patch("/profile/:employee_id", updateWardenProfile);
 router.post("/profile/:employee_id", updateWardenProfile);
+
+router.get("/reports/:reportType/pdf", requireWarden, downloadWardenReportPdf);
+router.get("/reports/:reportType", requireWarden, getWardenReport);
 
 router.get("/profile", getWardenProfile);
 router.put("/profile", updateWardenProfile);

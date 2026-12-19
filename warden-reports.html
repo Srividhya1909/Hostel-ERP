@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Warden Reports | HostelERP</title>
+  <link rel="stylesheet" href="warden_dashboard.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    .reports-grid {
+      display: grid;
+      gap: 22px;
+    }
+
+    .report-card {
+      padding: 22px;
+      min-width: 0;
+    }
+
+    .report-heading {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .report-heading .stat-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      background: var(--light-blue);
+      color: var(--royal-blue);
+    }
+
+    .report-heading h3 {
+      color: var(--text-main);
+      font-size: 16px;
+      margin-bottom: 3px;
+    }
+
+    .report-count {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .report-filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 12px;
+      padding: 14px;
+      margin-bottom: 16px;
+      border-radius: var(--radius-md);
+      background: var(--grey-bg);
+    }
+
+    .report-date {
+      display: grid;
+      gap: 5px;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .report-date input {
+      min-width: 160px;
+      padding: 9px 10px;
+      border: 1px solid rgba(11, 61, 145, 0.18);
+      border-radius: var(--radius-sm);
+      background: var(--white);
+      color: var(--text-main);
+      font: inherit;
+    }
+
+    .report-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .report-table-wrap {
+      max-width: 100%;
+      overflow: auto;
+      border: 1px solid rgba(11, 61, 145, 0.1);
+      border-radius: var(--radius-sm);
+    }
+
+    .report-table {
+      width: 100%;
+      min-width: 720px;
+      border-collapse: collapse;
+      color: var(--text-main);
+      font-size: 12px;
+      text-align: left;
+    }
+
+    .report-table th,
+    .report-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(11, 61, 145, 0.08);
+      vertical-align: top;
+    }
+
+    .report-table th {
+      position: sticky;
+      top: 0;
+      background: var(--light-blue);
+      color: var(--royal-blue);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .report-table tbody tr:nth-child(even) {
+      background: var(--grey-bg);
+    }
+
+    .report-state {
+      padding: 14px 4px 2px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .report-state.error {
+      color: var(--danger);
+    }
+
+    @media (max-width: 700px) {
+      .report-card { padding: 16px; }
+      .report-filters { align-items: stretch; }
+      .report-date, .report-date input { width: 100%; }
+      .report-actions { margin-left: 0; width: 100%; }
+      .report-actions .btn { flex: 1; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app-shell">
+    <div id="sidebar-root"></div>
+    <div class="main-content">
+      <div id="topbar-root"></div>
+      <main class="page">
+        <div class="breadcrumb">
+          <a href="warden_dashboard.html">Dashboard</a>
+          <i class="fa-solid fa-chevron-right"></i>
+          Reports
+        </div>
+        <div class="page-header">
+          <h2>Warden Reports</h2>
+          <p>Review approved student allocations, outpasses, and leave applications.</p>
+        </div>
+
+        <div class="reports-grid">
+          <section class="card report-card" data-report="students" aria-labelledby="students-report-title">
+            <div class="report-heading">
+              <span class="stat-icon"><i class="fa-solid fa-user-graduate"></i></span>
+              <div>
+                <h3 id="students-report-title">Total Students Report</h3>
+                <p class="report-count" data-count>Loading...</p>
+              </div>
+            </div>
+            <form class="report-filters" data-filter-form>
+              <label class="report-date">From Date
+                <input type="date" name="from" aria-label="Students report from date">
+              </label>
+              <label class="report-date">To Date
+                <input type="date" name="to" aria-label="Students report to date">
+              </label>
+              <div class="report-actions">
+                <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-filter"></i> Apply</button>
+                <button class="btn btn-outline btn-sm" type="button" data-download-pdf disabled><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                <button class="btn btn-outline btn-sm" type="button" data-download-csv disabled><i class="fa-solid fa-file-csv"></i> CSV</button>
+              </div>
+            </form>
+            <p class="report-state" data-state role="status">Loading report data...</p>
+            <div class="report-table-wrap" data-table-wrap hidden>
+              <table class="report-table">
+                <thead data-table-head></thead>
+                <tbody data-table-body></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card report-card" data-report="outpasses" aria-labelledby="outpasses-report-title">
+            <div class="report-heading">
+              <span class="stat-icon"><i class="fa-solid fa-door-open"></i></span>
+              <div>
+                <h3 id="outpasses-report-title">Approved Outpass Report</h3>
+                <p class="report-count" data-count>Loading...</p>
+              </div>
+            </div>
+            <form class="report-filters" data-filter-form>
+              <label class="report-date">From Date
+                <input type="date" name="from" aria-label="Outpass report from date">
+              </label>
+              <label class="report-date">To Date
+                <input type="date" name="to" aria-label="Outpass report to date">
+              </label>
+              <div class="report-actions">
+                <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-filter"></i> Apply</button>
+                <button class="btn btn-outline btn-sm" type="button" data-download-pdf disabled><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                <button class="btn btn-outline btn-sm" type="button" data-download-csv disabled><i class="fa-solid fa-file-csv"></i> CSV</button>
+              </div>
+            </form>
+            <p class="report-state" data-state role="status">Loading report data...</p>
+            <div class="report-table-wrap" data-table-wrap hidden>
+              <table class="report-table">
+                <thead data-table-head></thead>
+                <tbody data-table-body></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card report-card" data-report="leaves" aria-labelledby="leaves-report-title">
+            <div class="report-heading">
+              <span class="stat-icon"><i class="fa-solid fa-calendar-check"></i></span>
+              <div>
+                <h3 id="leaves-report-title">Approved Leave Report</h3>
+                <p class="report-count" data-count>Loading...</p>
+              </div>
+            </div>
+            <form class="report-filters" data-filter-form>
+              <label class="report-date">From Date
+                <input type="date" name="from" aria-label="Leave report from date">
+              </label>
+              <label class="report-date">To Date
+                <input type="date" name="to" aria-label="Leave report to date">
+              </label>
+              <div class="report-actions">
+                <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-filter"></i> Apply</button>
+                <button class="btn btn-outline btn-sm" type="button" data-download-pdf disabled><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                <button class="btn btn-outline btn-sm" type="button" data-download-csv disabled><i class="fa-solid fa-file-csv"></i> CSV</button>
+              </div>
+            </form>
+            <p class="report-state" data-state role="status">Loading report data...</p>
+            <div class="report-table-wrap" data-table-wrap hidden>
+              <table class="report-table">
+                <thead data-table-head></thead>
+                <tbody data-table-body></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="students.js"></script>
+  <script src="warden_dashboard.js"></script>
+  <script>initShell("reports", { showSearch: false });</script>
+  <script src="warden-reports.js"></script>
+</body>
+
+</html>

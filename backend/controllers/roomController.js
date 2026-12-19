@@ -1,19 +1,392 @@
+const fs = require("fs");
 const path = require("path");
 const { readCSV, writeCSV } = require("../services/csvService");
 const {
     roomHeaders,
     studentHeaders,
     notificationHeaders,
+    leaveHeaders,
+    outpassHeaders,
+    movementHeaders,
+    qrTokenHeaders,
     roomRemovalHeaders,
+    STUDENTS_CSV,
+    REGISTRATIONS_CSV,
+    LEAVE_CSV,
+    OUTPASS_CSV,
+    ROOMS_CSV,
+    NOTIFICATIONS_CSV,
+    MOVEMENTS_CSV,
+    QR_TOKENS_CSV,
     ROOM_REMOVALS_CSV
 } = require("../services/dbInit");
 const { sendStudentApprovalEmail } = require("../services/emailService");
 const { withLock } = require("../services/asyncLock");
 
-const roomsCsv = path.join(__dirname, "../database/rooms.csv");
-const studentsCsv = path.join(__dirname, "../database/students.csv");
-const registrationsCsv = path.join(__dirname, "../database/registrations.csv");
-const notificationsCsv = path.join(__dirname, "../database/notifications.csv");
+const roomsCsv = ROOMS_CSV;
+const studentsCsv = STUDENTS_CSV;
+const registrationsCsv = REGISTRATIONS_CSV;
+const notificationsCsv = NOTIFICATIONS_CSV;
+const leaveCsv = LEAVE_CSV;
+const outpassCsv = OUTPASS_CSV;
+const movementsCsv = MOVEMENTS_CSV;
+const qrTokensCsv = QR_TOKENS_CSV;
+const databaseDir = path.dirname(STUDENTS_CSV);
+const studentPasswordResetsJson = path.join(databaseDir, "student_password_resets.json");
+const studentUploadsDir = path.resolve(databaseDir, "..", "uploads", "students");
+const proofUploadsDir = path.resolve(databaseDir, "..", "uploads", "proofs");
+
+function normalizedIdentity(value) {
+    return String(value || "").trim().toLowerCase();
+}
+
+function csvHeadersFor(records, fallbackHeaders) {
+    const fields = new Set(fallbackHeaders.map(header => header.id));
+    records.forEach(record => Object.keys(record).forEach(field => fields.add(field)));
+    return [...fields].map(field => ({ id: field, title: field }));
+}
+
+function matchesStudentIdentity(record, identities, fields) {
+    return fields.some(field => {
+        const value = normalizedIdentity(record[field]);
+        return value && identities.has(value);
+    });
+}
+
+function buildRoomRecords(rooms, students) {
+    return rooms.map(room => {
+        const occupants = students.filter(student =>
+            String(student.status || "").trim().toLowerCase() === "approved" &&
+            String(student.room_no || "").trim().toUpperCase() === String(room.room_id || "").trim().toUpperCase()
+        );
+        const capacity = parseInt(room.capacity || "4", 10);
+        const occupied = occupants.length;
+        const maintenance = String(room.maintenance || "").toLowerCase() === "true";
+        const status = maintenance
+            ? "Maintenance"
+            : occupied >= capacity
+                ? "Full"
+                : occupied > 0
+                    ? "Partially Filled"
+                    : "Available";
+        return {
+            ...room,
+            capacity: String(capacity),
+            occupied: String(occupied),
+            status,
+            maintenance: String(maintenance),
+            occupants: occupants.map(student => student.roll_no || student.admission_no).join(";")
+        };
+    });
+}
+
+function getSafeUploadPath(value, directory) {
+    const filename = String(value || "").trim();
+    if (!filename || filename === "." || filename === ".." || path.basename(filename) !== filename) {
+        return null;
+    }
+    return path.join(directory, filename);
+}
+
+function fileChange(filePath, writeTemp) {
+    return { filePath, writeTemp };
+}
+
+async function applyStudentRemovalTransaction(changes, uploadPaths) {
+    const transactionId = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const staged = [];
+    const committed = [];
+    const deletedUploads = [];
+    const rollbackErrors = [];
+
+    try {
+        for (const change of changes) {
+            const temporaryPath = `${change.filePath}.${transactionId}.tmp`;
+            const exists = fs.existsSync(change.filePath);
+            const original = exists ? await fs.promises.readFile(change.filePath) : null;
+            staged.push({ ...change, temporaryPath, exists, original });
+            await change.writeTemp(temporaryPath);
+        }
+
+        for (const item of staged) {
+            await fs.promises.rename(item.temporaryPath, item.filePath);
+            committed.push(item);
+        }
+
+        for (const uploadPath of uploadPaths) {
+            try {
+                const original = await fs.promises.readFile(uploadPath);
+                await fs.promises.unlink(uploadPath);
+                deletedUploads.push({ uploadPath, original });
+            } catch (error) {
+                if (error.code !== "ENOENT") {
+                    throw error;
+                }
+            }
+        }
+    } catch (error) {
+        for (const deleted of deletedUploads.reverse()) {
+            try {
+                await fs.promises.writeFile(deleted.uploadPath, deleted.original);
+            } catch (rollbackError) {
+                rollbackErrors.push(rollbackError);
+            }
+        }
+        for (const item of committed.reverse()) {
+            try {
+                if (item.exists) {
+                    await fs.promises.writeFile(item.filePath, item.original);
+                } else {
+                    await fs.promises.unlink(item.filePath).catch(unlinkError => {
+                        if (unlinkError.code !== "ENOENT") throw unlinkError;
+                    });
+                }
+            } catch (rollbackError) {
+                rollbackErrors.push(rollbackError);
+            }
+        }
+        if (rollbackErrors.length) {
+            error.rollbackErrors = rollbackErrors;
+            console.error("Student removal rollback errors:", rollbackErrors);
+        }
+        throw error;
+    } finally {
+        for (const item of staged) {
+            await fs.promises.unlink(item.temporaryPath).catch(cleanupError => {
+                if (cleanupError.code !== "ENOENT") {
+                    console.error("Could not remove student-removal temporary file:", cleanupError);
+                }
+            });
+        }
+    }
+}
+
+async function removeStudentAccount(studentIdentifier, roomIdentifier, removedBy, reason, removedById) {
+    return withLock("room-allocation-cancel", () =>
+        withLock("student-password-reset-store", async () => {
+            const studentId = normalizedIdentity(studentIdentifier);
+            const targetRoom = String(roomIdentifier || "").trim().toUpperCase();
+            const removalReason = String(reason || "").trim();
+            if (!studentId || !targetRoom) {
+                const error = new Error("Student ID and Room Number are required.");
+                error.statusCode = 400;
+                throw error;
+            }
+            if (!removalReason) {
+                const error = new Error("A reason for removal is required.");
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const [
+                students,
+                registrations,
+                rooms,
+                leaves,
+                outpasses,
+                notifications,
+                movements,
+                qrTokens,
+                removalHistory
+            ] = await Promise.all([
+                readCSV(studentsCsv),
+                readCSV(registrationsCsv),
+                readCSV(roomsCsv),
+                readCSV(leaveCsv),
+                readCSV(outpassCsv),
+                readCSV(notificationsCsv),
+                readCSV(movementsCsv),
+                readCSV(qrTokensCsv),
+                readCSV(ROOM_REMOVALS_CSV)
+            ]);
+
+            const matchingStudents = students.filter(student =>
+                normalizedIdentity(student.admission_no) === studentId ||
+                normalizedIdentity(student.roll_no) === studentId
+            );
+            if (matchingStudents.length === 0) {
+                const error = new Error("Student not found.");
+                error.statusCode = 404;
+                throw error;
+            }
+            if (matchingStudents.length !== 1) {
+                const error = new Error("Student ID matches multiple records; no data was removed.");
+                error.statusCode = 409;
+                throw error;
+            }
+
+            const student = matchingStudents[0];
+            const identities = new Set(
+                [student.admission_no, student.roll_no, student.email]
+                    .map(normalizedIdentity)
+                    .filter(Boolean)
+            );
+            const conflictingStudent = students.find(record =>
+                record !== student &&
+                matchesStudentIdentity(record, identities, ["admission_no", "roll_no", "email"])
+            );
+            if (conflictingStudent) {
+                const error = new Error("Student identifiers are not unique; no data was removed.");
+                error.statusCode = 409;
+                throw error;
+            }
+
+            const currentRoom = String(student.room_no || "").trim().toUpperCase();
+            if (
+                String(student.status || "").trim().toLowerCase() !== "approved" ||
+                !currentRoom ||
+                currentRoom === "NOT ALLOCATED" ||
+                currentRoom !== targetRoom
+            ) {
+                const error = new Error("Student is not currently allocated to this room.");
+                error.statusCode = 409;
+                throw error;
+            }
+            if (!rooms.some(room => String(room.room_id || "").trim().toUpperCase() === targetRoom)) {
+                const error = new Error("Room not found.");
+                error.statusCode = 404;
+                throw error;
+            }
+
+            const requestIdentityFields = ["student_id", "admission_no", "roll_no", "email"];
+            const deletedLeaves = leaves.filter(record =>
+                matchesStudentIdentity(record, identities, requestIdentityFields)
+            );
+            const deletedOutpasses = outpasses.filter(record =>
+                matchesStudentIdentity(record, identities, requestIdentityFields)
+            );
+            const deletedRequestIds = new Set(
+                [...deletedLeaves, ...deletedOutpasses]
+                    .map(record => normalizedIdentity(record.id))
+                    .filter(Boolean)
+            );
+            const studentMovements = movements.filter(record =>
+                matchesStudentIdentity(record, identities, ["student_id", "roll_no", "admission_no"])
+            );
+            const movementIds = new Set(
+                studentMovements.map(record => normalizedIdentity(record.movement_id)).filter(Boolean)
+            );
+            const nextLeaves = leaves.filter(record => !deletedLeaves.includes(record));
+            const nextOutpasses = outpasses.filter(record => !deletedOutpasses.includes(record));
+            const nextMovements = movements.map(record => {
+                if (!studentMovements.includes(record)) return record;
+                return {
+                    ...record,
+                    request_id: "",
+                    status: String(record.status || "").trim().toUpperCase() === "OUT"
+                        ? "Removed"
+                        : record.status
+                };
+            });
+            const nextNotifications = notifications.filter(record =>
+                !matchesStudentIdentity(record, identities, ["roll", "student_id", "admission_no", "email"])
+            );
+            const nextQrTokens = qrTokens.filter(record =>
+                !matchesStudentIdentity(record, identities, ["student_id", "roll_no", "admission_no"]) &&
+                !deletedRequestIds.has(normalizedIdentity(record.request_id)) &&
+                !movementIds.has(normalizedIdentity(record.movement_id))
+            );
+            const nextStudents = students.filter(record => record !== student);
+            const nextRegistrations = registrations.filter(record =>
+                !matchesStudentIdentity(record, identities, ["admission_no", "roll_no", "email"])
+            );
+            const nextRooms = buildRoomRecords(rooms, nextStudents);
+            const removedAt = new Date().toISOString();
+            const nextRemovalId = removalHistory.reduce(
+                (max, record) => Math.max(max, parseInt(record.removal_id || "0", 10) || 0),
+                0
+            ) + 1;
+            const nextRemovalHistory = [{
+                removal_id: String(nextRemovalId),
+                student_id: String(student.admission_no || student.roll_no || "").trim(),
+                roll_no: String(student.roll_no || student.admission_no || "").trim(),
+                student_name: String(student.full_name || "").trim(),
+                room_no: targetRoom,
+                block: targetRoom[0] || "",
+                reason: removalReason,
+                removed_by_id: removedById,
+                removed_by_name: removedBy,
+                removed_at: removedAt,
+                status: "Account Removed"
+            }, ...removalHistory];
+
+            const passwordResetRecords = fs.existsSync(studentPasswordResetsJson)
+                ? JSON.parse(await fs.promises.readFile(studentPasswordResetsJson, "utf8"))
+                : [];
+            if (!Array.isArray(passwordResetRecords)) {
+                throw new Error("Student password reset store must contain an array.");
+            }
+            const nextPasswordResetRecords = passwordResetRecords.filter(record =>
+                normalizedIdentity(record.email) !== normalizedIdentity(student.email)
+            );
+
+            const remainingStudentUploads = [
+                ...nextStudents.flatMap(record => [record.id_proof, record.passport_photo]),
+                ...nextRegistrations.flatMap(record => [record.id_proof, record.passport_photo])
+            ];
+            const remainingRequestProofs = [
+                ...nextLeaves,
+                ...nextOutpasses
+            ].map(record => record.proof);
+            const retainedStudentUploads = new Set(remainingStudentUploads.map(value => String(value || "").trim()).filter(Boolean));
+            const retainedRequestProofs = new Set(remainingRequestProofs.map(value => String(value || "").trim()).filter(Boolean));
+            const uploadPaths = new Set();
+            for (const value of [student.id_proof, student.passport_photo]) {
+                if (!retainedStudentUploads.has(String(value || "").trim())) {
+                    const uploadPath = getSafeUploadPath(value, studentUploadsDir);
+                    if (uploadPath) uploadPaths.add(uploadPath);
+                }
+            }
+            for (const record of [...deletedLeaves, ...deletedOutpasses]) {
+                if (!retainedRequestProofs.has(String(record.proof || "").trim())) {
+                    const uploadPath = getSafeUploadPath(record.proof, proofUploadsDir);
+                    if (uploadPath) uploadPaths.add(uploadPath);
+                }
+            }
+
+            const changes = [
+                fileChange(studentsCsv, temporaryPath =>
+                    writeCSV(temporaryPath, csvHeadersFor(students, studentHeaders), nextStudents)),
+                fileChange(registrationsCsv, temporaryPath =>
+                    writeCSV(temporaryPath, csvHeadersFor(registrations, studentHeaders), nextRegistrations)),
+                fileChange(roomsCsv, temporaryPath =>
+                    writeCSV(temporaryPath, csvHeadersFor(rooms, roomHeaders), nextRooms))
+            ];
+            if (fs.existsSync(leaveCsv)) {
+                changes.push(fileChange(leaveCsv, temporaryPath =>
+                    writeCSV(temporaryPath, csvHeadersFor(leaves, leaveHeaders), nextLeaves)));
+            }
+            if (fs.existsSync(outpassCsv)) {
+                changes.push(fileChange(outpassCsv, temporaryPath =>
+                    writeCSV(temporaryPath, csvHeadersFor(outpasses, outpassHeaders), nextOutpasses)));
+            }
+            if (fs.existsSync(movementsCsv)) {
+                changes.push(fileChange(movementsCsv, temporaryPath =>
+                    writeCSV(temporaryPath, csvHeadersFor(movements, movementHeaders), nextMovements)));
+            }
+            if (fs.existsSync(notificationsCsv)) {
+                changes.push(fileChange(notificationsCsv, temporaryPath =>
+                    writeCSV(temporaryPath, csvHeadersFor(notifications, notificationHeaders), nextNotifications)));
+            }
+            if (fs.existsSync(qrTokensCsv)) {
+                changes.push(fileChange(qrTokensCsv, temporaryPath =>
+                    writeCSV(temporaryPath, csvHeadersFor(qrTokens, qrTokenHeaders), nextQrTokens)));
+            }
+            changes.push(fileChange(ROOM_REMOVALS_CSV, temporaryPath =>
+                writeCSV(temporaryPath, csvHeadersFor(removalHistory, roomRemovalHeaders), nextRemovalHistory)));
+            if (fs.existsSync(studentPasswordResetsJson)) {
+                changes.push(fileChange(studentPasswordResetsJson, temporaryPath =>
+                    fs.promises.writeFile(temporaryPath, JSON.stringify(nextPasswordResetRecords, null, 2), "utf8")));
+            }
+
+            await applyStudentRemovalTransaction(changes, [...uploadPaths]);
+            return {
+                room: targetRoom,
+                removedAt
+            };
+        })
+    );
+}
 
 // Atomic student sync helper
 async function updateStudentsAtomically(studentsList) {
@@ -613,7 +986,7 @@ const cancelStudentRoomAllocationByWarden = async (req, res) => {
             req.warden.employee_id ||
             "Hostel Warden"
         ).trim();
-        const result = await cancelStudentRoomAllocation(
+        const result = await removeStudentAccount(
             req.params.studentId,
             req.params.roomId,
             removedByName,
@@ -622,7 +995,7 @@ const cancelStudentRoomAllocationByWarden = async (req, res) => {
         );
         return res.status(200).json({
             success: true,
-            message: "Room allocation cancelled successfully. The student was notified.",
+            message: "Student account and associated records were removed successfully. The room is available.",
             ...result
         });
     } catch (error) {
@@ -631,7 +1004,11 @@ const cancelStudentRoomAllocationByWarden = async (req, res) => {
         }
         return res.status(error.statusCode || 500).json({
             success: false,
-            message: error.statusCode ? error.message : "Room allocation could not be cancelled."
+            message: error.statusCode
+                ? error.message
+                : error.rollbackErrors?.length
+                    ? "Student removal failed and rollback was incomplete. Contact support to verify the records."
+                    : "Student removal failed. All changes were rolled back."
         });
     }
 };
@@ -769,6 +1146,7 @@ module.exports = {
     vacateRoom,
     cancelStudentRoomAllocationByWarden,
     cancelStudentRoomAllocation,
+    removeStudentAccount,
     transferRoom,
     toggleMaintenance
 };

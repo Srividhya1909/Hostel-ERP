@@ -1,2 +1,22 @@
 id,type,title,text,time,read,roll,audience
-1,alert,Late Outpass Return,janu (24AI009) has not returned to the hostel after the approved outpass deadline. Expected return: 10:16 PM on 10/12/2026. Outpass ID: 20. Movement ID: 7,2026-12-17T13:46:55.174Z,false,24AI009,warden
+21,warning,New Warden Inspection Grievance,Karthik Raj (WRD103) reported Mop in Room A104. Issue: Cleaning.,2026-12-19T13:30:50.334Z,false,,admin
+20,warning,New Warden Inspection Grievance,Karthik Raj (WRD103) reported Pipe in Room A103. Issue: Plumbing.,2026-12-19T13:27:46.510Z,false,,admin
+19,alert,Leave Rejected,Your Leave Request was rejected: Insufficient Reason Provided,2026-12-19T07:05:17.383Z,false,amj009,student
+18,alert,Leave Rejected,Your Leave Request was rejected: Insufficient Reason Provided,2026-12-19T07:05:14.994Z,true,AMJ043,student
+17,alert,Leave Rejected,Your Leave Request was rejected: Insufficient Reason Provided,2026-12-19T07:04:26.311Z,true,AMJ201,student
+16,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261219-532,2026-12-19T06:40:45.606Z,false,24AI009,student
+15,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-19T06:40:32.781Z,false,24AI009,student
+14,info,New Outpass Request Received,janu (24AI009) requested outpass until 12:12. Purpose: shop,2026-12-19T06:40:32.774Z,true,24AI009,warden
+13,success,Leave Approved,Your Leave Request has been approved by the Warden. Token: LEV-261219-178,2026-12-19T06:33:40.364Z,true,amj024,student
+12,info,Leave Submitted,Your leave request has been submitted and is awaiting warden approval.,2026-12-19T06:33:22.520Z,true,amj024,student
+11,info,New Leave Request Received,siva (amj024) applied for leave until 30-12-2026. Reason: WEDDING,2026-12-19T06:33:22.518Z,true,amj024,warden
+10,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261219-139,2026-12-19T06:31:58.514Z,true,amj024,student
+9,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-19T06:31:40.710Z,true,amj024,student
+8,info,New Outpass Request Received,siva (amj024) requested outpass until 12:39. Purpose: SHOP,2026-12-19T06:31:40.705Z,true,amj024,warden
+6,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: A218. Reason for Removal: Student transferred to another room. Date: 2026-12-19T05:58:36.549Z.",2026-12-19T05:58:36.549Z,false,AMJ005,student
+7,warning,Student Room Allocation Cancelled,Student Name: suresh. Roll Number: AMJ005. Previous Room Number: A218. Block: A. Removal Reason: Student transferred to another room. Removed By: Karthik Raj. Date and Time: 2026-12-19T05:58:36.549Z.,2026-12-19T05:58:36.549Z,false,,admin
+4,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: A113. Reason for Removal: Student transferred to another room. Date: 2026-12-19T05:56:57.026Z.",2026-12-19T05:56:57.026Z,true,amj024,student
+5,warning,Student Room Allocation Cancelled,Student Name: siva. Roll Number: amj024. Previous Room Number: A113. Block: A. Removal Reason: Student transferred to another room. Removed By: Karthik Raj. Date and Time: 2026-12-19T05:56:57.026Z.,2026-12-19T05:56:57.026Z,false,,admin
+2,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: B113. Reason for Removal: Student left the hostel. Date: 2026-12-19T05:40:46.246Z.",2026-12-19T05:40:46.246Z,false,24AI009,student
+3,warning,Student Room Allocation Cancelled,Student Name: janu. Roll Number: 24AI009. Previous Room Number: B113. Block: B. Removal Reason: Student left the hostel. Removed By: Karthik Raj. Date and Time: 2026-12-19T05:40:46.246Z.,2026-12-19T05:40:46.246Z,false,,admin
+1,alert,Late Outpass Return,janu (24AI009) has not returned to the hostel after the approved outpass deadline. Expected return: 10:16 PM on 10/12/2026. Outpass ID: 20. Movement ID: 7,2026-12-17T13:46:55.174Z,true,24AI009,warden

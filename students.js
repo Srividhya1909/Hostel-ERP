@@ -73,22 +73,26 @@ async function fetchNotificationsFromBackend() {
     if (!res.ok || !data.success) {
       throw new Error(data.message || "Failed to load notifications");
     }
-    backendNotifications = (data.notifications || []).map(n => ({
-      id: Number(n.id),
-      type: n.type || "info",
-      title: n.title || "",
-      text: n.text || "",
-      time: n.time || new Date().toISOString(),
-      read: String(n.read).toLowerCase() === "true",
-      roll: n.roll || "",
-      audience: n.audience || "warden"
-    }));
-    return backendNotifications;
+    return cacheWardenNotifications(data.notifications || []);
   } catch (err) {
     console.error("fetchNotificationsFromBackend error:", err);
     backendNotifications = [];
     return [];
   }
+}
+
+function cacheWardenNotifications(notifications) {
+  backendNotifications = notifications.map(n => ({
+    id: Number(n.id),
+    type: n.type || "info",
+    title: n.title || "",
+    text: n.text || "",
+    time: n.time || new Date().toISOString(),
+    read: String(n.read).toLowerCase() === "true",
+    roll: n.roll || "",
+    audience: n.audience || "warden"
+  }));
+  return backendNotifications;
 }
 
 function getStudents() {

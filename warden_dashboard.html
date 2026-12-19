@@ -271,10 +271,96 @@
   <script src="registrations.js"></script>
   <script src="warden_dashboard.js"></script>
 
+  <dialog class="notification-popup" id="wardenNotificationPopup" aria-labelledby="wardenNotificationPopupTitle">
+    <button class="notification-popup-close" type="button" aria-label="Close notification" data-dismiss-warden-notification>&times;</button>
+    <div class="notification-popup-icon"><i class="fa-solid fa-circle-info" id="wardenNotificationPopupIcon"></i></div>
+    <p class="notification-popup-label">New notification</p>
+    <h2 id="wardenNotificationPopupTitle"></h2>
+    <p class="notification-popup-message" id="wardenNotificationPopupMessage" aria-live="polite"></p>
+    <time class="notification-popup-time" id="wardenNotificationPopupTime"></time>
+    <button class="btn btn-primary notification-popup-ok" id="wardenNotificationPopupOk" type="button" data-dismiss-warden-notification>OK</button>
+  </dialog>
+
   <script>
     initShell("dashboard", { showSearch: false });
 
     const apiBase = (window.location.port === "3000") ? "" : "http://localhost:3000";
+    const wardenNotificationPopupQueue = [];
+    const wardenNotificationPopupSeen = new Set();
+    let activeWardenNotificationPopup = null;
+
+    document.querySelectorAll("[data-dismiss-warden-notification]").forEach(button => {
+      button.addEventListener("click", dismissWardenNotificationPopup);
+    });
+
+    document.getElementById("wardenNotificationPopup").addEventListener("cancel", event => {
+      event.preventDefault();
+      dismissWardenNotificationPopup();
+    });
+
+    function showNextWardenNotificationPopup() {
+      const popup = document.getElementById("wardenNotificationPopup");
+      if (popup.open || activeWardenNotificationPopup || !wardenNotificationPopupQueue.length) return;
+
+      const notification = wardenNotificationPopupQueue.shift();
+      activeWardenNotificationPopup = notification;
+      document.getElementById("wardenNotificationPopupTitle").textContent =
+        notification.title || "Hostel Alert";
+      document.getElementById("wardenNotificationPopupMessage").textContent =
+        notification.text || "";
+      document.getElementById("wardenNotificationPopupTime").textContent =
+        formatAlertTime(notification.time);
+      document.getElementById("wardenNotificationPopupIcon").className =
+        `fa-solid ${getAlertIcon(notification)}`;
+
+      popup.showModal();
+      document.getElementById("wardenNotificationPopupOk").focus();
+    }
+
+    async function dismissWardenNotificationPopup() {
+      const notification = activeWardenNotificationPopup;
+      if (!notification) return;
+
+      activeWardenNotificationPopup = null;
+      const popup = document.getElementById("wardenNotificationPopup");
+      if (popup.open) popup.close();
+
+      try {
+        const response = await fetch(
+          `${apiBase}/api/notifications/${encodeURIComponent(notification.id)}/read`,
+          { method: "PATCH" }
+        );
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Could not acknowledge this notification.");
+        }
+        const cachedNotification = getNotifications().find(item =>
+          String(item.id) === String(notification.id)
+        );
+        if (cachedNotification) cachedNotification.read = true;
+        await loadDashboardAlerts();
+      } catch (error) {
+        console.warn("Could not acknowledge Warden notification:", error);
+      }
+
+      showNextWardenNotificationPopup();
+    }
+
+    function queueWardenNotificationPopups(notifications) {
+      notifications
+        .filter(notification =>
+          String(notification.read || "false").toLowerCase() !== "true"
+        )
+        .slice()
+        .sort((a, b) => Date.parse(a.time || 0) - Date.parse(b.time || 0))
+        .forEach(notification => {
+          const id = String(notification.id || "");
+          if (!id || wardenNotificationPopupSeen.has(id)) return;
+          wardenNotificationPopupSeen.add(id);
+          wardenNotificationPopupQueue.push(notification);
+        });
+      showNextWardenNotificationPopup();
+    }
 
     async function renderDashboard() {
 
@@ -427,6 +513,10 @@
         const notifications = Array.isArray(data.notifications)
           ? data.notifications
           : [];
+
+        cacheWardenNotifications(notifications);
+        refreshNotifBadges();
+        queueWardenNotificationPopups(notifications);
 
         const unreadCount = notifications.filter(n =>
           String(n.read || "false").toLowerCase() !== "true"
