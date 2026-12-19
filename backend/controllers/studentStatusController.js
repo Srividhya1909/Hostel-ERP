@@ -112,9 +112,9 @@ const getWardenStudentStatuses = async (req, res) => {
                 roll_no: student.roll_no || "",
                 name: student.full_name || "",
                 room_no: student.room_no || "",
-                status: movement
-                    ? String(movement.status || "").trim().toUpperCase()
-                    : "UNKNOWN",
+               status: movement
+                ? String(movement.status || "").trim().toUpperCase()
+                 : "IN",
                 last_updated: movement
                     ? movement.updated_at || movement.created_at || ""
                     : ""
