@@ -452,6 +452,112 @@ async function allocateRoomToRegistration(regId, roomId, bed, opts = {}) {
 
 
 // ============================================================
+// STUDENT SEARCH ACTIONS
+// ============================================================
+
+// 1. Permanently vacate student from hostel
+async function permanentlyVacateStudent(student, reason) {
+    const studentId = student.admissionNo || student.roll;
+
+    const response = await wardenFetch(
+        `${ROOMS_API_BASE}/api/rooms/vacate`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                student_id: studentId,
+                reason: reason
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message || "Permanent vacation failed.");
+    }
+
+    await Promise.all([
+        fetchStudentsFromBackend(),
+        fetchRegistrationsFromBackend(),
+        fetchRoomsFromBackend(),
+        fetchWaitingStudentsFromBackend()
+    ]);
+
+    return result;
+}
+
+
+// 2. Remove student from current room only
+async function removeStudentFromRoom(roomId, studentId, reason) {
+    const response = await wardenFetch(
+        `${ROOMS_API_BASE}/api/rooms/${encodeURIComponent(roomId)}/allocations/${encodeURIComponent(studentId)}`,
+        {
+            method: "DELETE",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                reason: reason
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message || "Room removal failed.");
+    }
+
+    await Promise.all([
+        fetchStudentsFromBackend(),
+        fetchRegistrationsFromBackend(),
+        fetchRoomsFromBackend(),
+        fetchWaitingStudentsFromBackend()
+    ]);
+
+    return result;
+}
+
+
+// 3. Transfer student to another room
+async function transferStudentToRoom(student, newRoomNo) {
+    const studentId = student.admissionNo || student.roll;
+
+    const response = await wardenFetch(
+        `${ROOMS_API_BASE}/api/rooms/transfer`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                student_id: studentId,
+                new_room_no: newRoomNo
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message || "Room transfer failed.");
+    }
+
+    await Promise.all([
+        fetchStudentsFromBackend(),
+        fetchRegistrationsFromBackend(),
+        fetchRoomsFromBackend(),
+        fetchWaitingStudentsFromBackend()
+    ]);
+
+    return result;
+}
+
+
+// ============================================================
 // INITIAL BACKGROUND LOAD
 // ============================================================
 

@@ -15,6 +15,7 @@ const MOVEMENTS_CSV = path.join(dbDir, "movements.csv");
 const QR_TOKENS_CSV = path.join(dbDir, "qr_tokens.csv");
 const GRIEVANCES_CSV = path.join(dbDir, "grievances.csv");
 const ROOM_REMOVALS_CSV = path.join(dbDir, "room_removals.csv");
+const VACATED_STUDENTS_CSV = path.join(dbDir, "vacated_students.csv");
 
 const BLOCKS_CSV = path.join(dbDir, "blocks.csv");
 const DEPARTMENTS_CSV = path.join(dbDir, "departments.csv");
@@ -183,6 +184,18 @@ const roomRemovalHeaders = [
     { id: "removed_by_name", title: "removed_by_name" },
     { id: "removed_at", title: "removed_at" },
     { id: "status", title: "status" }
+];
+const vacatedStudentHeaders = [
+    { id: "admission_no", title: "admission_no" },
+    { id: "roll_no", title: "roll_no" },
+    { id: "full_name", title: "full_name" },
+    { id: "email", title: "email" },
+    { id: "department", title: "department" },
+    { id: "previous_room_no", title: "previous_room_no" },
+    { id: "vacated_reason", title: "vacated_reason" },
+    { id: "vacated_at", title: "vacated_at" },
+    { id: "vacated_by_id", title: "vacated_by_id" },
+    { id: "vacated_by_name", title: "vacated_by_name" }
 ];
 
 async function initDB() {
@@ -517,6 +530,10 @@ async function initDB() {
     if (!fs.existsSync(ROOM_REMOVALS_CSV)) {
         await writeCSV(ROOM_REMOVALS_CSV, roomRemovalHeaders, []);
     }
+    // 7c. Initialize permanent hostel vacation records
+    if (!fs.existsSync(VACATED_STUDENTS_CSV)) {
+        await writeCSV(VACATED_STUDENTS_CSV, vacatedStudentHeaders, []);
+    }
 
     // 8. Admin management data
     const adminManagementHeaders = {
@@ -656,6 +673,8 @@ module.exports = {
     grievanceHeaders,
     ROOM_REMOVALS_CSV,
     roomRemovalHeaders,
+    VACATED_STUDENTS_CSV,
+    vacatedStudentHeaders,
     BLOCKS_CSV,
     DEPARTMENTS_CSV,
     ROLES_CSV,

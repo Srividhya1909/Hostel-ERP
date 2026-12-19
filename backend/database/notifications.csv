@@ -1,4 +1,6 @@
 id,type,title,text,time,read,roll,audience
+6,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: B209. Reason for Removal: Personal Reasons. Date: 2026-12-19T02:32:38.659Z.",2026-12-19T02:32:38.659Z,false,AMJ043,student
+7,warning,Student Room Allocation Cancelled,Student Name: Adhik. Roll Number: AMJ043. Previous Room Number: B209. Block: B. Removal Reason: Personal Reasons. Removed By: Arun Kumar. Date and Time: 2026-12-19T02:32:38.659Z.,2026-12-19T02:32:38.659Z,false,,admin
 5,success,Student Returned to Hostel,"jeno (AMJ201, Room B101) has returned. In: 11:03 pm · Out was: 23:01",2026-12-18T17:33:23.106Z,false,AMJ201,warden
 4,success,Student Returned to Hostel,jeno has returned to the hostel. In Time: 11:03 pm · Outpass · Out Time: 23:01,2026-12-18T17:33:23.100Z,false,AMJ201,student
 3,info,Student Exited Hostel,"jeno (AMJ201, Room B101) has exited the hostel. Outpass · Out: 23:01 · Expected Return: 23:20",2026-12-18T17:31:36.235Z,false,AMJ201,warden
