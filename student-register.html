@@ -319,14 +319,19 @@
               Student Contact
             </label>
 
-            <input
-              type="tel"
-              id="regStudentContact"
-              name="studentContact"
-              placeholder="10-digit mobile number"
-              pattern="[0-9]{10}"
-              required
-            >
+           <input
+  type="tel"
+  id="regStudentContact"
+  name="studentContact"
+  placeholder="10-digit mobile number"
+  inputmode="numeric"
+  pattern="[0-9]{10}"
+  minlength="10"
+  maxlength="10"
+  required
+  title="Enter exactly 10 digits."
+>
+<span class="field-hint">Enter exactly 10 digits.</span>
 
           </div>
 
@@ -362,13 +367,18 @@
           </label>
 
           <input
-            type="tel"
-            id="regParentContact"
-            name="parentContact"
-            placeholder="10-digit mobile number"
-            pattern="[0-9]{10}"
-            required
-          >
+  type="tel"
+  id="regParentContact"
+  name="parentContact"
+  placeholder="10-digit mobile number"
+  inputmode="numeric"
+  pattern="[0-9]{10}"
+  minlength="10"
+  maxlength="10"
+  required
+  title="Enter exactly 10 digits."
+>
+<span class="field-hint">Enter exactly 10 digits.</span>
 
         </div>
 
