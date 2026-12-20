@@ -1,4 +1,7 @@
 id,type,title,text,time,read,roll,audience
+10,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261220-116,2026-12-20T07:53:52.279Z,false,AMJ201,student
+9,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-20T07:53:24.455Z,false,AMJ201,student
+8,info,New Outpass Request Received,jeno (AMJ201) requested outpass until 13:26. Purpose: gorecry,2026-12-20T07:53:24.452Z,false,AMJ201,warden
 6,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: B209. Reason for Removal: Personal Reasons. Date: 2026-12-19T02:32:38.659Z.",2026-12-19T02:32:38.659Z,false,AMJ043,student
 7,warning,Student Room Allocation Cancelled,Student Name: Adhik. Roll Number: AMJ043. Previous Room Number: B209. Block: B. Removal Reason: Personal Reasons. Removed By: Arun Kumar. Date and Time: 2026-12-19T02:32:38.659Z.,2026-12-19T02:32:38.659Z,false,,admin
 5,success,Student Returned to Hostel,"jeno (AMJ201, Room B101) has returned. In: 11:03 pm · Out was: 23:01",2026-12-18T17:33:23.106Z,false,AMJ201,warden

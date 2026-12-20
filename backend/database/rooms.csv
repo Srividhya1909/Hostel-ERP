@@ -15,7 +15,7 @@ A113,A,1,4,0,Available,false,
 A114,A,1,4,0,Available,false,
 A115,A,1,4,0,Available,false,
 A116,A,1,4,0,Available,false,
-A117,A,1,4,3,Partially Filled,false,24AI002;24AI031;24AI018
+A117,A,1,4,4,Full,false,24AI002;24AI031;24AI018;AMJ202
 A118,A,1,4,1,Partially Filled,false,24AI009
 A119,A,1,4,0,Available,false,
 A120,A,1,4,0,Available,false,
@@ -36,7 +36,7 @@ A214,A,2,4,0,Available,false,
 A215,A,2,4,0,Available,false,
 A216,A,2,4,0,Available,false,
 A217,A,2,4,0,Available,false,
-A218,A,2,4,1,Partially Filled,false,24AI031
+A218,A,2,4,1,Partially Filled,false,AMJ005
 A219,A,2,4,0,Available,false,
 A220,A,2,4,0,Available,false,
 A301,A,3,4,0,Available,false,
@@ -59,7 +59,7 @@ A317,A,3,4,0,Available,false,
 A318,A,3,4,0,Available,false,
 A319,A,3,4,0,Available,false,
 A320,A,3,4,0,Available,false,
-B101,B,1,4,1,Partially Filled,false,24AI021
+B101,B,1,4,1,Partially Filled,false,AMJ201
 B102,B,1,4,0,Available,false,
 B103,B,1,4,0,Available,false,
 B104,B,1,4,0,Available,false,
@@ -87,7 +87,7 @@ B205,B,2,4,0,Available,false,
 B206,B,2,4,0,Available,false,
 B207,B,2,4,0,Available,false,
 B208,B,2,4,0,Available,false,
-B209,B,2,4,0,Available,false,
+B209,B,2,4,1,Partially Filled,false,AMJ043
 B210,B,2,4,0,Available,false,
 B211,B,2,4,0,Available,false,
 B212,B,2,4,0,Available,false,
