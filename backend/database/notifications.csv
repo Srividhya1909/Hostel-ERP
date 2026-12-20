@@ -1,4 +1,14 @@
 id,type,title,text,time,read,roll,audience
+219,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261220-408,2026-12-20T08:11:38.912Z,false,24AI031,student
+218,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-20T08:10:55.142Z,false,24AI031,student
+217,info,New Outpass Request Received,Vidhya (24AI031) requested outpass until 14:00. Purpose: shop,2026-12-20T08:10:55.133Z,false,24AI031,warden
+216,success,Student Returned to Hostel,"ravi (24AI042, Room A101) has returned. In: 13:37 · Out was: 13:36",2026-12-20T08:07:16.512Z,false,24AI042,warden
+215,success,Student Returned to Hostel,ravi has returned to the hostel. In Time: 13:37 · Outpass · Out Time: 13:36,2026-12-20T08:07:16.502Z,false,24AI042,student
+214,info,Student Exited Hostel,"ravi (24AI042, Room A101) has exited the hostel. Outpass · Out: 13:36 · Expected Return: 13:45",2026-12-20T08:06:45.553Z,false,24AI042,warden
+213,info,Student Exited Hostel,ravi has exited the hostel. Out Time: 13:36 · Outpass · Expected Return: 13:45,2026-12-20T08:06:45.542Z,false,24AI042,student
+212,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261220-543,2026-12-20T07:58:59.849Z,false,24AI042,student
+211,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-20T07:58:19.084Z,false,24AI042,student
+210,info,New Outpass Request Received,ravi (24AI042) requested outpass until 13:45. Purpose: Xerox,2026-12-20T07:58:19.075Z,false,24AI042,warden
 209,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261219-267,2026-12-19T15:09:46.741Z,false,24AI009,student
 208,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-19T15:09:10.831Z,false,24AI009,student
 207,info,New Outpass Request Received,janu (24AI009) requested outpass until 21:00. Purpose: shop,2026-12-19T15:09:10.821Z,false,24AI009,warden

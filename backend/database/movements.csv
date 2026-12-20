@@ -1,4 +1,5 @@
 movement_id,student_id,roll_no,name,room_no,request_id,request_type,token_no,status,expected_return,out_date,out_time,in_time,gatekeeper_out_id,gatekeeper_out_name,gatekeeper_in_id,gatekeeper_in_name,created_at,updated_at
+9,24AI042,24AI042,ravi,A101,23,outpass,OTP-261220-543,IN,13:45,2026-12-20,13:36,13:37,SEC101,Gokul Raj,SEC101,Gokul Raj,2026-12-20T08:06:45.408Z,2026-12-20T08:07:16.492Z
 8,24AI009,24AI009,janu,A118,21,outpass,OTP-261210-174,IN,23:06,2026-12-10,23:03,23:07,SEC101,Gokul Raj,SEC101,Gokul Raj,2026-12-10T17:33:54.516Z,2026-12-10T17:37:11.166Z
 7,24AI009,24AI009,janu,A118,20,outpass,OTP-261210-867,OUT,22:16,2026-12-10,22:15,,SEC101,Gokul Raj,,,2026-12-10T16:45:49.558Z,2026-12-10T16:45:49.558Z
 6,AMJ201,AMJ201,jeno,B101,11,leave,LEV-261210-122,IN,12-12-2026,2026-12-10,21:40,21:41,SEC101,Gokul Raj,SEC101,Gokul Raj,2026-12-10T16:10:08.698Z,2026-12-10T16:11:34.591Z
