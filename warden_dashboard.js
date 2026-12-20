@@ -13,7 +13,6 @@ const NAV_ITEMS = [
   // Student Management
   { key: "students", label: "Total Students", icon: "fa-users", href: "students.html" },
   { key: "student-status", label: "Students Status", icon: "fa-right-left", href: "students-status.html" },
-  { key: "room-vacated", label: "Room Vacated", icon: "fa-door-open", href: "room-vacated.html" },
 
   { key: "registrations", label: "Registration Requests", icon: "fa-user-plus", href: "registration-requests.html", badgeId: "sidebarRegBadge" },
   { key: "allocation", label: "Room Allocation", icon: "fa-key", href: "room-allocation.html", badgeId: "sidebarAllocBadge" },
