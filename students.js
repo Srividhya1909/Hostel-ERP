@@ -68,7 +68,12 @@ async function fetchStudentsFromBackend() {
 
 async function fetchNotificationsFromBackend() {
   try {
-    const res = await fetch(`${STU_API_BASE}/api/notifications?audience=warden`);
+    const token = sessionStorage.getItem("wardenAuthToken");
+    const roll = encodeURIComponent(WARDEN.empId);
+    const res = await fetch(
+      `${STU_API_BASE}/api/notifications?audience=warden&roll=${roll}`,
+      { headers: { Authorization: `Bearer ${token || ""}` } }
+    );
     const data = await res.json();
     if (!res.ok || !data.success) {
       throw new Error(data.message || "Failed to load notifications");
@@ -83,7 +88,7 @@ async function fetchNotificationsFromBackend() {
 
 function cacheWardenNotifications(notifications) {
   backendNotifications = notifications.map(n => ({
-    id: Number(n.id),
+    id: String(n.id),
     type: n.type || "info",
     title: n.title || "",
     text: n.text || "",
@@ -105,8 +110,19 @@ function getNotifications() {
 
 async function markNotificationRead(id) {
   try {
-    await fetch(`${STU_API_BASE}/api/notifications/${id}/read`, { method: "PATCH" });
-    const idx = backendNotifications.findIndex((n) => n.id === id);
+    const token = sessionStorage.getItem("wardenAuthToken");
+    const response = await fetch(
+      `${STU_API_BASE}/api/notifications/${encodeURIComponent(id)}/read?audience=warden`,
+      {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token || ""}` }
+      }
+    );
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Failed to mark notification as read.");
+    }
+    const idx = backendNotifications.findIndex(n => String(n.id) === String(id));
     if (idx !== -1) {
       backendNotifications[idx].read = true;
     }
@@ -117,11 +133,19 @@ async function markNotificationRead(id) {
 
 async function markAllNotificationsRead() {
   try {
-    await fetch(`${STU_API_BASE}/api/notifications/read-all`, {
+    const token = sessionStorage.getItem("wardenAuthToken");
+    const response = await fetch(`${STU_API_BASE}/api/notifications/read-all`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ audience: "warden" })
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token || ""}`
+      },
+      body: JSON.stringify({ audience: "warden", roll: WARDEN.empId })
     });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Failed to mark notifications as read.");
+    }
     backendNotifications.forEach((n) => (n.read = true));
   } catch (e) {
     console.warn("Could not mark all notifications read:", e);

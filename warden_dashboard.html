@@ -326,9 +326,13 @@
       if (popup.open) popup.close();
 
       try {
+        const token = sessionStorage.getItem("wardenAuthToken");
         const response = await fetch(
-          `${apiBase}/api/notifications/${encodeURIComponent(notification.id)}/read`,
-          { method: "PATCH" }
+          `${apiBase}/api/notifications/${encodeURIComponent(notification.id)}/read?audience=warden`,
+          {
+            method: "PATCH",
+            headers: { Authorization: `Bearer ${token || ""}` }
+          }
         );
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.success) {
@@ -499,9 +503,11 @@
       const alertCount = document.getElementById("dashboardAlertCount");
 
       try {
+        const token = sessionStorage.getItem("wardenAuthToken");
 
         const response = await fetch(
-          `${apiBase}/api/notifications?audience=warden`
+          `${apiBase}/api/notifications?audience=warden&roll=${encodeURIComponent(WARDEN.empId)}`,
+          { headers: { Authorization: `Bearer ${token || ""}` } }
         );
 
         if (!response.ok) {

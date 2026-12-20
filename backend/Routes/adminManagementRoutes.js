@@ -4,6 +4,7 @@ const { readCSV } = require('../services/csvService');
 const path = require('path');
 const { overview, listWardenApprovals, decideWardenApproval, requestReport } = require('../controllers/adminPortalController');
 const { getManagement, toggleUser, saveEntity, saveSupervisor, saveConfig, deleteEntity, report, authAudit, assignStudentToRoom, cancelRoomAllocation, updateRolePermissions } = require('../controllers/adminManagementController');
+const { createGatekeeper, updateGatekeeper, changeGatekeeperPassword, setGatekeeperStatus, deleteGatekeeper } = require('../controllers/adminGatekeeperController');
 const {
     getAdminGrievances,
     adminUpdateGrievanceStatus
@@ -38,6 +39,11 @@ router.get('/grievances', getAdminGrievances);
 router.patch('/grievances/:grievance_id', adminUpdateGrievanceStatus);
 router.post('/audit/auth',authAudit);
 router.patch('/users/:entity/:id/status',toggleUser);
+router.post('/gatekeepers',createGatekeeper);
+router.put('/gatekeepers/:id',updateGatekeeper);
+router.patch('/gatekeepers/:id/password',changeGatekeeperPassword);
+router.patch('/gatekeepers/:id/status',setGatekeeperStatus);
+router.delete('/gatekeepers/:id',deleteGatekeeper);
 router.patch('/rooms/:id/assign',assignStudentToRoom);
 router.delete('/rooms/:roomId/allocations/:studentId',cancelRoomAllocation);
 router.put('/role-permissions',updateRolePermissions);

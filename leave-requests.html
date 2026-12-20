@@ -633,10 +633,13 @@ function renderExtensions() {
               throw new Error(result.message);
             }
 
+            const emailDeliveryFailed = result.emailSent === false;
             showToast(
-              "success",
-              "Leave approved",
-              `${s.name}'s request approved. Token: ${result.leave?.token_no || ""}`
+              emailDeliveryFailed ? "warning" : "success",
+              emailDeliveryFailed ? "Leave approved; email not sent" : "Leave approved",
+              emailDeliveryFailed
+                ? result.message
+                : `${s.name}'s request approved. Token: ${result.leave?.token_no || ""}`
             );
 
             await fetchLeaves();

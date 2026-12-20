@@ -215,4 +215,4 @@ async function authAudit(req,res){
   }
 }
 
-module.exports={getManagement,toggleUser,saveEntity,saveSupervisor,saveConfig,deleteEntity,report,authAudit,assignStudentToRoom,cancelRoomAllocation,updateRolePermissions};
+module.exports={getManagement,toggleUser,saveEntity,saveSupervisor,saveConfig,deleteEntity,report,authAudit,assignStudentToRoom,cancelRoomAllocation,updateRolePermissions,logAudit};

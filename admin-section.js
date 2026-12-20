@@ -230,7 +230,9 @@ function renderTable() {
       const inactive = state === 'inactive';
       actions = `<button class="btn-small" onclick="viewDetails('${esc(id)}')">
                    <i class="fa-regular fa-eye"></i> View Details</button>`;
-      if (SECTION === 'wardens' && state === 'pending') {
+      if (SECTION === 'security') {
+        actions += gatekeeperActionButtons(id, inactive);
+      } else if (SECTION === 'wardens' && state === 'pending') {
         actions += `<a class="btn-small" href="admin-warden-approvals.html">
                       <i class="fa-solid fa-user-check"></i> Approve</a>`;
       } else {
@@ -373,6 +375,7 @@ function closeModal() { el('modal').classList.remove('show'); }
    User status / entity CRUD
    ------------------------------------------------------------ */
 async function toggleStatus(id) {
+  if (SECTION === 'security') return confirmGatekeeperStatusChange(id);
   if (!confirm('Change this account status?')) return;
   try {
     await api(`/api/admin-management/users/${SECTION}/${encodeURIComponent(id)}/status`, { method: 'PATCH' });
@@ -393,7 +396,10 @@ function openForm(item = {}) {
   el('formModal').classList.add('show');
 }
 
-function closeForm() { el('formModal').classList.remove('show'); }
+function closeForm() {
+  el('formModal').classList.remove('show');
+  if (SECTION === 'security') el('formFields').innerHTML = ''; /* never leave typed passwords in the DOM */
+}
 
 function editRecord(id) {
   const def = DEFINITIONS[SECTION];
@@ -401,6 +407,7 @@ function editRecord(id) {
 }
 
 async function saveRecord(event) {
+  if (SECTION === 'security') return saveGatekeeperForm(event);
   event.preventDefault();
   const payload = Object.fromEntries(new FormData(event.target).entries());
   try {
@@ -433,6 +440,221 @@ async function assignStudent(roomId) {
     renderTable();
     notify('success', 'Student assigned', `${admission} is now allotted to ${roomId}.`);
   } catch (e) { notify('error', 'Could not assign student', e.message); }
+}
+
+/* ------------------------------------------------------------
+   Gate Staff (Gatekeeper accounts) — Add / Edit / Change Password /
+   Deactivate / Delete. Every action calls /api/admin-management/gatekeepers,
+   which reads and updates database/gatekeeper.csv.
+   ------------------------------------------------------------ */
+const GK_ROLES = ['Security Staff', 'Supervisor'];
+const GK_SHIFTS = ['Day Shift (6:00 AM – 6:00 PM)', 'Night Shift (6:00 PM – 6:00 AM)', 'General Shift'];
+const GK_GATES = ['Main Gate', 'Back Gate', 'All Gates'];
+let gkFormMode = null; /* { type: 'add' | 'edit' | 'password', id } */
+
+function gatekeeperActionButtons(id, inactive) {
+  const q = esc(id);
+  return `<button class="btn-small" onclick="editGatekeeper('${q}')">
+            <i class="fa-solid fa-pen"></i> Edit</button>
+          <button class="btn-small" onclick="changeGatekeeperPassword('${q}')">
+            <i class="fa-solid fa-key"></i> Change Password</button>
+          <button class="status-btn ${inactive ? 'inactive' : 'active'}"
+            onclick="toggleStatus('${q}')">${inactive ? 'Activate' : 'Deactivate'}</button>
+          <button class="btn-small" style="color:#b91c1c;border-color:#fca5a5"
+            onclick="deleteGatekeeper('${q}')"><i class="fa-regular fa-trash-can"></i> Delete</button>`;
+}
+
+function gatekeeperRow(id) {
+  return (data.security || []).find(r => String(r.gatekeeper_id).toLowerCase() === String(id).toLowerCase());
+}
+
+function gkInput(name, label, { type = 'text', value = '', readonly = false, placeholder = '', autocomplete = 'off' } = {}) {
+  return `<div><label>${esc(label)}</label>
+    <input name="${esc(name)}" type="${type}" value="${esc(value)}" placeholder="${esc(placeholder)}"
+      autocomplete="${autocomplete}" ${readonly ? 'readonly' : ''}></div>`;
+}
+
+function gkSelect(name, label, options, selected) {
+  const list = (selected && !options.includes(selected)) ? [...options, selected] : options;
+  return `<div><label>${esc(label)}</label><select name="${esc(name)}">${
+    list.map(o => `<option value="${esc(o)}" ${o === selected ? 'selected' : ''}>${esc(o)}</option>`).join('')
+  }</select></div>`;
+}
+
+function showGatekeeperFormError(message) {
+  const box = el('gkFormError');
+  if (!box) return;
+  box.textContent = message || '';
+  box.style.display = message ? 'block' : 'none';
+}
+
+function openGatekeeperForm(type, row = {}) {
+  gkFormMode = { type, id: row.gatekeeper_id || '' };
+  let fields = '';
+  if (type === 'add') {
+    el('formTitle').textContent = 'Add Staff';
+    fields = gkInput('gatekeeper_id', 'Username (Gatekeeper ID)', { placeholder: 'e.g. SEC106' })
+      + gkInput('full_name', 'Gatekeeper Name')
+      + gkSelect('role', 'Role', GK_ROLES, 'Security Staff')
+      + gkSelect('shift', 'Shift', GK_SHIFTS, GK_SHIFTS[0])
+      + gkSelect('gate', 'Gate', GK_GATES, GK_GATES[0])
+      + gkInput('phone_no', 'Phone Number', { placeholder: '10 digits' })
+      + gkInput('password', 'Password', { type: 'password', autocomplete: 'new-password', placeholder: 'At least 8 characters' })
+      + gkInput('confirm_password', 'Confirm Password', { type: 'password', autocomplete: 'new-password' })
+      + gkSelect('status', 'Account Status', ['Active', 'Inactive'], 'Active');
+  } else if (type === 'edit') {
+    el('formTitle').textContent = `Edit Staff — ${row.gatekeeper_id}`;
+    fields = gkInput('gatekeeper_id', 'Username (Gatekeeper ID)', { value: row.gatekeeper_id, readonly: true })
+      + gkInput('full_name', 'Gatekeeper Name', { value: row.full_name })
+      + gkSelect('role', 'Role', GK_ROLES, row.role)
+      + gkSelect('shift', 'Shift', GK_SHIFTS, row.shift)
+      + gkSelect('gate', 'Gate', GK_GATES, row.gate)
+      + gkInput('phone_no', 'Phone Number', { value: row.phone_no });
+  } else {
+    el('formTitle').textContent = `Change Password — ${row.gatekeeper_id}`;
+    fields = gkInput('gatekeeper_id', 'Gatekeeper Username', { value: row.gatekeeper_id, readonly: true })
+      + gkInput('new_password', 'New Password', { type: 'password', autocomplete: 'new-password', placeholder: 'At least 8 characters' })
+      + gkInput('confirm_password', 'Confirm New Password', { type: 'password', autocomplete: 'new-password' });
+  }
+  el('formFields').innerHTML = fields
+    + '<div id="gkFormError" role="alert" style="grid-column:1/-1;display:none;color:#b91c1c;font-size:13px"></div>';
+  el('formModal').classList.add('show');
+}
+
+function editGatekeeper(id) {
+  const row = gatekeeperRow(id);
+  if (row) openGatekeeperForm('edit', row);
+}
+
+function changeGatekeeperPassword(id) {
+  const row = gatekeeperRow(id);
+  if (row) openGatekeeperForm('password', row);
+}
+
+/* Same rules the server enforces; the server stays the authority. */
+function validateGatekeeperForm(type, v) {
+  if (type === 'add') {
+    if (!v.gatekeeper_id) return 'Username (Gatekeeper ID) is required.';
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$/.test(v.gatekeeper_id)) return 'Username must be 3-20 characters: letters, numbers, hyphen or underscore.';
+  }
+  if (type === 'add' || type === 'edit') {
+    if (!v.full_name || v.full_name.length < 2) return 'Gatekeeper name is required.';
+    if (!/^\d{10}$/.test(v.phone_no || '')) return 'Phone number must be exactly 10 digits.';
+  }
+  if (type === 'add' || type === 'password') {
+    const pw = type === 'add' ? v.password : v.new_password;
+    if (!pw) return 'Password is required.';
+    if (pw.length < 8) return 'Password must be at least 8 characters.';
+    if (pw !== v.confirm_password) return 'Password and confirmation do not match.';
+  }
+  return '';
+}
+
+async function saveGatekeeperForm(event) {
+  event.preventDefault();
+  if (!gkFormMode) return;
+  const { type, id } = gkFormMode;
+  const raw = Object.fromEntries(new FormData(event.target).entries());
+  const v = {};
+  Object.keys(raw).forEach(k => { v[k] = /password/.test(k) ? raw[k] : String(raw[k]).trim(); });
+
+  const problem = validateGatekeeperForm(type, v);
+  if (problem) return showGatekeeperFormError(problem);
+  showGatekeeperFormError('');
+
+  let url, method, body, title;
+  if (type === 'add') {
+    url = '/api/admin-management/gatekeepers'; method = 'POST'; body = v; title = 'Staff added';
+  } else if (type === 'edit') {
+    url = `/api/admin-management/gatekeepers/${encodeURIComponent(id)}`; method = 'PUT'; title = 'Staff updated';
+    body = { full_name: v.full_name, role: v.role, shift: v.shift, gate: v.gate, phone_no: v.phone_no };
+  } else {
+    url = `/api/admin-management/gatekeepers/${encodeURIComponent(id)}/password`; method = 'PATCH'; title = 'Password changed';
+    body = { new_password: v.new_password, confirm_password: v.confirm_password };
+  }
+
+  const submit = event.target.querySelector('button[type="submit"]');
+  if (submit) submit.disabled = true;
+  try {
+    const result = await api(url, { method, body: JSON.stringify(body) });
+    closeForm();
+    gkFormMode = null;
+    await refreshGatekeepers();
+    notify('success', title, result.message || '');
+  } catch (e) {
+    showGatekeeperFormError(e.message);
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+}
+
+/* Reload from the backend (i.e. from gatekeeper.csv) and redraw,
+   keeping whatever filters the admin had selected. */
+async function refreshGatekeepers() {
+  const statusVal = el('statusFilter') ? el('statusFilter').value : 'all';
+  const extraVal = el('extraFilter') ? el('extraFilter').value : 'all';
+  await loadManagement();
+  await loadOverview().catch(() => {});
+  buildFilters();
+  [['statusFilter', statusVal], ['extraFilter', extraVal]].forEach(([id, val]) => {
+    const sel = el(id);
+    if (sel && [...sel.options].some(o => o.value === val)) sel.value = val;
+  });
+  renderStatStrip();
+  renderTable();
+}
+
+function confirmAction(options) {
+  if (typeof openConfirmModal === 'function') return openConfirmModal(options);
+  if (confirm(options.message)) options.onConfirm();
+}
+
+function confirmGatekeeperStatusChange(id) {
+  const row = gatekeeperRow(id);
+  if (!row) return;
+  const label = `${row.full_name || id} (${row.gatekeeper_id})`;
+  const deactivating = String(row.status || 'Active').toLowerCase() !== 'inactive';
+  confirmAction(deactivating ? {
+    title: 'Deactivate this gatekeeper?',
+    message: `${label} will no longer be able to log in. The account stays in the system and can be activated again.`,
+    confirmLabel: 'Deactivate',
+    confirmClass: 'btn-danger',
+    onConfirm: () => setGatekeeperStatus(row.gatekeeper_id, 'Inactive')
+  } : {
+    title: 'Activate this gatekeeper?',
+    message: `${label} will be able to log in again.`,
+    confirmLabel: 'Activate',
+    confirmClass: 'btn-primary',
+    onConfirm: () => setGatekeeperStatus(row.gatekeeper_id, 'Active')
+  });
+}
+
+async function setGatekeeperStatus(id, status) {
+  try {
+    const result = await api(`/api/admin-management/gatekeepers/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH', body: JSON.stringify({ status })
+    });
+    await refreshGatekeepers();
+    notify('success', status === 'Inactive' ? 'Account deactivated' : 'Account activated', result.message || '');
+  } catch (e) { notify('error', 'Could not update status', e.message); }
+}
+
+function deleteGatekeeper(id) {
+  const row = gatekeeperRow(id);
+  if (!row) return;
+  confirmAction({
+    title: 'Delete this gatekeeper permanently?',
+    message: `${row.full_name || id} (${row.gatekeeper_id}) will be removed from the system and can no longer log in. Past gate activity records are kept. To block login but keep the account, use Deactivate instead.`,
+    confirmLabel: 'Delete',
+    confirmClass: 'btn-danger',
+    onConfirm: async () => {
+      try {
+        const result = await api(`/api/admin-management/gatekeepers/${encodeURIComponent(row.gatekeeper_id)}`, { method: 'DELETE' });
+        await refreshGatekeepers();
+        notify('success', 'Gatekeeper deleted', result.message || '');
+      } catch (e) { notify('error', 'Could not delete', e.message); }
+    }
+  });
 }
 
 /* ------------------------------------------------------------
@@ -699,8 +921,13 @@ function buildFilters() {
 
     const addBtn = el('addButton');
     if (addBtn) {
-      addBtn.style.display = def.type === 'entity' ? 'inline-flex' : 'none';
-      addBtn.onclick = () => openForm();
+      addBtn.style.display = (def.type === 'entity' || SECTION === 'security') ? 'inline-flex' : 'none';
+      if (SECTION === 'security') {
+        addBtn.innerHTML = '<i class="fa-solid fa-plus"></i> Add Staff';
+        addBtn.onclick = () => openGatekeeperForm('add');
+      } else {
+        addBtn.onclick = () => openForm();
+      }
     }
 
     renderTable();

@@ -7,6 +7,14 @@
 <link rel="stylesheet" href="warden_dashboard.css">
 <link rel="stylesheet" href="admin-section.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  /* The Gate Staff table now has more action buttons. Let it scroll inside its own panel
+     instead of stretching the whole page (which pushed Add Staff off-screen). */
+  .main-content { min-width: 0; }
+  /* Let the five row actions wrap onto a second line so all of them are visible without side-scrolling. */
+  .manage-table td:last-child { white-space: normal; }
+  .manage-table td:last-child .actions { flex-wrap: wrap; min-width: 230px; }
+</style>
 </head>
 <body>
 

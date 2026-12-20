@@ -1149,13 +1149,13 @@
         }
 
 
+        const emailDeliveryFailed = data.emailSent === false;
         showToast(
-          "success",
-          "Outpass approved",
-          `${data.outpass?.name ||
-          request.name ||
-          "Student"
-          }'s outpass has been approved.`
+          emailDeliveryFailed ? "warning" : "success",
+          emailDeliveryFailed ? "Outpass approved; email not sent" : "Outpass approved",
+          emailDeliveryFailed
+            ? data.message
+            : `${data.outpass?.name || request.name || "Student"}'s outpass has been approved.`
         );
 
 

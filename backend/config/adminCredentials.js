@@ -1,3 +1,7 @@
+const fs = require("fs");
+const path = require("path");
+const bcrypt = require("bcrypt");
+
 /* ============================================================
    adminCredentials.js
    ONE shared, static admin login for the whole Admin Portal.
@@ -6,19 +10,10 @@
    username and password — there is no admin registration
    page any more, so this account is what opens the portal.
 
-   The actual username/password live in backend/.env
-   (ADMIN_USERNAME / ADMIN_PASSWORD), NOT in this file and NOT
-   in any document that ships with the project. .env is listed
-   in .gitignore, so it never gets committed or handed to anyone
-   who only has the source code. The active login is printed
-   once to the server's own console on startup (see server.js)
-   — that's the one place it's meant to be visible, to whoever
-   is actually running the server.
-
-   To change the login: edit backend/.env and restart the
-   server. If .env doesn't set them, the fallback below is used
-   so the project still runs out of the box — change it before
-   handing the project to anyone else.
+   The initial username and email are fixed for the single Admin
+   account. The initial password is stored as a bcrypt hash.
+   Password recovery stores a bcrypt hash override in the ignored
+   database folder; that hash takes precedence afterward.
 
    NOTE: a single shared password means every action is recorded
    against the same identity, and the credential cannot be
@@ -26,21 +21,22 @@
    deployment use one account per administrator.
    ============================================================ */
 
+const INITIAL_ADMIN_PASSWORD_HASH = "$2b$10$VqsTOCGY0WArnbxudTmASO713PRfPO1HxAAAcnYFg8vwYPOrFZPJS";
 const STATIC_ADMIN = {
-  admin_id: process.env.ADMIN_USERNAME || 'admin',
-  password: process.env.ADMIN_PASSWORD || 'Admin@123',
+  admin_id: "admin",
   full_name: 'Hostel Administrator',
   designation: 'Administrator',
   shift: 'General',
-  email: 'admin@amjaincollege.edu',
+  email: 'patmapriyaadhiraj@gmail.com',
   phone_no: '-',
   status: 'Active'
 };
 
+const passwordOverrideFile = path.join(__dirname, "../database/admin_password_override.json");
+
 /* The record handed to the rest of the app — never includes the password. */
 function staticAdminRecord() {
-  const { password, ...safe } = STATIC_ADMIN;
-  return { ...safe };
+  return { ...STATIC_ADMIN };
 }
 
 /* True when the given id/username is the shared admin account. */
@@ -52,7 +48,54 @@ function isStaticAdminId(identifier) {
 
 /* True when both the username and the password match. */
 function checkStaticAdmin(identifier, password) {
-  return isStaticAdminId(identifier) && String(password || '') === STATIC_ADMIN.password;
+  if (!isStaticAdminId(identifier)) {
+    return false;
+  }
+  const passwordHash = getStaticAdminPasswordHash();
+  return bcrypt.compareSync(String(password || ''), passwordHash);
 }
 
-module.exports = { STATIC_ADMIN, staticAdminRecord, isStaticAdminId, checkStaticAdmin };
+function getStaticAdminPasswordHash() {
+  if (!fs.existsSync(passwordOverrideFile)) {
+    return INITIAL_ADMIN_PASSWORD_HASH;
+  }
+
+  const stored = JSON.parse(fs.readFileSync(passwordOverrideFile, "utf8"));
+  if (!stored.password_hash) {
+    throw new Error("Admin password override is missing its password hash.");
+  }
+  return stored.password_hash;
+}
+
+async function verifyStaticAdminPassword(identifier, password) {
+  if (!isStaticAdminId(identifier)) {
+    return false;
+  }
+  return bcrypt.compare(String(password || ""), getStaticAdminPasswordHash());
+}
+
+function saveStaticAdminPasswordHash(passwordHash) {
+  const directory = path.dirname(passwordOverrideFile);
+  fs.mkdirSync(directory, { recursive: true });
+  const temporaryFile = `${passwordOverrideFile}.${process.pid}.tmp`;
+  try {
+    fs.writeFileSync(temporaryFile, JSON.stringify({
+      password_hash: passwordHash,
+      updated_at: new Date().toISOString()
+    }, null, 2), "utf8");
+    fs.renameSync(temporaryFile, passwordOverrideFile);
+  } finally {
+    if (fs.existsSync(temporaryFile)) {
+      fs.unlinkSync(temporaryFile);
+    }
+  }
+}
+
+module.exports = {
+  STATIC_ADMIN,
+  staticAdminRecord,
+  isStaticAdminId,
+  checkStaticAdmin,
+  verifyStaticAdminPassword,
+  saveStaticAdminPasswordHash
+};

@@ -9,13 +9,13 @@ const { readCSV, writeCSV } = require("../services/csvService");
 const { leaveHeaders, notificationHeaders } = require("../services/dbInit");
 const { withLock } = require("../services/asyncLock");
 
-const { buildQrPayload, generateQrDataUrl } = require("../services/qrService");
 const qrTokenStore = require("../services/qrTokenStore");
 
 const leaveCsv = path.join(__dirname, "../database/leave_requests.csv");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 const movementsCsv = path.join(__dirname, "../database/movements.csv");
+const failedLeaveEmailIds = new Set();
 
 function normalizeStudentIdentifiers(values) {
     return new Set(
@@ -506,31 +506,11 @@ const getStudentLeaveAccess = async (req, res) => {
 const updateLeaveStatus = async (req, res) => {
     try {
         const { id } = req.params;
-
-        const {
-            status,
-            rejection_reason,
-            reason,
-            approved_by
-        } = req.body;
-
-        if (!status) {
+        const { status, rejection_reason, reason, approved_by } = req.body;
+        if (typeof status !== "string" || !status.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "Status is required (Approved / Rejected)."
-            });
-        }
-
-        const leaves = await readCSV(leaveCsv);
-
-        const idx = leaves.findIndex(
-            l => String(l.id || "") === String(id)
-        );
-
-        if (idx === -1) {
-            return res.status(404).json({
-                success: false,
-                message: "Leave request not found."
             });
         }
 
@@ -545,175 +525,113 @@ const updateLeaveStatus = async (req, res) => {
             });
         }
 
-        leaves[idx].status = normStatus;
-        leaves[idx].approved_by = approved_by || "Warden";
-        leaves[idx].updated_at = new Date().toISOString();
+        const result = await withLock(leaveCsv, async () => {
+            const leaves = await readCSV(leaveCsv);
+            const idx = leaves.findIndex(leave => String(leave.id || "") === String(id));
+            if (idx === -1) {
+                return { notFound: true };
+            }
 
-        // APPROVED
+            const leave = leaves[idx];
+            const previousStatus = String(leave.status || "").trim().toLowerCase();
+            const transitioned = previousStatus !== normStatus.toLowerCase();
+            leave.status = normStatus;
+            leave.approved_by = approved_by || "Warden";
+            leave.updated_at = new Date().toISOString();
 
-        if (normStatus === "Approved") {
-
-            const dateStr = new Date()
-                .toISOString()
-                .slice(2, 10)
-                .replace(/-/g, "");
-
-            const randomCode = Math.floor(100 + Math.random() * 900);
-
-            leaves[idx].token_no = `LEV-${dateStr}-${randomCode}`;
-            leaves[idx].rejection_reason = "";
-
-            await addNotification(
-                "success",
-                "Leave Approved",
-                `Your Leave Request has been approved by the Warden. Token: ${leaves[idx].token_no}`,
-                leaves[idx].roll_no || leaves[idx].student_id,
-                "student"
-            );
-
-            try {
-                const students = await readCSV(studentsCsv);
-
-                const student = students.find(s =>
-                    String(s.admission_no || "").trim().toLowerCase() ===
-                    String(leaves[idx].student_id || "").trim().toLowerCase()
-                    ||
-                    String(s.roll_no || "").trim().toLowerCase() ===
-                    String(leaves[idx].roll_no || "").trim().toLowerCase()
-                );
-
-                if (student && student.email) {
-
-                    let qrDataUrl = null;
-
-                    try {
-                        const qrPayload = buildQrPayload({
-                            requestType: "leave",
-                            requestId: leaves[idx].id,
-                            tokenNo: leaves[idx].token_no
-                        });
-
-                        qrDataUrl = await generateQrDataUrl(qrPayload);
-
-                        try {
-                            const issuedExit = await qrTokenStore.issueExitToken({
-                                requestType: "leave",
-                                requestId: leaves[idx].id,
-                                studentId: student.admission_no,
-                                rollNo: student.roll_no,
-                                tokenNo: leaves[idx].token_no
-                            });
-
-                            qrDataUrl = issuedExit.qrDataUrl;
-
-                        } catch (ledgerError) {
-                            console.error(
-                                "Could not register single-use exit QR:",
-                                ledgerError.message
-                            );
-                        }
-
-                    } catch (qrError) {
-                        console.error(
-                            "Could not generate leave QR code:",
-                            qrError.message
-                        );
-                    }
-
-                    sendLeaveApprovalEmail(
-                        student,
-                        leaves[idx],
-                        qrDataUrl
-                    ).then(() => {
-                        console.log(
-                            `Leave approval email sent to ${student.email}`
-                        );
-                    }).catch(emailError => {
-                        console.error(
-                            "Could not send leave approval email:",
-                            emailError.message
-                        );
-                    });
-
-                } else {
-                    console.warn(
-                        "Student email not found. Leave approval email was not sent."
+            if (normStatus === "Approved") {
+                if (transitioned) {
+                    const dateStr = new Date().toISOString().slice(2, 10).replace(/-/g, "");
+                    const randomCode = Math.floor(100 + Math.random() * 900);
+                    leave.token_no = `LEV-${dateStr}-${randomCode}`;
+                    leave.rejection_reason = "";
+                    await addNotification(
+                        "success",
+                        "Leave Approved",
+                        `Your Leave Request has been approved by the Warden. Token: ${leave.token_no}`,
+                        leave.roll_no || leave.student_id,
+                        "student"
                     );
                 }
+            } else {
+                leave.rejection_reason = rejection_reason || reason || "Rejected by Warden";
+                leave.token_no = "";
+                if (transitioned) {
+                    await addNotification(
+                        "alert",
+                        "Leave Rejected",
+                        `Your Leave Request was rejected: ${leave.rejection_reason}`,
+                        leave.roll_no || leave.student_id,
+                        "student"
+                    );
+                }
+            }
 
-            } catch (emailError) {
-                console.error(
-                    "Could not send leave approval email:",
-                    emailError.message
+            await writeCSV(leaveCsv, leaveHeaders, leaves);
+            const emailKey = `${id}:${normStatus}`;
+            return {
+                leave: { ...leave },
+                sendEmail: transitioned || failedLeaveEmailIds.has(emailKey),
+                emailKey
+            };
+        });
+
+        if (result.notFound) {
+            return res.status(404).json({ success: false, message: "Leave request not found." });
+        }
+
+        let emailSent;
+        let emailErrorMessage;
+        if (result.sendEmail) {
+            try {
+                const students = await readCSV(studentsCsv);
+                const student = students.find(record =>
+                    String(record.admission_no || "").trim().toLowerCase() ===
+                        String(result.leave.student_id || "").trim().toLowerCase() ||
+                    String(record.roll_no || "").trim().toLowerCase() ===
+                        String(result.leave.roll_no || "").trim().toLowerCase()
                 );
+                if (!student || !student.email) {
+                    throw new Error("Student email is missing.");
+                }
+
+                if (normStatus === "Approved") {
+                    const issuedExit = await qrTokenStore.issueExitToken({
+                        requestType: "leave",
+                        requestId: result.leave.id,
+                        studentId: student.admission_no,
+                        rollNo: student.roll_no,
+                        tokenNo: result.leave.token_no
+                    });
+                    await sendLeaveApprovalEmail(student, result.leave, issuedExit.qrDataUrl);
+                } else {
+                    await sendLeaveRejectionEmail(student, result.leave);
+                }
+                failedLeaveEmailIds.delete(result.emailKey);
+                emailSent = true;
+            } catch (emailError) {
+                failedLeaveEmailIds.add(result.emailKey);
+                console.error("Could not send leave status email:", {
+                    code: emailError.code || null,
+                    command: emailError.command || null,
+                    responseCode: emailError.responseCode || null
+                });
+                emailSent = false;
+                emailErrorMessage = emailError.code === "EAUTH"
+                    ? "Gmail rejected the configured credentials."
+                    : "The status email or its QR code could not be delivered.";
             }
         }
 
-        // REJECTED
-
-        else if (normStatus === "Rejected") {
-
-            leaves[idx].rejection_reason =
-                rejection_reason ||
-                reason ||
-                "Rejected by Warden";
-
-            leaves[idx].token_no = "";
-
-            await addNotification(
-                "alert",
-                "Leave Rejected",
-                `Your Leave Request was rejected: ${leaves[idx].rejection_reason}`,
-                leaves[idx].roll_no || leaves[idx].student_id,
-                "student"
-            );
-
-            try {
-                const students = await readCSV(studentsCsv);
-
-                const student = students.find(s =>
-                    String(s.admission_no || "").trim().toLowerCase() ===
-                    String(leaves[idx].student_id || "").trim().toLowerCase()
-                    ||
-                    String(s.roll_no || "").trim().toLowerCase() ===
-                    String(leaves[idx].roll_no || "").trim().toLowerCase()
-                );
-
-                if (student && student.email) {
-                    sendLeaveRejectionEmail(
-                        student,
-                        leaves[idx]
-                    ).then(() => {
-                        console.log(
-                            `Leave rejection email sent to ${student.email}`
-                        );
-                    }).catch(emailError => {
-                        console.error(
-                            "Could not send leave rejection email:",
-                            emailError.message
-                        );
-                    });
-
-                } else {
-                    console.warn(
-                        "Student email not found. Leave rejection email was not sent."
-                    );
-                }
-
-            } catch (emailError) {
-                console.error(
-                    "Could not send leave rejection email:",
-                    emailError.message
-                );
-            }
-        }
-
-        await writeCSV(leaveCsv, leaveHeaders, leaves);
+        const message = emailSent === false
+            ? `Leave request ${normStatus.toLowerCase()} successfully, but ${emailErrorMessage} Check email settings and retry the status request.`
+            : `Leave request ${normStatus.toLowerCase()} successfully.`;
 
         return res.status(200).json({
             success: true,
-            message: `Leave request ${normStatus.toLowerCase()} successfully.`,
-            leave: leaves[idx]
+            message,
+            leave: result.leave,
+            ...(emailSent !== undefined ? { emailSent } : {})
         });
 
     } catch (error) {

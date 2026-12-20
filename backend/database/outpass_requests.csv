@@ -1,4 +1,6 @@
 id,student_id,name,roll_no,room_no,out_date,out_time,return_time,purpose,proof,status,token_no,rejection_reason,approved_by,created_at,updated_at
+35,AMJ090,ravindren,AMJ090,A213,2026-12-19,23:50,23:54,shop,outpass_proof_1797704255363.png,Approved,OTP-261219-539,,Warden,2026-12-19T18:17:35.385Z,2026-12-19T18:17:49.905Z
+34,AMJ090,ravindren,AMJ090,A213,2026-12-19,22:50,22:53,movie,outpass_proof_1797700635105.png,Approved,OTP-261219-325,,Warden,2026-12-19T17:17:15.147Z,2026-12-19T17:17:42.273Z
 33,24AI009,janu,24AI009,B208,2026-12-19,12:11,12:12,shop,outpass_proof_1797662432752.png,Approved,OTP-261219-532,,Warden,2026-12-19T06:40:32.767Z,2026-12-19T06:40:45.604Z
 32,amj024,siva,amj024,Not Allocated,2026-12-19,12:33,12:39,SHOP,outpass_proof_1797661900672.png,Approved,OTP-261219-139,,Warden,2026-12-19T06:31:40.689Z,2026-12-19T06:31:58.505Z
 31,amj024,siva,amj024,A113,2026-12-17,19:17,19:19,shop,outpass_proof_1797515206989.png,Approved,OTP-261217-559,,Warden,2026-12-17T13:46:47.010Z,2026-12-17T13:46:55.169Z

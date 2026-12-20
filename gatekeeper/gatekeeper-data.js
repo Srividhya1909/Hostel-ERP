@@ -164,6 +164,32 @@ function gkLogin(staffCode, password) {
   return { ok: true, session };
 }
 
+/* Starts the GateKeeper session for an account that the BACKEND has already
+   verified (POST /api/auth/login against database/gatekeeper.csv, which
+   rejects wrong passwords and Inactive accounts). Same session shape as
+   gkLogin() produces, so every GateKeeper page keeps working unchanged. */
+function gkStartSessionFromAccount(account) {
+  if (!account || !account.gatekeeper_id) {
+    return { ok: false, error: "Login response was incomplete. Please try again." };
+  }
+  const name = account.full_name || account.gatekeeper_id;
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "GK";
+  const session = {
+    staffId: account.gatekeeper_id,
+    staffCode: account.gatekeeper_id,
+    name,
+    role: account.role || GK_ROLES_DEFAULT,
+    avatarInitials: initials,
+    gate: account.gate || "",
+    loginTime: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + GK_SESSION_TTL_MS).toISOString()
+  };
+  localStorage.setItem(GK_SESSION_KEY, JSON.stringify(session));
+  addAuditEntry({ actorStaffId: session.staffId, actorName: session.name, action: "LOGIN_SUCCESS", entityType: "security_staff", entityId: session.staffId, before: null, after: null });
+  return { ok: true, session };
+}
+const GK_ROLES_DEFAULT = "Security Staff";
+
 function gkLogout() {
   const session = getSession();
   if (session) {

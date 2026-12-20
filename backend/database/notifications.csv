@@ -1,4 +1,16 @@
 id,type,title,text,time,read,roll,audience
+33,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261219-539,2026-12-19T18:17:49.908Z,true,AMJ090,student
+32,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-19T18:17:35.397Z,true,AMJ090,student
+31,info,New Outpass Request Received,ravindren (AMJ090) requested outpass until 23:54. Purpose: shop,2026-12-19T18:17:35.393Z,false,AMJ090,warden
+30,grievance,Grievance Resolved,Your grievance has been marked as Resolved by the Admin. Grievance ID: WGR-1797703050778-D4147BFE. Grievance title: Electricity - Bulb.,2026-12-19T17:58:30.868Z,true,WRD067,warden
+29,grievance,Grievance Resolved,Your grievance has been marked as Resolved by the Admin. Grievance ID: WGR-1797701516923-D155F630. Grievance title: Internet - Wi-Fi Router.,2026-12-19T17:58:24.223Z,true,WRD103,warden
+28,grievance,Grievance In Progress,Your grievance has been reviewed by the Admin and is now In Progress. Grievance ID: WGR-1797703050778-D4147BFE. Grievance title: Electricity - Bulb.,2026-12-19T17:57:46.663Z,true,WRD067,warden
+27,warning,New Warden Inspection Grievance,CHITRA (WRD067) reported Bulb in Room A103. Issue: Electricity.,2026-12-19T17:57:30.796Z,false,,admin
+26,warning,New Warden Inspection Grievance,Karthik Raj (WRD103) reported Wi-Fi Router in Room A101. Issue: Internet.,2026-12-19T17:31:56.937Z,false,,admin
+25,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261219-325,2026-12-19T17:17:42.276Z,true,AMJ090,student
+24,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-19T17:17:15.163Z,true,AMJ090,student
+23,info,New Outpass Request Received,ravindren (AMJ090) requested outpass until 22:53. Purpose: movie,2026-12-19T17:17:15.159Z,false,AMJ090,warden
+22,warning,New Warden Inspection Grievance,Karthik Raj (WRD103) reported Mop in Room A108. Issue: Cleaning.,2026-12-19T16:33:23.681Z,false,,admin
 21,warning,New Warden Inspection Grievance,Karthik Raj (WRD103) reported Mop in Room A104. Issue: Cleaning.,2026-12-19T13:30:50.334Z,false,,admin
 20,warning,New Warden Inspection Grievance,Karthik Raj (WRD103) reported Pipe in Room A103. Issue: Plumbing.,2026-12-19T13:27:46.510Z,false,,admin
 19,alert,Leave Rejected,Your Leave Request was rejected: Insufficient Reason Provided,2026-12-19T07:05:17.383Z,false,amj009,student
@@ -20,3 +32,8 @@ id,type,title,text,time,read,roll,audience
 2,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: B113. Reason for Removal: Student left the hostel. Date: 2026-12-19T05:40:46.246Z.",2026-12-19T05:40:46.246Z,false,24AI009,student
 3,warning,Student Room Allocation Cancelled,Student Name: janu. Roll Number: 24AI009. Previous Room Number: B113. Block: B. Removal Reason: Student left the hostel. Removed By: Karthik Raj. Date and Time: 2026-12-19T05:40:46.246Z.,2026-12-19T05:40:46.246Z,false,,admin
 1,alert,Late Outpass Return,janu (24AI009) has not returned to the hostel after the approved outpass deadline. Expected return: 10:16 PM on 10/12/2026. Outpass ID: 20. Movement ID: 7,2026-12-17T13:46:55.174Z,true,24AI009,warden
+NOT-1797697459865-C4306E74,grievance,New Student Grievance,ravindren (AMJ090) submitted a grievance.,2026-12-19T16:24:19.865Z,true,,warden
+NOT-1797697493993-638F9260,grievance,Grievance Status Updated,Your grievance GRV-1797697459861-84ED3711 is now In Progress.,2026-12-19T16:24:53.993Z,true,AMJ090,student
+NOT-1797697528384-72BC4E8E,grievance,New Student Grievance,ravindren (AMJ090) submitted a grievance.,2026-12-19T16:25:28.384Z,true,,warden
+NOT-1797697553755-CA219F36,grievance,Grievance Status Updated,Your grievance GRV-1797697528381-065B05C2 is now Resolved.,2026-12-19T16:25:53.755Z,true,AMJ090,student
+NOT-1797697912014-23E2E558,grievance,Grievance Status Updated,Your grievance GRV-1797697459861-84ED3711 is now Resolved.,2026-12-19T16:31:52.015Z,true,AMJ090,student

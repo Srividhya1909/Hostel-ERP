@@ -18,6 +18,7 @@ const {
 
 // Separate controller for Warden inspection grievances
 const {
+    getWardenGrievances,
     submitWardenGrievance
 } = require("../controllers/wardenGrievanceController");
 
@@ -33,8 +34,9 @@ router.post("/forgot-password", requestWardenPasswordReset);
 router.post("/reset-password/verify", verifyWardenPasswordReset);
 router.post("/reset-password", completeWardenPasswordReset);
 
-// Warden submits room inspection grievances
-router.post("/grievances", submitWardenGrievance);
+// Warden grievance history and submission
+router.get("/grievances", requireWarden, getWardenGrievances);
+router.post("/grievances", requireWarden, submitWardenGrievance);
 
 // Dashboard statistics
 router.get("/dashboard-stats", getDashboardStats);

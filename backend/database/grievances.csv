@@ -12,3 +12,8 @@ GRV-1797052793236-72B9CE1C,room,Room B101 - Furniture,B101,,,Furniture,Furniture
 WGR-1797052876027-C015AF2C,room,Room A106 - Wifi not working,A106,A,1,Wifi not working,Internet,wifi not working,Low,2026-12-12,Arun Kumar,WRD101,2026-12-12T05:21:16.027Z,Pending
 WGR-1797686866497-F88CC729,room,Room A103 - Pipe,A103,A,1,Pipe,Plumbing,not working,Medium,2026-12-19,Karthik Raj,WRD103,2026-12-19T13:27:46.501Z,In Progress
 WGR-1797687050328-B03208F5,room,Room A104 - Mop,A104,A,1,Mop,Cleaning,cleaning,High,2026-12-19,Karthik Raj,WRD103,2026-12-19T13:30:50.328Z,Pending
+GRV-1797697459861-84ED3711,room,Room A213 - Light,A213,,,Light,Electrical,light is not working properly,Medium,,ravindren,AMJ090,2026-12-19T16:24:19.861Z,Resolved
+GRV-1797697528381-065B05C2,room,Room A213 - Furniture,A213,,,Furniture,Maintenance,furniture is not there in my room,Low,,ravindren,AMJ090,2026-12-19T16:25:28.381Z,Resolved
+WGR-1797698003676-DB6FB4D5,room,Room A108 - Mop,A108,A,1,Mop,Cleaning,not cleaning properly,Low,2026-12-19,Karthik Raj,WRD103,2026-12-19T16:33:23.676Z,Resolved
+WGR-1797701516923-D155F630,room,Room A101 - Wi-Fi Router,A101,A,1,Wi-Fi Router,Internet,internet is slow,High,2026-12-19,Karthik Raj,WRD103,2026-12-19T17:31:56.930Z,Resolved
+WGR-1797703050778-D4147BFE,room,Room A103 - Bulb,A103,A,1,Bulb,Electricity,bulb need,Low,2026-12-19,CHITRA,WRD067,2026-12-19T17:57:30.780Z,Resolved

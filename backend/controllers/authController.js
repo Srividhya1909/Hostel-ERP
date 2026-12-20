@@ -4,12 +4,19 @@ const bcrypt = require("bcrypt");
 const { readCSV, writeCSV } = require("../services/csvService");
 const { sendPasswordResetEmail } = require("../services/emailService");
 const fs = require("fs");
+const { withLock } = require("../services/asyncLock");
 
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 const registrationsCsv = path.join(__dirname, "../database/registrations.csv");
 const wardenCsv = path.join(__dirname, "../database/warden.csv");
 const adminCsv = path.join(__dirname, "../database/admin.csv");
-const { checkStaticAdmin, staticAdminRecord, isStaticAdminId } = require("../config/adminCredentials");
+const {
+    STATIC_ADMIN,
+    staticAdminRecord,
+    isStaticAdminId,
+    verifyStaticAdminPassword,
+    saveStaticAdminPasswordHash
+} = require("../config/adminCredentials");
 const gatekeeperCsv = path.join(__dirname, "../database/gatekeeper.csv");
 const auditCsv = path.join(__dirname, "../database/audit_logs.csv");
 const passwordResetsJson = path.join(__dirname, "../database/password_resets.json");
@@ -64,25 +71,28 @@ async function updateStudentsAtomically(studentsList) {
 
 // Helper to read and write password resets JSON
 function getPasswordResets() {
-    try {
-        if (!fs.existsSync(passwordResetsJson)) {
-            return [];
-        }
-        const data = fs.readFileSync(passwordResetsJson, "utf8");
-        return JSON.parse(data || "[]");
-    } catch (e) {
-        console.error("Error reading password_resets.json:", e);
+    if (!fs.existsSync(passwordResetsJson)) {
         return [];
     }
+    const data = fs.readFileSync(passwordResetsJson, "utf8");
+    const resets = JSON.parse(data || "[]");
+    if (!Array.isArray(resets)) {
+        throw new Error("Password reset store must contain an array.");
+    }
+    return resets;
 }
 
 function savePasswordResets(resets) {
+    const dir = path.dirname(passwordResetsJson);
+    fs.mkdirSync(dir, { recursive: true });
+    const temporaryFile = `${passwordResetsJson}.${process.pid}.tmp`;
     try {
-        const dir = path.dirname(passwordResetsJson);
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(passwordResetsJson, JSON.stringify(resets, null, 2), "utf8");
-    } catch (e) {
-        console.error("Error writing password_resets.json:", e);
+        fs.writeFileSync(temporaryFile, JSON.stringify(resets, null, 2), "utf8");
+        fs.renameSync(temporaryFile, passwordResetsJson);
+    } finally {
+        if (fs.existsSync(temporaryFile)) {
+            fs.unlinkSync(temporaryFile);
+        }
     }
 }
 
@@ -211,9 +221,7 @@ const loginUnified = async (req, res) => {
         if (!role || role === "admin") {
 
             // 3a. The one shared, static admin login for the portal.
-            //     Checked before admin.csv so it always works, even if
-            //     the CSV is missing or edited.
-            if (checkStaticAdmin(identifier, password)) {
+            if (await verifyStaticAdminPassword(identifier, password)) {
                 const safeAdmin = staticAdminRecord();
                 await writeAdminAudit(safeAdmin.admin_id, "LOGIN");
                 return res.status(200).json({
@@ -225,38 +233,11 @@ const loginUnified = async (req, res) => {
                 });
             }
 
-            // 3b. Any per-person accounts still listed in admin.csv.
-            const admins = await readCSV(adminCsv);
-            const admin = admins.find(a =>
-                String(a.admin_id || "").trim().toLowerCase() === identifier ||
-                String(a.email || "").trim().toLowerCase() === identifier
-            );
-
-            if (admin) {
-                let match = false;
-                if (admin.password.startsWith("$2b$") || admin.password.startsWith("$2a$")) {
-                    match = await bcrypt.compare(password, admin.password);
-                } else {
-                    match = admin.password === password;
-                }
-
-                if (match) {
-                    if (String(admin.status || "").toLowerCase() === "inactive") {
-                        return res.status(403).json({
-                            success: false,
-                            message: "This admin account is inactive."
-                        });
-                    }
-                    const { password: _, ...safeAdmin } = admin;
-                    await writeAdminAudit(admin.admin_id || identifier, "LOGIN");
-                    return res.status(200).json({
-                        success: true,
-                        role: "admin",
-                        message: "Admin login successful",
-                        admin: safeAdmin,
-                        user: safeAdmin
-                    });
-                }
+            if (isStaticAdminId(identifier)) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Invalid ID or password."
+                });
             }
         }
 
@@ -306,85 +287,144 @@ const loginUnified = async (req, res) => {
     }
 };
 
+function getPasswordResetBaseUrl() {
+    const developmentUrl = process.env.NODE_ENV === "production" ? "" : "http://localhost:3000";
+    const configuredUrl = String(process.env.APP_BASE_URL || developmentUrl).trim();
+    if (!configuredUrl) {
+        throw new Error("APP_BASE_URL is not configured.");
+    }
+
+    const appUrl = new URL(configuredUrl);
+    if (!["http:", "https:"].includes(appUrl.protocol) ||
+        (process.env.NODE_ENV === "production" && appUrl.protocol !== "https:") ||
+        appUrl.username || appUrl.password) {
+        throw new Error("APP_BASE_URL must be a credential-free HTTPS URL in production.");
+    }
+    return appUrl;
+}
+
 // ============================================================
-// FORGOT PASSWORD (Student & Warden)
+// FORGOT PASSWORD
 // ============================================================
 
 const forgotPassword = async (req, res) => {
     try {
-        const email = String(req.body.email || req.body.username || "").trim().toLowerCase();
+        const email = String(req.body.email || "").trim().toLowerCase();
+        const identifier = String(req.body.identifier || req.body.username || "").trim().toLowerCase();
         const role = String(req.body.role || "student").trim().toLowerCase();
 
-        if (!email) {
+        if (!email && !identifier) {
             return res.status(400).json({
                 success: false,
-                message: "Registered email address is required."
+                message: "Account ID and registered email address are required."
             });
         }
 
         let user = null;
-        if (role === "warden") {
+        if (role === "admin") {
+            const admins = await readCSV(adminCsv);
+            const admin = admins.length === 1 ? admins[0] : null;
+            if (identifier === String(STATIC_ADMIN.admin_id).trim().toLowerCase() &&
+                admin &&
+                String(admin.admin_id || "").trim().toLowerCase() === identifier &&
+                String(admin.email || "").trim().toLowerCase() === email) {
+                user = admin;
+            }
+        } else if (role === "warden") {
             const wardens = await readCSV(wardenCsv);
             user = wardens.find(w =>
-                String(w.email || "").trim().toLowerCase() === email ||
-                String(w.employee_id || "").trim().toLowerCase() === email
+                (String(w.email || "").trim().toLowerCase() === (email || identifier) ||
+                    String(w.employee_id || "").trim().toLowerCase() === (identifier || email)) &&
+                (!email || String(w.email || "").trim().toLowerCase() === email)
             );
-        } else {
+        } else if (role === "student") {
             const students = await readCSV(studentsCsv);
             user = students.find(s =>
-                String(s.email || "").trim().toLowerCase() === email ||
-                String(s.admission_no || "").trim().toLowerCase() === email ||
-                String(s.roll_no || "").trim().toLowerCase() === email
+                (String(s.email || "").trim().toLowerCase() === (email || identifier) ||
+                    String(s.admission_no || "").trim().toLowerCase() === (identifier || email) ||
+                    String(s.roll_no || "").trim().toLowerCase() === (identifier || email)) &&
+                (!email || String(s.email || "").trim().toLowerCase() === email)
             );
+        } else {
+            return res.status(400).json({
+                success: false,
+                message: "Password recovery is not available for this account type."
+            });
         }
 
-        // Always return success to prevent email enumeration, but only send if user exists
         if (user && user.email) {
             const userEmail = String(user.email).trim().toLowerCase();
-
-            // Generate cryptographically secure raw token (256 bits)
             const rawToken = crypto.randomBytes(32).toString("hex");
-
-            // Store only SHA-256 hash of the token in the database
             const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
             const expiresInMinutes = 30;
-            const expiresAt = new Date(Date.now() + expiresInMinutes * 60 * 1000).toISOString();
+            const now = Date.now();
+            const appUrl = getPasswordResetBaseUrl();
+            const expiresAt = new Date(now + expiresInMinutes * 60 * 1000).toISOString();
+            const resetUrl = new URL("/forget_password.html", appUrl);
+            resetUrl.searchParams.set("token", rawToken);
+            resetUrl.searchParams.set("role", role);
+            let shouldSendEmail = false;
 
-            const resets = getPasswordResets();
-            // Filter out old expired or used records for this email
-            const activeResets = resets.filter(r => r.email !== userEmail || (r.role !== role && !r.used));
-
-            activeResets.push({
-                token_hash: tokenHash,
-                email: userEmail,
-                role: role,
-                expires_at: expiresAt,
-                used: false,
-                created_at: new Date().toISOString()
+            await withLock("generic-password-reset-store", () => {
+                const resets = getPasswordResets();
+                const recentRequest = resets.find(record =>
+                    record.email === userEmail &&
+                    record.role === role &&
+                    Number.isFinite(Date.parse(record.created_at)) &&
+                    now - Date.parse(record.created_at) < 60 * 1000
+                );
+                if (!recentRequest) {
+                    const retainedRecords = resets.filter(record =>
+                        Number.isFinite(Date.parse(record.expires_at)) &&
+                        Date.parse(record.expires_at) > now
+                    );
+                    retainedRecords.push({
+                        token_hash: tokenHash,
+                        email: userEmail,
+                        role,
+                        expires_at: expiresAt,
+                        used: false,
+                        created_at: new Date(now).toISOString(),
+                        delivery_status: "sent",
+                        sent_at: new Date(now).toISOString()
+                    });
+                    savePasswordResets(retainedRecords);
+                    shouldSendEmail = true;
+                }
             });
 
-            savePasswordResets(activeResets);
-
-            // Construct link (only the raw unhashed token is in the email)
-            const hostHeader = (typeof req.get === "function" ? req.get("host") : null) || "localhost:3000";
-            const protocol = req.protocol || "http";
-            const origin = (typeof req.get === "function" ? req.get("origin") : null) || `${protocol}://${hostHeader}`;
-            const resetLink = `${origin}/forget_password.html?token=${rawToken}&role=${role}`;
-
-            try {
-                await sendPasswordResetEmail({
-                    name: user.full_name || user.name || (role === "warden" ? "Warden" : "Student"),
-                    email: userEmail,
-                    resetLink: resetLink,
-                    role: role,
-                    expiresInMinutes: expiresInMinutes
-                });
-            } catch (emailErr) {
-                console.error("Failed to send password reset email via SMTP:", emailErr.message);
-                // Return clear guidance if email fails
-                return res.status(500).json({
-                    success: false,
-                    message: "Unable to send password reset email. Please ensure the email service is properly configured."
+            if (shouldSendEmail) {
+                try {
+                    await sendPasswordResetEmail({
+                        name: user.full_name || user.name ||
+                            (role === "warden" ? "Warden" : role === "admin" ? "Administrator" : "Student"),
+                        email: userEmail,
+                        resetLink: resetUrl.toString(),
+                        role,
+                        expiresInMinutes
+                    });
+                } catch (emailErr) {
+                    await withLock("generic-password-reset-store", () => {
+                        const resets = getPasswordResets();
+                        savePasswordResets(resets.filter(record => record.token_hash !== tokenHash));
+                    });
+                    console.error("Could not send password reset email:", {
+                        code: emailErr.code || null,
+                        command: emailErr.command || null,
+                        responseCode: emailErr.responseCode || null
+                    });
+                    return res.status(503).json({
+                        success: false,
+                        message: "Unable to send the password reset email. Please check the email service configuration and try again."
+                    });
+                }
+                await withLock("generic-password-reset-store", () => {
+                    const resets = getPasswordResets();
+                    savePasswordResets(resets.filter(record =>
+                        record.email !== userEmail ||
+                        record.role !== role ||
+                        record.token_hash === tokenHash
+                    ));
                 });
             }
         }
@@ -431,14 +471,15 @@ const verifyResetToken = async (req, res) => {
             });
         }
 
-        if (match.used) {
+        if (match.used || match.delivery_status === "pending") {
             return res.status(400).json({
                 success: false,
                 message: "This password reset link has already been used. Please request a new one."
             });
         }
 
-        if (new Date(match.expires_at) < new Date()) {
+        if (!Number.isFinite(Date.parse(match.expires_at)) ||
+            Date.parse(match.expires_at) <= Date.now()) {
             return res.status(400).json({
                 success: false,
                 message: "This password reset link has expired. Please request a new one."
@@ -500,59 +541,86 @@ const resetPassword = async (req, res) => {
         }
 
         const tokenHash = crypto.createHash("sha256").update(String(token).trim()).digest("hex");
-        const resets = getPasswordResets();
-
-        const matchIndex = resets.findIndex(r => r.token_hash === tokenHash);
-
-        if (matchIndex === -1) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid or expired password reset link."
-            });
-        }
-
-        const resetRecord = resets[matchIndex];
-
-        if (resetRecord.used) {
-            return res.status(400).json({
-                success: false,
-                message: "This password reset link has already been used. Please request a new one."
-            });
-        }
-
-        if (new Date(resetRecord.expires_at) < new Date()) {
-            return res.status(400).json({
-                success: false,
-                message: "This password reset link has expired. Please request a new one."
-            });
-        }
-
-        const targetRole = (role || resetRecord.role || "student").toLowerCase();
-        const userEmail = resetRecord.email.toLowerCase();
-        const hashedPassword = await bcrypt.hash(pass, 10);
-
-        if (targetRole === "warden") {
-            const wardens = await readCSV(wardenCsv);
-            const wIdx = wardens.findIndex(w => String(w.email || "").trim().toLowerCase() === userEmail);
-            if (wIdx === -1) {
-                return res.status(404).json({ success: false, message: "Warden account not found in database." });
+        await withLock("generic-password-reset-store", async () => {
+            const resets = getPasswordResets();
+            const matchIndex = resets.findIndex(record => record.token_hash === tokenHash);
+            const resetRecord = resets[matchIndex];
+            if (!resetRecord || resetRecord.used ||
+                resetRecord.delivery_status === "pending" ||
+                !Number.isFinite(Date.parse(resetRecord.expires_at)) ||
+                Date.parse(resetRecord.expires_at) <= Date.now()) {
+                const error = new Error("Invalid or expired password reset link.");
+                error.statusCode = 400;
+                throw error;
             }
-            wardens[wIdx].password = hashedPassword;
-            await writeCSV(wardenCsv, wardenHeaders, wardens);
-        } else {
-            const students = await readCSV(studentsCsv);
-            const sIdx = students.findIndex(s => String(s.email || "").trim().toLowerCase() === userEmail);
-            if (sIdx === -1) {
-                return res.status(404).json({ success: false, message: "Student account not found in database." });
-            }
-            students[sIdx].password = hashedPassword;
-            await updateStudentsAtomically(students);
-        }
 
-        // Invalidate token
-        resets[matchIndex].used = true;
-        resets[matchIndex].used_at = new Date().toISOString();
-        savePasswordResets(resets);
+            const targetRole = String(resetRecord.role || "").toLowerCase();
+            if (!["student", "warden", "admin"].includes(targetRole) ||
+                (role && role !== targetRole)) {
+                const error = new Error("Invalid token for the requested role.");
+                error.statusCode = 400;
+                throw error;
+            }
+            if (targetRole === "admin" && (!confirmPassword || pass !== confirmPassword)) {
+                const error = new Error("Passwords do not match.");
+                error.statusCode = 400;
+                throw error;
+            }
+            if (targetRole === "admin" &&
+                (Buffer.byteLength(pass, "utf8") > 72 ||
+                    pass.length < 8 ||
+                    !/[a-z]/.test(pass) ||
+                    !/[A-Z]/.test(pass) ||
+                    !/\d/.test(pass) ||
+                    !/[^A-Za-z0-9]/.test(pass))) {
+                const error = new Error("Use 8-72 bytes with uppercase and lowercase letters, a number, and a symbol.");
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const userEmail = String(resetRecord.email || "").trim().toLowerCase();
+            const hashedPassword = await bcrypt.hash(pass, 10);
+            if (targetRole === "admin") {
+                const admins = await readCSV(adminCsv);
+                const admin = admins.length === 1 ? admins[0] : null;
+                if (!admin ||
+                    String(admin.admin_id || "").trim().toLowerCase() !== STATIC_ADMIN.admin_id ||
+                    String(admin.email || "").trim().toLowerCase() !== userEmail) {
+                    const error = new Error("Admin account not found.");
+                    error.statusCode = 404;
+                    throw error;
+                }
+                saveStaticAdminPasswordHash(hashedPassword);
+            } else if (targetRole === "warden") {
+                const wardens = await readCSV(wardenCsv);
+                const wardenIndex = wardens.findIndex(warden =>
+                    String(warden.email || "").trim().toLowerCase() === userEmail
+                );
+                if (wardenIndex === -1) {
+                    const error = new Error("Warden account not found in database.");
+                    error.statusCode = 404;
+                    throw error;
+                }
+                wardens[wardenIndex].password = hashedPassword;
+                await writeCSV(wardenCsv, wardenHeaders, wardens);
+            } else {
+                const students = await readCSV(studentsCsv);
+                const studentIndex = students.findIndex(student =>
+                    String(student.email || "").trim().toLowerCase() === userEmail
+                );
+                if (studentIndex === -1) {
+                    const error = new Error("Student account not found in database.");
+                    error.statusCode = 404;
+                    throw error;
+                }
+                students[studentIndex].password = hashedPassword;
+                await updateStudentsAtomically(students);
+            }
+
+            resets[matchIndex].used = true;
+            resets[matchIndex].used_at = new Date().toISOString();
+            savePasswordResets(resets);
+        });
 
         return res.status(200).json({
             success: true,
@@ -560,6 +628,9 @@ const resetPassword = async (req, res) => {
         });
 
     } catch (error) {
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({ success: false, message: error.message });
+        }
         console.error("Reset password error:", error);
         return res.status(500).json({
             success: false,

@@ -1,11 +1,36 @@
 const adminGrievanceApi = (window.location.port === "3000") ? "" : "http://localhost:3000";
 let adminGrievanceRows = [];
+let activeGrievanceFilter = "student";
 initAdminShell("grievances", { showSearch: false });
+
+function getGrievanceCategory(grievance) {
+  const grievanceId = String(grievance.grievance_id || "").trim().toUpperCase();
+  if (grievanceId.startsWith("WGR-")) return "warden";
+  if (grievanceId.startsWith("GRV-")) return "student";
+  return "unclassified";
+}
 
 function escapeGrievanceHtml(value) {
   return String(value || "").replace(/[&<>"']/g, character => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[character]);
+}
+
+function updateGrievanceFilterButtons() {
+  const unclassifiedCount = adminGrievanceRows.filter(
+    grievance => getGrievanceCategory(grievance) === "unclassified"
+  ).length;
+  const unclassifiedButton = document.querySelector('[data-filter="unclassified"]');
+  if (unclassifiedButton) {
+    unclassifiedButton.hidden = unclassifiedCount === 0;
+  }
+
+  document.querySelectorAll(".grievance-filter").forEach(button => {
+    const active = button.dataset.filter === activeGrievanceFilter;
+    button.classList.toggle("btn-primary", active);
+    button.classList.toggle("btn-small", !active);
+    button.setAttribute("aria-pressed", String(active));
+  });
 }
 
 async function adminGrievanceRequest(url, options = {}) {
@@ -22,13 +47,25 @@ async function adminGrievanceRequest(url, options = {}) {
 function renderAdminGrievances() {
   const tbody = document.getElementById("grievanceRows");
   const message = document.getElementById("grievanceMessage");
-  if (!adminGrievanceRows.length) {
+  updateGrievanceFilterButtons();
+  const grievances = adminGrievanceRows.filter(
+    grievance => getGrievanceCategory(grievance) === activeGrievanceFilter
+  );
+  const categoryLabel = activeGrievanceFilter === "warden"
+    ? "Warden"
+    : activeGrievanceFilter === "unclassified"
+      ? "Unclassified"
+      : "Student";
+
+  if (!grievances.length) {
     tbody.innerHTML = "";
-    message.textContent = "No room grievances have been submitted.";
+    message.textContent = activeGrievanceFilter === "unclassified"
+      ? "No unclassified grievances were found."
+      : `No ${categoryLabel.toLowerCase()} grievances have been submitted.`;
     return;
   }
-  message.textContent = `${adminGrievanceRows.length} grievance${adminGrievanceRows.length === 1 ? "" : "s"}.`;
-  tbody.innerHTML = adminGrievanceRows.map((grievance, index) => `
+  message.textContent = `${grievances.length} ${categoryLabel.toLowerCase()} grievance${grievances.length === 1 ? "" : "s"}.`;
+  tbody.innerHTML = grievances.map(grievance => `
     <tr>
       <td>${escapeGrievanceHtml(grievance.grievance_id)}</td>
       <td>${escapeGrievanceHtml(grievance.room_no)}</td>
@@ -40,13 +77,13 @@ function renderAdminGrievances() {
       <td>${escapeGrievanceHtml(grievance.inspection_date)}</td>
       <td>${escapeGrievanceHtml(grievance.submitted_by_name)} (${escapeGrievanceHtml(grievance.submitted_by_id)})</td>
       <td>${escapeGrievanceHtml(grievance.submitted_at)}</td>
-      <td><select class="grievance-status" data-grievance-index="${index}" aria-label="Status for ${escapeGrievanceHtml(grievance.grievance_id)}">
+      <td><select class="grievance-status" data-grievance-id="${escapeGrievanceHtml(grievance.grievance_id)}" aria-label="Status for ${escapeGrievanceHtml(grievance.grievance_id)}">
         ${["Pending", "In Progress", "Resolved"].map(status => `<option ${String(grievance.status).toLowerCase() === status.toLowerCase() ? "selected" : ""}>${status}</option>`).join("")}
       </select></td>
-      <td><button class="btn-small save-grievance-status" type="button" data-grievance-index="${index}">Save</button></td>
+      <td><button class="btn-small save-grievance-status" type="button" data-grievance-id="${escapeGrievanceHtml(grievance.grievance_id)}">Save</button></td>
     </tr>`).join("");
   tbody.querySelectorAll(".save-grievance-status").forEach(button => {
-    button.addEventListener("click", () => saveGrievanceStatus(Number(button.dataset.grievanceIndex), button));
+    button.addEventListener("click", () => saveGrievanceStatus(button.dataset.grievanceId, button));
   });
 }
 
@@ -63,10 +100,16 @@ async function loadAdminGrievances() {
   }
 }
 
-async function saveGrievanceStatus(index, button) {
+async function saveGrievanceStatus(grievanceId, button) {
+  const index = adminGrievanceRows.findIndex(
+    grievance => String(grievance.grievance_id) === String(grievanceId)
+  );
   const grievance = adminGrievanceRows[index];
-  if (!grievance) return;
-  const select = document.querySelector(`.grievance-status[data-grievance-index="${index}"]`);
+  if (!grievance || index === -1) return;
+  const select = [...document.querySelectorAll(".grievance-status")].find(
+    item => item.dataset.grievanceId === grievanceId
+  );
+  if (!select) return;
   button.disabled = true;
   try {
     const body = await adminGrievanceRequest(`${adminGrievanceApi}/api/admin-management/grievances/${encodeURIComponent(grievance.grievance_id)}`, {
@@ -82,6 +125,13 @@ async function saveGrievanceStatus(index, button) {
     button.disabled = false;
   }
 }
+
+document.querySelectorAll(".grievance-filter").forEach(button => {
+  button.addEventListener("click", () => {
+    activeGrievanceFilter = button.dataset.filter;
+    renderAdminGrievances();
+  });
+});
 
 document.getElementById("refreshGrievances").addEventListener("click", loadAdminGrievances);
 loadAdminGrievances();

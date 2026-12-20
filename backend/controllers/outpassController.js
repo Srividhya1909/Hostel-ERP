@@ -16,11 +16,7 @@ const {
     notificationHeaders
 } = require("../services/dbInit");
 
-const {
-    buildQrPayload,
-    generateQrDataUrl
-} = require("../services/qrService");
-
+const { withLock } = require("../services/asyncLock");
 const qrTokenStore = require("../services/qrTokenStore");
 const { isStudentOnActiveLeave } = require("./leaveController");
 
@@ -31,6 +27,7 @@ const movementsCsv = path.join(__dirname, "../database/movements.csv");
 
 // Prevent overlapping checker executions.
 let lateOutpassCheckRunning = false;
+const failedApprovalEmailIds = new Set();
 
 // --------------------------------------------------
 // DATE AND TIME HELPERS
@@ -757,184 +754,118 @@ const getStudentOutpasses = async (req, res) => {
 
 const updateOutpassStatus = async (req, res) => {
     try {
-        const {
-            id
-        } = req.params;
-
-        const {
-            status,
-            rejection_reason,
-            reason,
-            approved_by
-        } = req.body;
-
-        if (!status) {
+        const { id } = req.params;
+        const { status, rejection_reason, reason, approved_by } = req.body;
+        if (typeof status !== "string" || !status.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "Status is required (Approved / Rejected)."
             });
         }
 
-        const outpasses = await readCSV(outpassCsv);
-
-        const idx = outpasses.findIndex(o =>
-            String(o.id || "") === String(id)
-        );
-
-        if (idx === -1) {
-            return res.status(404).json({
-                success: false,
-                message: "Outpass request not found."
-            });
-        }
-
-        const normStatus =
-            status.charAt(0).toUpperCase() +
-            status.slice(1).toLowerCase();
-
-        outpasses[idx].status = normStatus;
-        outpasses[idx].approved_by = approved_by || "Warden";
-        outpasses[idx].updated_at = new Date().toISOString();
-
-        if (normStatus === "Approved") {
-
-            const dateStr = new Date()
-                .toISOString()
-                .slice(2, 10)
-                .replace(/-/g, "");
-
-            const randomCode = Math.floor(
-                100 + Math.random() * 900
-            );
-
-            outpasses[idx].token_no =
-                `OTP-${dateStr}-${randomCode}`;
-
-            outpasses[idx].rejection_reason = "";
-
-            await addNotification(
-                "success",
-                "Outpass Approved",
-                `Your Outpass Request has been approved by the Warden. Token: ${outpasses[idx].token_no}`,
-                outpasses[idx].roll_no || outpasses[idx].student_id,
-                "student"
-            );
-
-            try {
-                const students = await readCSV(studentsCsv);
-
-                const student = students.find(s =>
-                    String(s.admission_no || "")
-                        .trim()
-                        .toLowerCase() ===
-                    String(outpasses[idx].student_id || "")
-                        .trim()
-                        .toLowerCase()
-                    ||
-                    String(s.roll_no || "")
-                        .trim()
-                        .toLowerCase() ===
-                    String(outpasses[idx].roll_no || "")
-                        .trim()
-                        .toLowerCase()
-                );
-
-                if (student && student.email) {
-                    let qrDataUrl = null;
-
-                    try {
-                        const qrPayload = buildQrPayload({
-                            requestType: "outpass",
-                            requestId: outpasses[idx].id,
-                            tokenNo: outpasses[idx].token_no
-                        });
-
-                        qrDataUrl = await generateQrDataUrl(
-                            qrPayload
-                        );
-
-                        try {
-                            const issuedExit =
-                                await qrTokenStore.issueExitToken({
-                                    requestType: "outpass",
-                                    requestId: outpasses[idx].id,
-                                    studentId: student.admission_no,
-                                    rollNo: student.roll_no,
-                                    tokenNo: outpasses[idx].token_no
-                                });
-
-                            qrDataUrl = issuedExit.qrDataUrl;
-
-                        } catch (ledgerError) {
-                            console.error(
-                                "Could not register single-use exit QR:",
-                                ledgerError.message
-                            );
-                        }
-
-                    } catch (qrError) {
-                        console.error(
-                            "Could not generate outpass QR code:",
-                            qrError.message
-                        );
-                    }
-
-                    sendOutpassApprovalEmail(
-                        student,
-                        outpasses[idx],
-                        qrDataUrl
-                    ).then(() => {
-                        console.log(
-                            `Outpass approval email sent to ${student.email}`
-                        );
-                    }).catch(emailError => {
-                        console.error(
-                            "Could not send outpass approval email:",
-                            emailError.message
-                        );
-                    });
-
-                } else {
-                    console.warn(
-                        "Student email not found. Outpass email was not sent."
-                    );
-                }
-
-            } catch (emailError) {
-                console.error(
-                    "Could not send outpass approval email:",
-                    emailError.message
-                );
+        const normStatus = status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
+        const result = await withLock(outpassCsv, async () => {
+            const outpasses = await readCSV(outpassCsv);
+            const idx = outpasses.findIndex(outpass => String(outpass.id || "") === String(id));
+            if (idx === -1) {
+                return { notFound: true };
             }
 
-        } else if (normStatus === "Rejected") {
+            const outpass = outpasses[idx];
+            const previousStatus = String(outpass.status || "").trim().toLowerCase();
+            const transitionedToApproved = normStatus === "Approved" && previousStatus !== "approved";
+            outpass.status = normStatus;
+            outpass.approved_by = approved_by || "Warden";
+            outpass.updated_at = new Date().toISOString();
 
-            outpasses[idx].rejection_reason =
-                rejection_reason || reason || "Rejected by Warden";
+            if (normStatus === "Approved") {
+                if (transitionedToApproved) {
+                    const dateStr = new Date().toISOString().slice(2, 10).replace(/-/g, "");
+                    const randomCode = Math.floor(100 + Math.random() * 900);
+                    outpass.token_no = `OTP-${dateStr}-${randomCode}`;
+                    outpass.rejection_reason = "";
+                    await addNotification(
+                        "success",
+                        "Outpass Approved",
+                        `Your Outpass Request has been approved by the Warden. Token: ${outpass.token_no}`,
+                        outpass.roll_no || outpass.student_id,
+                        "student"
+                    );
+                }
+            } else if (normStatus === "Rejected") {
+                outpass.rejection_reason = rejection_reason || reason || "Rejected by Warden";
+                outpass.token_no = "";
+                if (previousStatus !== "rejected") {
+                    await addNotification(
+                        "alert",
+                        "Outpass Rejected",
+                        `Your Outpass Request was rejected: ${outpass.rejection_reason}`,
+                        outpass.roll_no || outpass.student_id,
+                        "student"
+                    );
+                }
+            }
 
-            outpasses[idx].token_no = "";
-
-            await addNotification(
-                "alert",
-                "Outpass Rejected",
-                `Your Outpass Request was rejected: ${outpasses[idx].rejection_reason}`,
-                outpasses[idx].roll_no || outpasses[idx].student_id,
-                "student"
-            );
-        }
-
-        await writeCSV(
-            outpassCsv,
-            outpassHeaders,
-            outpasses
-        );
-
-        return res.status(200).json({
-            success: true,
-            message: `Outpass request ${normStatus.toLowerCase()} successfully.`,
-            outpass: outpasses[idx]
+            await writeCSV(outpassCsv, outpassHeaders, outpasses);
+            return {
+                outpass: { ...outpass },
+                sendApprovalEmail: normStatus === "Approved" &&
+                    (transitionedToApproved || failedApprovalEmailIds.has(String(id)))
+            };
         });
 
+        if (result.notFound) {
+            return res.status(404).json({ success: false, message: "Outpass request not found." });
+        }
+
+        let emailSent;
+        let emailErrorMessage;
+        if (result.sendApprovalEmail) {
+            try {
+                const students = await readCSV(studentsCsv);
+                const student = students.find(record =>
+                    String(record.admission_no || "").trim().toLowerCase() ===
+                        String(result.outpass.student_id || "").trim().toLowerCase() ||
+                    String(record.roll_no || "").trim().toLowerCase() ===
+                        String(result.outpass.roll_no || "").trim().toLowerCase()
+                );
+                if (!student || !student.email) {
+                    throw new Error("Student email is missing.");
+                }
+
+                const issuedExit = await qrTokenStore.issueExitToken({
+                    requestType: "outpass",
+                    requestId: result.outpass.id,
+                    studentId: student.admission_no,
+                    rollNo: student.roll_no,
+                    tokenNo: result.outpass.token_no
+                });
+                await sendOutpassApprovalEmail(student, result.outpass, issuedExit.qrDataUrl);
+                failedApprovalEmailIds.delete(String(id));
+                emailSent = true;
+            } catch (emailError) {
+                failedApprovalEmailIds.add(String(id));
+                console.error("Could not send outpass approval email:", {
+                    code: emailError.code || null,
+                    command: emailError.command || null,
+                    responseCode: emailError.responseCode || null
+                });
+                emailSent = false;
+                emailErrorMessage = emailError.code === "EAUTH"
+                    ? "Gmail rejected the configured credentials."
+                    : "The approval email or its QR code could not be delivered.";
+            }
+        }
+
+        const message = emailSent === false
+            ? `Outpass request ${result.outpass.status.toLowerCase()} successfully, but ${emailErrorMessage} Check email settings and retry the approval request.`
+            : `Outpass request ${result.outpass.status.toLowerCase()} successfully.`;
+        return res.status(200).json({
+            success: true,
+            message,
+            outpass: result.outpass,
+            ...(emailSent !== undefined ? { emailSent } : {})
+        });
     } catch (error) {
         console.error("Update outpass status error:", error);
 

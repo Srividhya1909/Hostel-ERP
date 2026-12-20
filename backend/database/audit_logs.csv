@@ -1,4 +1,23 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1797762691063,admin,DELETE,security,SEC111,Gatekeeper SEC111 (PRASAD) permanently deleted,2026-12-20T10:31:31.063Z
+AUD-1797762672681,admin,PASSWORD_CHANGE,security,SEC111,Password changed by admin,2026-12-20T10:31:12.681Z
+AUD-1797762603695,admin,CREATE,security,SEC111,Gatekeeper SEC111 (PRASAD) created with status Active,2026-12-20T10:30:03.695Z
+AUD-1797762530278,admin,ACTIVATE,security,SEC101,Account changed to Active,2026-12-20T10:28:50.278Z
+AUD-1797762510064,admin,DEACTIVATE,security,SEC101,Account changed to Inactive,2026-12-20T10:28:30.064Z
+AUD-1797762501482,admin,UPDATE,security,SEC101,"Updated fields: shift, gate",2026-12-20T10:28:21.482Z
+AUD-1797762477499,admin,ACTIVATE,security,SEC105,Account changed to Active,2026-12-20T10:27:57.499Z
+AUD-1797762457706,admin,LOGIN,admin,admin,Admin login,2026-12-20T10:27:37.706Z
+AUD-1797758118424,admin,LOGIN,admin,admin,Admin login,2026-12-20T09:15:18.424Z
+AUD-1797758117745,admin,LOGIN,admin,admin,Admin login,2026-12-20T09:15:17.745Z
+AUD-1797758030480,admin,LOGIN,admin,admin,Admin login,2026-12-20T09:13:50.480Z
+AUD-1797757731875,admin,DEACTIVATE,security,SEC105,Account changed to Inactive,2026-12-20T09:08:51.875Z
+AUD-1797757692451,admin,ACTIVATE,security,SEC105,Account changed to Active,2026-12-20T09:08:12.451Z
+AUD-1797757618934,admin,DEACTIVATE,security,SEC105,Account changed to Inactive,2026-12-20T09:06:58.934Z
+AUD-1797757585786,admin,LOGIN,admin,admin,Admin login,2026-12-20T09:06:25.786Z
+AUD-1797704158838,admin,LOGIN,admin,admin,Admin login,2026-12-19T18:15:58.838Z
+AUD-1797702967751,admin,APPROVE_WARDEN,wardens,WRD067,Warden registration approved - boys warden,2026-12-19T17:56:07.751Z
+AUD-1797702945371,admin,LOGIN,admin,admin,Admin login,2026-12-19T17:55:45.371Z
+AUD-1797697810808,admin,LOGIN,admin,admin,Admin login,2026-12-19T16:30:10.808Z
 AUD-1797686978655,admin,APPROVE_WARDEN,wardens,WRD106,Warden registration approved,2026-12-19T13:29:38.655Z
 AUD-1797686723664,admin,LOGIN,admin,admin,Admin login,2026-12-19T13:25:23.665Z
 AUD-1797381974607,admin,LOGIN,admin,admin,Admin login,2026-12-16T00:46:14.607Z

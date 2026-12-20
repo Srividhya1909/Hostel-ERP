@@ -61,15 +61,19 @@ const getNotifications = async (req, res) => {
     try {
         const { audience, roll, read } = req.query;
         let notifs = await readCSV(notifCsv);
+        const wardenAudience = String(audience || "").toLowerCase() === "warden";
 
         if (audience) {
             notifs = notifs.filter(n => String(n.audience || "").toLowerCase() === audience.toLowerCase());
         }
-        if (roll) {
-            const targetRoll = roll.toLowerCase();
+        const targetRoll = wardenAudience && req.warden
+            ? String(req.warden.employee_id || "").toLowerCase()
+            : String(roll || "").toLowerCase();
+        if (targetRoll) {
             notifs = notifs.filter(n =>
                 String(n.roll || "").toLowerCase() === targetRoll ||
-                String(n.audience || "").toLowerCase() === "all"
+                String(n.audience || "").toLowerCase() === "all" ||
+                (wardenAudience && !String(n.roll || "").trim())
             );
         }
         if (read !== undefined) {
@@ -179,9 +183,7 @@ const createNotification = async (req, res) => {
             return { notification: newNotif };
         };
 
-        const result = isEarlyReturnNotification
-            ? await withLock(notifCsv, create)
-            : await create();
+        const result = await withLock(notifCsv, create);
 
         if (result.duplicate) {
             return res.status(409).json({
@@ -204,18 +206,41 @@ const createNotification = async (req, res) => {
 // PATCH /api/notifications/:id/read
 const markAsRead = async (req, res) => {
     try {
-        const { id } = req.params;
-        const notifs = await readCSV(notifCsv);
-        const idx = notifs.findIndex(n => String(n.id) === String(id));
+        return await withLock(notifCsv, async () => {
+            const { id } = req.params;
+            const notifs = await readCSV(notifCsv);
+            const idx = notifs.findIndex(n => String(n.id) === String(id));
 
-        if (idx !== -1) {
-            notifs[idx].read = "true";
-            await writeCSV(notifCsv, notificationHeaders, notifs);
-        }
+            if (idx !== -1) {
+                const notification = notifs[idx];
+                if (String(notification.audience || "").toLowerCase() === "warden") {
+                    if (!req.warden) {
+                        return res.status(401).json({
+                            success: false,
+                            message: "Warden authentication required."
+                        });
+                    }
 
-        return res.status(200).json({
-            success: true,
-            message: "Notification marked as read."
+                    if (
+                        String(notification.roll || "").trim() &&
+                        String(notification.roll).toLowerCase() !==
+                            String(req.warden.employee_id || "").toLowerCase()
+                    ) {
+                        return res.status(403).json({
+                            success: false,
+                            message: "This notification belongs to another Warden."
+                        });
+                    }
+                }
+
+                notifs[idx].read = "true";
+                await writeCSV(notifCsv, notificationHeaders, notifs);
+            }
+
+            return res.status(200).json({
+                success: true,
+                message: "Notification marked as read."
+            });
         });
     } catch (error) {
         console.error("Mark notification read error:", error);
@@ -226,20 +251,36 @@ const markAsRead = async (req, res) => {
 // PATCH /api/notifications/read-all
 const markAllAsRead = async (req, res) => {
     try {
-        const { audience, roll } = req.body;
-        let notifs = await readCSV(notifCsv);
+        return await withLock(notifCsv, async () => {
+            const { audience, roll } = req.body;
+            let notifs = await readCSV(notifCsv);
+            const wardenAudience = String(audience || "").toLowerCase() === "warden";
+            if (wardenAudience && !req.warden) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Warden authentication required."
+                });
+            }
+            const targetRoll = wardenAudience
+                ? String(req.warden.employee_id || "").toLowerCase()
+                : String(roll || "").toLowerCase();
 
-        notifs = notifs.map(n => {
-            if (audience && String(n.audience).toLowerCase() !== audience.toLowerCase()) return n;
-            if (roll && String(n.roll).toLowerCase() !== roll.toLowerCase()) return n;
-            return { ...n, read: "true" };
-        });
+            notifs = notifs.map(n => {
+                if (audience && String(n.audience).toLowerCase() !== audience.toLowerCase()) return n;
+                if (
+                    targetRoll &&
+                    String(n.roll || "").toLowerCase() !== targetRoll &&
+                    !(wardenAudience && !String(n.roll || "").trim())
+                ) return n;
+                return { ...n, read: "true" };
+            });
 
-        await writeCSV(notifCsv, notificationHeaders, notifs);
+            await writeCSV(notifCsv, notificationHeaders, notifs);
 
-        return res.status(200).json({
-            success: true,
-            message: "All notifications marked as read."
+            return res.status(200).json({
+                success: true,
+                message: "All notifications marked as read."
+            });
         });
     } catch (error) {
         console.error("Mark all read error:", error);
