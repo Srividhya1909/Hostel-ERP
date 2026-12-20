@@ -307,9 +307,9 @@
 
       <main class="page">
         <div class="breadcrumb"><a href="warden_dashboard.html">Dashboard</a> <i class="fa-solid fa-chevron-right"></i>
-          Room Allocation</div>
+          <span id="allocationBreadcrumb">Room Allocation</span></div>
         <div class="page-header">
-          <h2>Room Allocation</h2>
+          <h2 id="allocationTitle">Room Allocation</h2>
           <p>Allocate rooms to approved students, manage current occupants, and track live occupancy.</p>
         </div>
 
@@ -390,6 +390,17 @@
   <script src="warden_dashboard.js"></script>
   <script>
     initShell("allocation", { showSearch: false });
+
+    const allocationDepartment = String(WARDEN.department || "").trim().toLowerCase();
+    const allocationGenderLabel = allocationDepartment === "girls hostel"
+      ? "Girls"
+      : allocationDepartment === "boys hostel"
+        ? "Boys"
+        : "";
+    if (allocationGenderLabel) {
+      document.getElementById("allocationTitle").textContent = `${allocationGenderLabel} Room Allocation`;
+      document.getElementById("allocationBreadcrumb").textContent = `${allocationGenderLabel} Room Allocation`;
+    }
 
     const PER_PAGE = 9;
     let currentPage = 1;
@@ -490,18 +501,18 @@
         const fill = capacity > 0 ? Math.min(100, occupied / capacity * 100) : 0;
         const occupantRows = occupants.map(occupant => {
           const studentId = occupant.admissionNo || occupant.id || occupant.roll || "";
+          const admissionNo = occupant.admissionNo || "";
           const displayName = occupant.name || studentId || "Student";
           return `<div class="room-occupant-row">
             <div class="room-occupant-copy">
               <strong>${escapeRoomMarkup(displayName)}</strong>
               <small>${escapeRoomMarkup(studentId)} · Bed ${escapeRoomMarkup(occupant.bed || "?")}</small>
             </div>
-            ${studentId
+            ${admissionNo
               ? `<button type="button" class="btn btn-danger btn-sm warden-remove-student"
-                   data-room-id="${escapeRoomMarkup(roomId)}"
-                   data-student-id="${escapeRoomMarkup(studentId)}"
+                   data-admission-no="${escapeRoomMarkup(admissionNo)}"
                    data-student-name="${escapeRoomMarkup(displayName)}">Remove Student</button>`
-              : '<span class="muted">Student ID unavailable</span>'}
+              : '<span class="muted">Admission number unavailable</span>'}
           </div>`;
         }).join("");
 
@@ -521,18 +532,18 @@
       grid.querySelectorAll(".warden-remove-student").forEach(button => {
         button.addEventListener("click", () => {
           openConfirmModal({
-            title: "Remove student from room?",
-            message: `Remove ${button.dataset.studentName} from Room ${button.dataset.roomId}? The student will be notified.`,
-            confirmLabel: "Confirm Removal",
+            title: "Permanently remove student?",
+            message: `Permanently remove ${button.dataset.studentName}'s hostel account and login access? This cannot be undone. The student must complete registration again to access the system.`,
+            confirmLabel: "Permanently Remove",
             confirmClass: "btn-danger",
             onConfirm: async () => {
               button.disabled = true;
               try {
-                const result = await removeStudentFromRoom(button.dataset.roomId, button.dataset.studentId);
+                const result = await permanentlyRemoveStudent(button.dataset.admissionNo);
                 showToast(
                   "success",
-                  "Room allocation cancelled",
-                  result.message || `${button.dataset.studentName} was removed and notified.`
+                  "Student permanently removed",
+                  result.message || `${button.dataset.studentName} and their hostel account were permanently removed.`
                 );
                 await Promise.all([fetchRoomsFromBackend(), fetchRegistrationsFromBackend()]);
                 render();

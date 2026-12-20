@@ -9,6 +9,34 @@ const studentsCsv = path.join(__dirname, "../database/students.csv");
 const registrationsCsv = path.join(__dirname, "../database/registrations.csv");
 const notificationsCsv = path.join(__dirname, "../database/notifications.csv");
 
+function getExpectedRoomBlock(gender) {
+    const normalizedGender = String(gender || "").trim().toLowerCase();
+    if (normalizedGender === "male") return "A";
+    if (normalizedGender === "female") return "B";
+    return "";
+}
+
+function validateStudentRoomBlock(student, room, operation = "allocated") {
+    const gender = String(student.gender || "").trim().toLowerCase();
+    const expectedBlock = getExpectedRoomBlock(gender);
+    if (!expectedBlock) {
+        return "Student gender is missing or invalid; room allocation requires Male or Female.";
+    }
+
+    const roomBlock = String(room.block || "").trim().toUpperCase();
+    if (!roomBlock) {
+        return "The selected room does not have a valid block in the room database.";
+    }
+    if (roomBlock !== expectedBlock) {
+        const genderLabel = gender === "male" ? "Male" : "Female";
+        if (operation === "transferred") {
+            return `${genderLabel} students can only be transferred within Block ${expectedBlock}.`;
+        }
+        return `${genderLabel} students can only be allocated to Block ${expectedBlock} rooms.`;
+    }
+    return "";
+}
+
 // Atomic student sync helper
 async function updateStudentsAtomically(studentsList) {
     await writeCSV(studentsCsv, studentHeaders, studentsList);
@@ -70,8 +98,8 @@ async function getLiveRooms() {
         return {
             id: room.room_id,
             room_id: room.room_id,
-            block: room.block || room.room_id[0] || "A",
-            floor: room.floor || room.room_id[1] || "1",
+            block: room.block || "",
+            floor: room.floor || "",
             capacity: capacity,
             occupied: occupiedCount,
             available: Math.max(0, capacity - occupiedCount),
@@ -192,8 +220,29 @@ async function cancelStudentRoomAllocation(studentIdentifier, roomIdentifier, re
 const getAllRooms = async (req, res) => {
     try {
         const { block, floor, status, q } = req.query;
-        const { liveRooms } = await getLiveRooms();
+        const { liveRooms, students } = await getLiveRooms();
         let rooms = liveRooms;
+
+        if (req.wardenAllowedGender) {
+            const allowedBlock = getExpectedRoomBlock(req.wardenAllowedGender);
+            rooms = rooms.filter(room => String(room.block || "").trim().toUpperCase() === allowedBlock);
+            const allowedStudentIds = new Set();
+            students.forEach(student => {
+                if (String(student.gender || "").trim().toLowerCase() === req.wardenAllowedGender.toLowerCase()) {
+                    [student.admission_no, student.roll_no].forEach(identifier => {
+                        const normalizedId = String(identifier || "").trim().toLowerCase();
+                        if (normalizedId) allowedStudentIds.add(normalizedId);
+                    });
+                }
+            });
+            rooms = rooms.map(room => ({
+                ...room,
+                occupants: room.occupants.filter(occupant =>
+                    allowedStudentIds.has(String(occupant.id || "").trim().toLowerCase()) ||
+                    allowedStudentIds.has(String(occupant.roll || "").trim().toLowerCase())
+                )
+            }));
+        }
 
         if (block) {
             rooms = rooms.filter(r => String(r.block).toUpperCase() === block.toUpperCase());
@@ -227,29 +276,34 @@ const getAllRooms = async (req, res) => {
 const getRoomStats = async (req, res) => {
     try {
         const { liveRooms, students } = await getLiveRooms();
+        const allowedBlock = req.wardenAllowedGender
+            ? getExpectedRoomBlock(req.wardenAllowedGender)
+            : "";
+        const scopedRooms = allowedBlock
+            ? liveRooms.filter(room => String(room.block || "").trim().toUpperCase() === allowedBlock)
+            : liveRooms;
+        const scopedStudents = req.wardenAllowedGender
+            ? students.filter(student =>
+                String(student.gender || "").trim().toLowerCase() === req.wardenAllowedGender.toLowerCase()
+            )
+            : students;
 
         // Dynamically compute total room capacity from the room records in database
-        const totalRooms = liveRooms.length;
-        const totalBeds = liveRooms.reduce((sum, r) => sum + (parseInt(r.capacity, 10) || 0), 0);
+        const totalRooms = scopedRooms.length;
+        const totalBeds = scopedRooms.reduce((sum, r) => sum + (parseInt(r.capacity, 10) || 0), 0);
 
-        // Count only approved students who have a room allocated
-        const occupiedBeds = students.filter(s =>
-            String(s.status || "").trim().toLowerCase() === "approved" &&
-            s.room_no &&
-            String(s.room_no).trim() !== "" &&
-            String(s.room_no).trim().toLowerCase() !== "not allocated"
-        ).length;
+        const occupiedBeds = scopedRooms.reduce((sum, room) => sum + room.occupied, 0);
 
         const availableBeds = Math.max(0, totalBeds - occupiedBeds);
 
-        const occupiedRooms = liveRooms.filter(r => r.occupied > 0).length;
-        const availableRooms = liveRooms.filter(r => r.status === "Available").length;
-        const partiallyFilledRooms = liveRooms.filter(r => r.status === "Partially Filled").length;
-        const fullRooms = liveRooms.filter(r => r.status === "Full").length;
-        const maintenanceRooms = liveRooms.filter(r => r.status === "Maintenance").length;
+        const occupiedRooms = scopedRooms.filter(r => r.occupied > 0).length;
+        const availableRooms = scopedRooms.filter(r => r.status === "Available").length;
+        const partiallyFilledRooms = scopedRooms.filter(r => r.status === "Partially Filled").length;
+        const fullRooms = scopedRooms.filter(r => r.status === "Full").length;
+        const maintenanceRooms = scopedRooms.filter(r => r.status === "Maintenance").length;
 
         // Waiting for allocation: students whose room is empty or unallocated and not rejected/inactive
-        const waitingStudents = students.filter(s =>
+        const waitingStudents = scopedStudents.filter(s =>
             String(s.status || "").trim().toLowerCase() !== "rejected" &&
             String(s.status || "").trim().toLowerCase() !== "inactive" &&
             (!s.room_no || String(s.room_no).trim() === "" || String(s.room_no).trim().toLowerCase() === "not allocated")
@@ -286,6 +340,8 @@ const getStudentsWaitingForAllocation = async (req, res) => {
         const students = await readCSV(studentsCsv);
         // A waiting student is any student whose room is empty or "Not Allocated" and status is not rejected or inactive
         const waiting = students.filter(s =>
+            (!req.wardenAllowedGender ||
+                String(s.gender || "").trim().toLowerCase() === req.wardenAllowedGender.toLowerCase()) &&
             String(s.status || "").trim().toLowerCase() !== "rejected" &&
             String(s.status || "").trim().toLowerCase() !== "inactive" &&
             (!s.room_no || String(s.room_no).trim() === "" || String(s.room_no).trim().toLowerCase() === "not allocated")
@@ -343,6 +399,15 @@ const allocateRoom = async (req, res) => {
         }
 
         const currentStudent = students[sIdx];
+        if (
+            req.wardenAllowedGender &&
+            String(currentStudent.gender || "").trim().toLowerCase() !== req.wardenAllowedGender.toLowerCase()
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "You can only manage students assigned to your hostel."
+            });
+        }
         const existingRoom = String(currentStudent.room_no || "").trim().toUpperCase();
 
         // A room is an ACTIVE allocation only when the student is already Approved.
@@ -357,6 +422,14 @@ const allocateRoom = async (req, res) => {
         // The frontend sends registration_status explicitly, so this remains true
         // even if the student record contains stale room data.
         const isPendingRegistration = requestStatus === "pending" || studentStatus === "pending";
+        const roomObj = liveRooms.find(r => String(r.room_id || "").toUpperCase() === targetRoom);
+        if (roomObj) {
+            const blockValidationError = validateStudentRoomBlock(currentStudent, roomObj);
+            if (blockValidationError) {
+                return res.status(400).json({ success: false, message: blockValidationError });
+            }
+        }
+
         const existingRoomIsAvailable = liveRooms.some(room =>
             String(room.room_id || "").trim().toUpperCase() === existingRoom
         );
@@ -374,7 +447,6 @@ const allocateRoom = async (req, res) => {
             });
         }
 
-        const roomObj = liveRooms.find(r => String(r.room_id || "").toUpperCase() === targetRoom);
         if (!roomObj) {
             return res.status(404).json({ success: false, message: `Room ${targetRoom} not found in database.` });
         }
@@ -558,6 +630,15 @@ const transferRoom = async (req, res) => {
 
         const sIdx = matchingStudents[0].index;
         const currentStudent = students[sIdx];
+        if (
+            req.wardenAllowedGender &&
+            String(currentStudent.gender || "").trim().toLowerCase() !== req.wardenAllowedGender.toLowerCase()
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "You can only manage students assigned to your hostel."
+            });
+        }
         const oldRoom = String(currentStudent.room_no || "").trim().toUpperCase();
         if (String(currentStudent.status || "").trim().toLowerCase() !== "approved" || !oldRoom || oldRoom === "NOT ALLOCATED") {
             return res.status(400).json({ success: false, message: "Only an approved student with an existing room allocation can be transferred." });
@@ -566,9 +647,26 @@ const transferRoom = async (req, res) => {
             return res.status(400).json({ success: false, message: "The student is already allocated to that room." });
         }
 
+        const oldRoomRecord = rooms.find(room =>
+            String(room.room_id || "").trim().toUpperCase() === oldRoom
+        );
+        if (!oldRoomRecord) {
+            return res.status(409).json({ success: false, message: `Current room ${oldRoom} was not found in the room database.` });
+        }
+
+        const sourceBlockValidationError = validateStudentRoomBlock(currentStudent, oldRoomRecord, "transferred");
+        if (sourceBlockValidationError) {
+            return res.status(400).json({ success: false, message: sourceBlockValidationError });
+        }
+
         const roomObj = liveRooms.find(r => String(r.room_id || "").toUpperCase() === targetRoom);
         if (!roomObj) {
             return res.status(404).json({ success: false, message: `Room ${targetRoom} not found.` });
+        }
+
+        const destinationBlockValidationError = validateStudentRoomBlock(currentStudent, roomObj, "transferred");
+        if (destinationBlockValidationError) {
+            return res.status(400).json({ success: false, message: destinationBlockValidationError });
         }
 
         if (roomObj.maintenance) {
@@ -664,6 +762,8 @@ module.exports = {
     cancelStudentRoomAllocationByWarden,
     cancelStudentRoomAllocation,
     transferRoom,
-    toggleMaintenance
+    toggleMaintenance,
+    getExpectedRoomBlock,
+    validateStudentRoomBlock
 };
 

@@ -359,9 +359,7 @@ function renderTable() {
       actions = `<button class="btn-small" onclick="viewDetails('${esc(id)}')">
                    <i class="fa-regular fa-eye"></i> View Details</button>
                  <button class="btn-small" onclick="editRecord('${esc(id)}')">Edit</button>`;
-      if (SECTION === 'rooms') {
-        actions += `<button class="btn-small" onclick="assignStudent('${esc(id)}')">Assign Student</button>`;
-      }
+                 
       actions += `<button class="btn-small" onclick="deleteRecord('${esc(id)}')">Delete</button>`;
     } else if (SECTION === 'audit') {
       actions = `<button class="btn-small" onclick="viewDetails('${esc(id)}')">
@@ -504,6 +502,8 @@ function openForm(item = {}) {
   const def = DEFINITIONS[SECTION];
   const fields = def.formFields || Object.keys(item);
   el('formTitle').textContent = `${item[def.key] ? 'Edit' : 'Add'} ${def.title.replace(/ Details$/, '')}`;
+  el('formFields').dataset.originalRoomId =
+  SECTION === 'rooms' ? (item.room_id || '') : '';
   el('formFields').innerHTML = fields.map(f => {
     if (SECTION === 'rooms' && f === 'block') {
       const blocks = (data.blocks || []).filter(block => String(block.status || 'Active').toLowerCase() !== 'inactive');
@@ -514,7 +514,7 @@ function openForm(item = {}) {
     }
     const inputType = f === 'capacity' ? 'number' : 'text';
     return `<div><label>${esc(f.replace(/_/g, ' '))}</label>
-      <input name="${esc(f)}" type="${inputType}" ${inputType === 'number' ? 'min="1" step="1"' : ''} value="${esc(item[f] || '')}" ${item[def.key] && f === def.key ? 'readonly' : ''} required></div>`;
+      <input name="${esc(f)}" type="${inputType}" ${inputType === 'number' ? 'min="1" step="1"' : ''} value="${esc(item[f] || '')}" ${item[def.key] && f === def.key && SECTION !== 'rooms' ? 'readonly' : ''} required></div>`;
   }).join('');
   el('formModal').classList.add('show');
 }
@@ -526,25 +526,41 @@ function editRecord(id) {
   openForm((data[SECTION] || []).find(x => String(x[def.key]) === String(id)) || {});
 }
 
+
 async function saveRecord(event) {
   event.preventDefault();
   const payload = Object.fromEntries(new FormData(event.target).entries());
+
   try {
     if (SECTION === 'rooms') {
-      const existing = (data.rooms || []).find(row => String(row.room_id).toUpperCase() === String(payload.room_id).toUpperCase());
-      const url = existing
-        ? `/api/admin-management/infrastructure/rooms/${encodeURIComponent(payload.room_id)}`
+      const originalRoomId = el('formFields').dataset.originalRoomId;
+
+      const isEditing = Boolean(originalRoomId);
+
+      const url = isEditing
+        ? `/api/admin-management/infrastructure/rooms/${encodeURIComponent(originalRoomId)}`
         : '/api/admin-management/infrastructure/rooms';
-      await api(url, { method: existing ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+
+      await api(url, {
+        method: isEditing ? 'PUT' : 'POST',
+        body: JSON.stringify(payload)
+      });
     } else {
-      await api(`/api/admin-management/entity/${SECTION}`, { method: 'POST', body: JSON.stringify(payload) });
+      await api(`/api/admin-management/entity/${SECTION}`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
     }
+
     closeForm();
     await loadManagement();
     renderTable();
     notify('success', 'Saved', 'The record was saved successfully.');
-  } catch (e) { notify('error', 'Could not save', e.message); }
+  } catch (e) {
+    notify('error', 'Could not save', e.message);
+  }
 }
+
 
 async function deleteRecord(id) {
   if (SECTION !== 'rooms') {
@@ -585,19 +601,6 @@ async function deleteRecord(id) {
   try {
     await performDelete();
   } catch (e) { notify('error', 'Could not delete', e.message); }
-}
-
-async function assignStudent(roomId) {
-  const admission = prompt('Enter the student admission number to assign to this room:');
-  if (!admission) return;
-  try {
-    await api(`/api/admin-management/rooms/${encodeURIComponent(roomId)}/assign`, {
-      method: 'PATCH', body: JSON.stringify({ admission_no: admission.trim() })
-    });
-    await loadManagement();
-    renderTable();
-    notify('success', 'Student assigned', `${admission} is now allotted to ${roomId}.`);
-  } catch (e) { notify('error', 'Could not assign student', e.message); }
 }
 
 function blockIdentifier(block) {

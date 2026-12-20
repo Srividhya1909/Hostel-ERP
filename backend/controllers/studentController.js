@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 const { sendStudentApprovalEmail } = require("../services/emailService");
 const { readCSV, appendCSV, writeCSV } = require("../services/csvService");
 const { studentBelongsToWardenHostel } = require("../middleware/wardenHostelAccess");
+const { permanentlyRemoveStudentRecord } = require("../services/studentRemovalService");
 
 const csvFile = path.join(__dirname, "../database/students.csv");
 const regCsvFile = path.join(__dirname, "../database/registrations.csv");
@@ -485,34 +486,37 @@ const rejectStudent = async (req, res) => {
     }
 };
 
-const vacateStudent = async (req, res) => {
+const removeStudentPermanently = async (req, res) => {
     try {
         const { admission_no } = req.params;
         const students = await readCSV(csvFile);
-
-        const index = students.findIndex(
-            s => String(s.admission_no || "").trim().toLowerCase() ===
-                String(admission_no || "").trim().toLowerCase()
+        const matches = students.filter(student =>
+            String(student.admission_no || "").trim().toLowerCase() ===
+            String(admission_no || "").trim().toLowerCase()
         );
-
-        if (index === -1) {
+        if (matches.length === 0) {
             return res.status(404).json({ success: false, message: "Student not found." });
         }
+        if (matches.length !== 1) {
+            return res.status(409).json({ success: false, message: "Admission number matches multiple student records." });
+        }
+        if (!studentBelongsToWardenHostel(req, matches[0])) {
+            return res.status(403).json({ success: false, message: "This student does not belong to your hostel." });
+        }
 
-        const vacated = students[index];
-        students.splice(index, 1);
-
-        await writeCSV(csvFile, header, students);
-        await syncRegistrationsCSV(students);
+        const removedStudent = await permanentlyRemoveStudentRecord(admission_no);
 
         return res.status(200).json({
             success: true,
-            message: `Student ${vacated.full_name} has been vacated and removed from the system.`,
-            student: { admission_no: vacated.admission_no, full_name: vacated.full_name }
+            message: `Student ${removedStudent.full_name} has been permanently removed.`,
+            student: removedStudent
         });
     } catch (error) {
-        console.error("Vacate student error:", error);
-        return res.status(500).json({ success: false, message: "Server Error" });
+        console.error("Permanent student removal error:", error);
+        return res.status(error.statusCode || 500).json({
+            success: false,
+            message: error.statusCode ? error.message : "Student could not be permanently removed."
+        });
     }
 };
 
@@ -526,5 +530,5 @@ module.exports = {
     searchStudentsByName,
     approveStudent,
     rejectStudent,
-    vacateStudent
+    removeStudentPermanently
 };

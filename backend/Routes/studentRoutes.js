@@ -50,7 +50,7 @@ const {
     searchStudentsByName,
     approveStudent,
     rejectStudent,
-    vacateStudent
+    removeStudentPermanently
 } = require("../controllers/studentController");
 const {
     requestStudentPasswordReset,
@@ -81,7 +81,8 @@ router.post("/login", loginStudent);
 // Student actions
 router.patch("/:admission_no/approve", optionalWardenHostel, approveStudent);
 router.patch("/:admission_no/reject", optionalWardenHostel, rejectStudent);
-router.delete("/:admission_no/vacate", vacateStudent);
+router.delete("/:admission_no", requireWardenHostel, removeStudentPermanently);
+router.delete("/:admission_no/vacate", requireWardenHostel, removeStudentPermanently);
 
 // General collection & parameterized student ID
 router.get("/", getAllStudents);
