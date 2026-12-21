@@ -1,4 +1,29 @@
 id,type,title,text,time,read,roll,audience
+28,success,Student Returned to Hostel,"Krishna (AMJ202, Room A117) has returned. In: 10:13 am · Out was: 10:12",2026-12-21T04:43:14.233Z,false,AMJ202,warden
+27,success,Student Returned to Hostel,Krishna has returned to the hostel. In Time: 10:13 am · Leave · Out Time: 10:12,2026-12-21T04:43:14.228Z,false,AMJ202,student
+26,info,Student Exited Hostel,"Krishna (AMJ202, Room A117) has exited the hostel. Leave · Out: 10:12 · Expected Return: 23-12-2026",2026-12-21T04:42:38.243Z,false,AMJ202,warden
+25,info,Student Exited Hostel,Krishna has exited the hostel. Out Time: 10:12 · Leave · Expected Return: 23-12-2026,2026-12-21T04:42:38.239Z,false,AMJ202,student
+24,success,Leave Approved,Your Leave Request has been approved by the Warden. Token: LEV-261221-274,2026-12-21T04:42:13.514Z,false,AMJ202,student
+23,info,Leave Submitted,Your leave request has been submitted and is awaiting warden approval.,2026-12-21T04:41:58.782Z,false,AMJ202,student
+22,info,New Leave Request Received,Krishna (AMJ202) applied for leave until 23-12-2026. Reason: wedding,2026-12-21T04:41:58.779Z,false,AMJ202,warden
+21,success,Student Returned to Hostel,"Krishna (AMJ202, Room A117) has returned. In: 10:11 am · Out was: 10:07",2026-12-21T04:41:08.787Z,false,AMJ202,warden
+20,success,Student Returned to Hostel,Krishna has returned to the hostel. In Time: 10:11 am · Leave · Out Time: 10:07,2026-12-21T04:41:08.783Z,false,AMJ202,student
+19,warning,Early Return Notification,"Student: Krishna
+Roll Number: AMJ202
+Room Number: A117
+Leave ID: 14
+Current Approved Return Date: 22-12-2026
+Requested Early Return Date: 21-12-2026
+Expected Arrival Time: 11:00
+Additional Information: got soon",2026-12-21T04:40:04.752Z,false,AMJ202,warden
+18,info,Student Exited Hostel,"Krishna (AMJ202, Room A117) has exited the hostel. Leave · Out: 10:07 · Expected Return: 22-12-2026",2026-12-21T04:37:52.655Z,false,AMJ202,warden
+17,info,Student Exited Hostel,Krishna has exited the hostel. Out Time: 10:07 · Leave · Expected Return: 22-12-2026,2026-12-21T04:37:52.652Z,false,AMJ202,student
+16,success,Leave Approved,Your Leave Request has been approved by the Warden. Token: LEV-261221-543,2026-12-21T04:37:26.712Z,false,AMJ202,student
+15,info,Leave Submitted,Your leave request has been submitted and is awaiting warden approval.,2026-12-21T04:37:17.910Z,false,AMJ202,student
+14,info,New Leave Request Received,Krishna (AMJ202) applied for leave until 22-12-2026. Reason: sick,2026-12-21T04:37:17.906Z,false,AMJ202,warden
+13,success,Leave Approved,Your Leave Request has been approved by the Warden. Token: LEV-261221-596,2026-12-21T04:33:32.640Z,false,AMJ201,student
+12,info,Leave Submitted,Your leave request has been submitted and is awaiting warden approval.,2026-12-21T04:33:02.527Z,false,AMJ201,student
+11,info,New Leave Request Received,jeno (AMJ201) applied for leave until 24-12-2026. Reason: sick,2026-12-21T04:33:02.523Z,false,AMJ201,warden
 10,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261220-116,2026-12-20T07:53:52.279Z,false,AMJ201,student
 9,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-20T07:53:24.455Z,false,AMJ201,student
 8,info,New Outpass Request Received,jeno (AMJ201) requested outpass until 13:26. Purpose: gorecry,2026-12-20T07:53:24.452Z,false,AMJ201,warden

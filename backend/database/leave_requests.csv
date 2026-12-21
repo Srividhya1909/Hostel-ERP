@@ -1,4 +1,7 @@
 id,student_id,name,roll_no,room_no,from_date,to_date,reason,proof,status,token_no,rejection_reason,approved_by,created_at,updated_at,extension_status,extension_reason,extension_to_date,extension_requested_at,extension_reviewed_at,extension_reviewed_by,extension_rejection_reason
+15,AMJ202,Krishna,AMJ202,A117,21-12-2026,23-12-2026,wedding,,Approved,LEV-261221-274,,Arun Kumar,2026-12-21T04:41:58.775Z,2026-12-21T04:42:13.512Z,,,,,,,
+14,AMJ202,Krishna,AMJ202,A117,21-12-2026,22-12-2026,sick,,Approved,LEV-261221-543,,Arun Kumar,2026-12-21T04:37:17.902Z,2026-12-21T04:37:26.710Z,,,,,,,
+13,AMJ201,jeno,AMJ201,B101,22-12-2026,24-12-2026,sick,,Approved,LEV-261221-596,,Arun Kumar,2026-12-21T04:33:02.512Z,2026-12-21T04:33:32.638Z,,,,,,,
 12,24AI009,janu,24AI009,A118,11-12-2026,14-12-2026,sick,,Approved,LEV-261210-548,,Arun Kumar,2026-12-10T17:38:00.852Z,2026-12-10T17:38:24.017Z,,,,,,,
 11,AMJ201,jeno,AMJ201,B101,10-12-2026,12-12-2026,MARRIAGE,,Approved,LEV-261210-122,,Arun Kumar,2026-12-10T16:08:03.422Z,2026-12-10T16:08:27.800Z,,,,,,,
 10,AMJ201,jeno,AMJ201,B101,11-12-2026,18-12-2026,sick leave,,Approved,LEV-261210-428,,Arun Kumar,2026-12-10T15:21:35.576Z,2026-12-10T15:22:48.023Z,,,,,,,
