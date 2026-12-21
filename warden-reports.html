@@ -165,14 +165,9 @@
               </div>
             </div>
             <form class="report-filters" data-filter-form>
-              <label class="report-date">From Date
-                <input type="date" name="from" aria-label="Students report from date">
-              </label>
-              <label class="report-date">To Date
-                <input type="date" name="to" aria-label="Students report to date">
-              </label>
+              <input type="hidden" name="from">
+              <input type="hidden" name="to">
               <div class="report-actions">
-                <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-filter"></i> Apply</button>
                 <button class="btn btn-outline btn-sm" type="button" data-download-pdf disabled><i class="fa-solid fa-file-pdf"></i> PDF</button>
                 <button class="btn btn-outline btn-sm" type="button" data-download-csv disabled><i class="fa-solid fa-file-csv"></i> CSV</button>
               </div>
@@ -245,6 +240,32 @@
               </table>
             </div>
           </section>
+
+          <section class="card report-card" data-report="vacated-history" aria-labelledby="vacated-report-title">
+            <div class="report-heading">
+              <span class="stat-icon"><i class="fa-solid fa-door-closed"></i></span>
+              <div>
+                <h3 id="vacated-report-title">Vacated History Report</h3>
+                <p class="report-count" data-count>Loading...</p>
+              </div>
+            </div>
+            <form class="report-filters" data-filter-form>
+              <input type="hidden" name="from">
+              <input type="hidden" name="to">
+              <div class="report-actions">
+                <button class="btn btn-outline btn-sm" type="button" data-download-pdf disabled><i class="fa-solid fa-file-pdf"></i> PDF</button>
+                <button class="btn btn-outline btn-sm" type="button" data-download-csv disabled><i class="fa-solid fa-file-csv"></i> CSV</button>
+              </div>
+            </form>
+            <p class="report-state" data-state role="status">Loading report data...</p>
+            <div class="report-table-wrap" data-table-wrap hidden>
+              <table class="report-table">
+                <thead data-table-head></thead>
+                <tbody data-table-body></tbody>
+              </table>
+            </div>
+          </section>
+
         </div>
       </main>
     </div>

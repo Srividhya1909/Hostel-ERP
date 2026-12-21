@@ -1,4 +1,7 @@
 removal_id,student_id,roll_no,student_name,room_no,block,reason,removed_by_id,removed_by_name,removed_at,status
+14,AMJ201,AMJ201,jeno,B101,B,Student left the hostel,WRD101,Arun Kumar,2026-12-21T05:58:49.511Z,Account Removed
+13,24AI001,24AI001,Srividhya,A312,A,Student left the hostel,WRD101,Arun Kumar,2026-12-21T05:25:03.897Z,Account Removed
+12,amj034,amj034,Priya,A311,A,Student left the hostel,WRD101,Arun Kumar,2026-12-21T05:24:15.124Z,Account Removed
 11,AMJ005,AMJ005,suresh,A218,A,Student transferred to another room,WRD103,Karthik Raj,2026-12-19T05:58:36.549Z,Cancelled
 10,amj024,amj024,siva,A113,A,Student transferred to another room,WRD103,Karthik Raj,2026-12-19T05:56:57.026Z,Cancelled
 9,24AI009,24AI009,janu,B113,B,Student left the hostel,WRD103,Karthik Raj,2026-12-19T05:40:46.246Z,Cancelled

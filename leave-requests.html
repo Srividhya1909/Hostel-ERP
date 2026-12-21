@@ -250,8 +250,14 @@
 
     let currentPage = 1;
     let allLeaves = [];
+    const requestedApplicationId =
+      new URLSearchParams(window.location.search).get("applicationId");
 
     const statusFilter = document.getElementById("statusFilter");
+
+    if (requestedApplicationId) {
+      statusFilter.value = "";
+    }
 
 
     // ==========================================
@@ -320,9 +326,16 @@
 
     function getFiltered() {
 
-      const status = statusFilter.value;
+      const status = requestedApplicationId ? "" : statusFilter.value;
 
       return allLeaves.filter(s => {
+
+        if (
+          requestedApplicationId &&
+          String(s.id) !== requestedApplicationId
+        ) {
+          return false;
+        }
 
         if (
           status &&
@@ -470,6 +483,13 @@
           window.scrollTo({ top: 0, behavior: "smooth" });
         }
       );
+
+      if (requestedApplicationId) {
+        grid.querySelector(".request-card")?.scrollIntoView({
+          behavior: "smooth",
+          block: "center"
+        });
+      }
     }
 
 

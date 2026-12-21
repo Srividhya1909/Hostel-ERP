@@ -66,8 +66,8 @@ const getNotifications = async (req, res) => {
         if (audience) {
             notifs = notifs.filter(n => String(n.audience || "").toLowerCase() === audience.toLowerCase());
         }
-        const targetRoll = wardenAudience && req.warden
-            ? String(req.warden.employee_id || "").toLowerCase()
+        const targetRoll = wardenAudience
+            ? ""
             : String(roll || "").toLowerCase();
         if (targetRoll) {
             notifs = notifs.filter(n =>
@@ -221,16 +221,6 @@ const markAsRead = async (req, res) => {
                         });
                     }
 
-                    if (
-                        String(notification.roll || "").trim() &&
-                        String(notification.roll).toLowerCase() !==
-                            String(req.warden.employee_id || "").toLowerCase()
-                    ) {
-                        return res.status(403).json({
-                            success: false,
-                            message: "This notification belongs to another Warden."
-                        });
-                    }
                 }
 
                 notifs[idx].read = "true";
@@ -262,7 +252,7 @@ const markAllAsRead = async (req, res) => {
                 });
             }
             const targetRoll = wardenAudience
-                ? String(req.warden.employee_id || "").toLowerCase()
+                ? ""
                 : String(roll || "").toLowerCase();
 
             notifs = notifs.map(n => {

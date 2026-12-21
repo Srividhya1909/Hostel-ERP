@@ -39,12 +39,23 @@
     const tableWrap = section.querySelector("[data-table-wrap]");
     const tableHead = section.querySelector("[data-table-head]");
     const tableBody = section.querySelector("[data-table-body]");
+    const recordTypes = {
+      "vacated-history": "vacated",
+      "room-transfer-history": "room transfer",
+      "room-permanent-removal-history": "permanently removed room"
+    };
+    const recordType = recordTypes[report.type] || "approved";
     section.querySelector("[data-count]").textContent =
-      `${report.total} approved ${report.total === 1 ? "record" : "records"}`;
+      `${report.total} ${recordType} ${report.total === 1 ? "record" : "records"}`;
     state.classList.remove("error");
 
     if (!report.total) {
-      state.textContent = "No approved records matched this date range.";
+      const emptyMessages = {
+        "vacated-history": `No students have vacated during ${new Date().getFullYear()}.`,
+        "room-transfer-history": "No room transfer history is currently stored.",
+        "room-permanent-removal-history": "No permanent room removal history is currently available."
+      };
+      state.textContent = emptyMessages[report.type] || `No ${recordType} records matched this date range.`;
       tableWrap.hidden = true;
       tableHead.innerHTML = "";
       tableBody.innerHTML = "";

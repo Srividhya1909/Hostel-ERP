@@ -1,7 +1,61 @@
 id,type,title,text,time,read,roll,audience
+57,success,Student Returned to Hostel,"saranya (24AI018, Room B211) has returned. In: 12:31 · Out was: 12:29",2026-12-21T07:01:28.764Z,true,24AI018,warden
+56,success,Student Returned to Hostel,saranya has returned to the hostel. In Time: 12:31 · Outpass · Out Time: 12:29,2026-12-21T07:01:28.757Z,true,24AI018,student
+55,alert,Late Outpass Return — Returned,"Student Name: saranya
+Roll Number: 24AI018
+Department: B.Sc AI
+Year: 1
+Room Number: B211
+Expected Return Date and Time: 21/12/2026, 12:31:00 pm
+Current Date and Time: 21/12/2026, 12:31:28 pm
+Late Duration: 0 minute(s)
+Current Status: Late Outpass Return - Returned
+Outpass ID: 38
+Movement ID: 12",2026-12-21T07:01:28.743Z,true,24AI018,warden
+54,info,Student Exited Hostel,"saranya (24AI018, Room B211) has exited the hostel. Outpass · Out: 12:29 · Expected Return: 12:31",2026-12-21T06:59:52.133Z,true,24AI018,warden
+53,info,Student Exited Hostel,saranya has exited the hostel. Out Time: 12:29 · Outpass · Expected Return: 12:31,2026-12-21T06:59:52.127Z,true,24AI018,student
+52,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261221-681,2026-12-21T06:59:18.408Z,true,24AI018,student
+51,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-21T06:58:51.051Z,true,24AI018,student
+50,info,New Outpass Application,"Application ID: 38
+Student Name: saranya
+Roll Number: 24AI018
+Department: B.Sc AI
+Year: 1
+Room Number: B211
+Outpass Date: 21/12/2026
+Expected Departure Time: 12:30 PM
+Expected Return Date and Time: 21/12/2026 12:31 PM
+Reason for Outpass: Shop
+Application Submission Date and Time: 21/12/2026, 12:28:51 pm",2026-12-21T06:58:51.044Z,true,24AI018,warden
+49,success,Student Returned to Hostel,"saranya (24AI018, Room B211) has returned. In: 12:28 · Out was: 12:07",2026-12-21T06:58:11.297Z,true,24AI018,warden
+48,success,Student Returned to Hostel,saranya has returned to the hostel. In Time: 12:28 · Outpass · Out Time: 12:07,2026-12-21T06:58:11.291Z,true,24AI018,student
+47,alert,Late Outpass Return — Returned,"Student Name: saranya
+Roll Number: 24AI018
+Department: B.Sc AI
+Year: 1
+Room Number: B211
+Expected Return Date and Time: 21/12/2026, 12:13:00 pm
+Current Date and Time: 21/12/2026, 12:28:11 pm
+Late Duration: 15 minute(s)
+Current Status: Late Outpass Return - Returned
+Outpass ID: 37
+Movement ID: 11",2026-12-21T06:58:11.275Z,true,24AI018,warden
+46,info,Student Exited Hostel,"saranya (24AI018, Room B211) has exited the hostel. Outpass · Out: 12:07 · Expected Return: 12:13",2026-12-21T06:37:09.019Z,true,24AI018,warden
+45,info,Student Exited Hostel,saranya has exited the hostel. Out Time: 12:07 · Outpass · Expected Return: 12:13,2026-12-21T06:37:09.014Z,true,24AI018,student
+44,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261221-769,2026-12-21T06:36:48.966Z,true,24AI018,student
+43,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-21T06:36:18.958Z,true,24AI018,student
+42,info,New Outpass Request Received,saranya (24AI018) requested outpass until 12:13. Purpose: Xerox,2026-12-21T06:36:18.952Z,true,24AI018,warden
+41,success,Student Returned to Hostel,"saranya (24AI018, Room B211) has returned. In: 11:56 · Out was: 11:39",2026-12-21T06:26:13.603Z,true,24AI018,warden
+40,success,Student Returned to Hostel,saranya has returned to the hostel. In Time: 11:56 · Outpass · Out Time: 11:39,2026-12-21T06:26:13.570Z,true,24AI018,student
+39,alert,Late Outpass Return — Returned,"saranya (24AI018, Room B211) returned late from outpass. Expected Return: 11:50 am. Actual Return: 11:56 am. Late By: 6 minute(s). Outpass ID: 36. Movement ID: 10.",2026-12-21T06:26:13.493Z,true,24AI018,warden
+38,info,Student Exited Hostel,"saranya (24AI018, Room B211) has exited the hostel. Outpass · Out: 11:39 · Expected Return: 11:50",2026-12-21T06:09:32.854Z,true,24AI018,warden
+37,info,Student Exited Hostel,saranya has exited the hostel. Out Time: 11:39 · Outpass · Expected Return: 11:50,2026-12-21T06:09:32.850Z,true,24AI018,student
+36,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261221-906,2026-12-21T06:08:28.701Z,true,24AI018,student
+35,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-21T06:06:42.810Z,true,24AI018,student
+34,info,New Outpass Request Received,saranya (24AI018) requested outpass until 11:50. Purpose: shop,2026-12-21T06:06:42.806Z,true,24AI018,warden
 33,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261219-539,2026-12-19T18:17:49.908Z,true,AMJ090,student
 32,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-19T18:17:35.397Z,true,AMJ090,student
-31,info,New Outpass Request Received,ravindren (AMJ090) requested outpass until 23:54. Purpose: shop,2026-12-19T18:17:35.393Z,false,AMJ090,warden
+31,info,New Outpass Request Received,ravindren (AMJ090) requested outpass until 23:54. Purpose: shop,2026-12-19T18:17:35.393Z,true,AMJ090,warden
 30,grievance,Grievance Resolved,Your grievance has been marked as Resolved by the Admin. Grievance ID: WGR-1797703050778-D4147BFE. Grievance title: Electricity - Bulb.,2026-12-19T17:58:30.868Z,true,WRD067,warden
 29,grievance,Grievance Resolved,Your grievance has been marked as Resolved by the Admin. Grievance ID: WGR-1797701516923-D155F630. Grievance title: Internet - Wi-Fi Router.,2026-12-19T17:58:24.223Z,true,WRD103,warden
 28,grievance,Grievance In Progress,Your grievance has been reviewed by the Admin and is now In Progress. Grievance ID: WGR-1797703050778-D4147BFE. Grievance title: Electricity - Bulb.,2026-12-19T17:57:46.663Z,true,WRD067,warden
@@ -9,13 +63,12 @@ id,type,title,text,time,read,roll,audience
 26,warning,New Warden Inspection Grievance,Karthik Raj (WRD103) reported Wi-Fi Router in Room A101. Issue: Internet.,2026-12-19T17:31:56.937Z,false,,admin
 25,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261219-325,2026-12-19T17:17:42.276Z,true,AMJ090,student
 24,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-19T17:17:15.163Z,true,AMJ090,student
-23,info,New Outpass Request Received,ravindren (AMJ090) requested outpass until 22:53. Purpose: movie,2026-12-19T17:17:15.159Z,false,AMJ090,warden
+23,info,New Outpass Request Received,ravindren (AMJ090) requested outpass until 22:53. Purpose: movie,2026-12-19T17:17:15.159Z,true,AMJ090,warden
 22,warning,New Warden Inspection Grievance,Karthik Raj (WRD103) reported Mop in Room A108. Issue: Cleaning.,2026-12-19T16:33:23.681Z,false,,admin
 21,warning,New Warden Inspection Grievance,Karthik Raj (WRD103) reported Mop in Room A104. Issue: Cleaning.,2026-12-19T13:30:50.334Z,false,,admin
 20,warning,New Warden Inspection Grievance,Karthik Raj (WRD103) reported Pipe in Room A103. Issue: Plumbing.,2026-12-19T13:27:46.510Z,false,,admin
 19,alert,Leave Rejected,Your Leave Request was rejected: Insufficient Reason Provided,2026-12-19T07:05:17.383Z,false,amj009,student
 18,alert,Leave Rejected,Your Leave Request was rejected: Insufficient Reason Provided,2026-12-19T07:05:14.994Z,true,AMJ043,student
-17,alert,Leave Rejected,Your Leave Request was rejected: Insufficient Reason Provided,2026-12-19T07:04:26.311Z,true,AMJ201,student
 16,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261219-532,2026-12-19T06:40:45.606Z,false,24AI009,student
 15,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-19T06:40:32.781Z,false,24AI009,student
 14,info,New Outpass Request Received,janu (24AI009) requested outpass until 12:12. Purpose: shop,2026-12-19T06:40:32.774Z,true,24AI009,warden
@@ -31,7 +84,17 @@ id,type,title,text,time,read,roll,audience
 5,warning,Student Room Allocation Cancelled,Student Name: siva. Roll Number: amj024. Previous Room Number: A113. Block: A. Removal Reason: Student transferred to another room. Removed By: Karthik Raj. Date and Time: 2026-12-19T05:56:57.026Z.,2026-12-19T05:56:57.026Z,false,,admin
 2,warning,Room Allocation Removed,"Dear Student, your hostel room allocation has been cancelled by the Warden. Previous Room Number: B113. Reason for Removal: Student left the hostel. Date: 2026-12-19T05:40:46.246Z.",2026-12-19T05:40:46.246Z,false,24AI009,student
 3,warning,Student Room Allocation Cancelled,Student Name: janu. Roll Number: 24AI009. Previous Room Number: B113. Block: B. Removal Reason: Student left the hostel. Removed By: Karthik Raj. Date and Time: 2026-12-19T05:40:46.246Z.,2026-12-19T05:40:46.246Z,false,,admin
-1,alert,Late Outpass Return,janu (24AI009) has not returned to the hostel after the approved outpass deadline. Expected return: 10:16 PM on 10/12/2026. Outpass ID: 20. Movement ID: 7,2026-12-17T13:46:55.174Z,true,24AI009,warden
+1,alert,Late Outpass Return,"Student Name: janu
+Roll Number: 24AI009
+Department: B.Sc Computer Science
+Year: 1st Year
+Room Number: A118
+Expected Return Date and Time: 10/12/2026, 10:16:00 pm
+Current Date and Time: 21/12/2026, 12:32:03 pm
+Late Duration: 10 day(s) 14 hour(s) 16 minute(s)
+Current Status: Late Outpass Return
+Outpass ID: 20
+Movement ID: 7",2026-12-17T13:46:55.174Z,true,24AI009,warden
 NOT-1797697459865-C4306E74,grievance,New Student Grievance,ravindren (AMJ090) submitted a grievance.,2026-12-19T16:24:19.865Z,true,,warden
 NOT-1797697493993-638F9260,grievance,Grievance Status Updated,Your grievance GRV-1797697459861-84ED3711 is now In Progress.,2026-12-19T16:24:53.993Z,true,AMJ090,student
 NOT-1797697528384-72BC4E8E,grievance,New Student Grievance,ravindren (AMJ090) submitted a grievance.,2026-12-19T16:25:28.384Z,true,,warden

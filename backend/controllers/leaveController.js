@@ -78,6 +78,27 @@ function getLocalDateKey(date) {
     return `${year}-${month}-${day}`;
 }
 
+function getLeaveDays(startDate, endDate) {
+    const start = Date.UTC(
+        startDate.getFullYear(),
+        startDate.getMonth(),
+        startDate.getDate()
+    );
+    const end = Date.UTC(
+        endDate.getFullYear(),
+        endDate.getMonth(),
+        endDate.getDate()
+    );
+    return Math.round((end - start) / 86400000) + 1;
+}
+
+function formatLeaveNotificationTimestamp(value) {
+    const date = new Date(value || "");
+    return Number.isNaN(date.getTime())
+        ? "Not available"
+        : date.toLocaleString("en-IN");
+}
+
 function isLeaveCurrentlyActive(leave) {
     const startDate = parseLeaveDate(leave.from_date);
     const endDate = parseLeaveDate(leave.to_date);
@@ -128,31 +149,41 @@ function hasEarlyReturnNotificationForLeave(notifications, leave) {
 // NOTIFICATION HELPER
 // =====================================================
 
-async function addNotification(type, title, text, roll, audience) {
+async function addNotification(type, title, text, roll, audience, applicationId) {
     try {
-        const notifs = await readCSV(notifCsv);
+        await withLock(notifCsv, async () => {
+            const notifs = await readCSV(notifCsv);
+            if (
+                applicationId &&
+                notifs.some(notification =>
+                    String(notification.audience || "").toLowerCase() === "warden" &&
+                    String(notification.title || "") === title &&
+                    String(notification.text || "").includes(`Application ID: ${applicationId}`)
+                )
+            ) {
+                return;
+            }
 
-        const nextId = String(
-            notifs.reduce(
-                (max, n) => Math.max(max, parseInt(n.id || 0)),
-                0
-            ) + 1
-        );
+            const nextId = String(
+                notifs.reduce(
+                    (max, n) => Math.max(max, parseInt(n.id || 0)),
+                    0
+                ) + 1
+            );
 
-        const newNotif = {
-            id: nextId,
-            type: type || "info",
-            title: title || "",
-            text: text || "",
-            time: new Date().toISOString(),
-            read: "false",
-            roll: roll || "",
-            audience: audience || "warden"
-        };
+            notifs.unshift({
+                id: nextId,
+                type: type || "info",
+                title: title || "",
+                text: text || "",
+                time: new Date().toISOString(),
+                read: "false",
+                roll: roll || "",
+                audience: audience || "warden"
+            });
 
-        notifs.unshift(newNotif);
-
-        await writeCSV(notifCsv, notificationHeaders, notifs);
+            await writeCSV(notifCsv, notificationHeaders, notifs);
+        });
 
     } catch (e) {
         console.warn("Could not write notification:", e.message);
@@ -208,19 +239,16 @@ const applyLeave = async (req, res) => {
         let studentRoom = room_no || "";
         let studentRoll = roll_no || studentId;
 
-        if (!studentName || !studentRoom) {
-            const students = await readCSV(studentsCsv);
+        const students = await readCSV(studentsCsv);
+        const stu = students.find(s =>
+            String(s.admission_no || "").trim().toLowerCase() === studentId.trim().toLowerCase() ||
+            String(s.roll_no || "").trim().toLowerCase() === studentId.trim().toLowerCase()
+        );
 
-            const stu = students.find(s =>
-                String(s.admission_no || "").trim().toLowerCase() === studentId.trim().toLowerCase() ||
-                String(s.roll_no || "").trim().toLowerCase() === studentId.trim().toLowerCase()
-            );
-
-            if (stu) {
-                studentName = studentName || stu.full_name;
-                studentRoom = studentRoom || stu.room_no || "Not Allocated";
-                studentRoll = stu.roll_no || stu.admission_no;
-            }
+        if (stu && (!studentName || !studentRoom)) {
+            studentName = studentName || stu.full_name;
+            studentRoom = studentRoom || stu.room_no || "Not Allocated";
+            studentRoll = stu.roll_no || stu.admission_no;
         }
 
         const proofFile = req.file?.filename || req.body.proof || "";
@@ -312,12 +340,27 @@ const applyLeave = async (req, res) => {
 
         const newLeave = result.leave;
 
+        const wardenNotificationText = [
+            `Application ID: ${newLeave.id}`,
+            `Student Name: ${studentName || "Not available"}`,
+            `Roll Number: ${studentRoll || "Not available"}`,
+            `Department: ${stu?.department || "Not available"}`,
+            `Year: ${stu?.year || "Not available"}`,
+            `Room Number: ${studentRoom || "Not available"}`,
+            `Leave Start Date: ${requestedStart.toLocaleDateString("en-IN")}`,
+            `Leave End Date: ${requestedEnd.toLocaleDateString("en-IN")}`,
+            `Number of Leave Days: ${getLeaveDays(requestedStart, requestedEnd)}`,
+            `Reason for Leave: ${reason}`,
+            `Application Submission Date and Time: ${formatLeaveNotificationTimestamp(newLeave.created_at)}`
+        ].join("\n");
+
         await addNotification(
             "info",
-            "New Leave Request Received",
-            `${studentName} (${studentRoll}) applied for leave until ${to_date}. Reason: ${reason}`,
+            "New Leave Application",
+            wardenNotificationText,
             studentRoll,
-            "warden"
+            "warden",
+            newLeave.id
         );
 
         await addNotification(

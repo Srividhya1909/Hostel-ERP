@@ -24,6 +24,7 @@ const outpassCsv = path.join(__dirname, "../database/outpass_requests.csv");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 const movementsCsv = path.join(__dirname, "../database/movements.csv");
+const qrTokensCsv = path.join(__dirname, "../database/qr_tokens.csv");
 
 // Prevent overlapping checker executions.
 let lateOutpassCheckRunning = false;
@@ -138,6 +139,33 @@ function getReturnDateTime(outpass) {
     return returnDateTime;
 }
 
+function formatNotificationDate(date) {
+    return date
+        ? date.toLocaleDateString("en-IN")
+        : "Not available";
+}
+
+function formatNotificationTimestamp(value) {
+    const date = new Date(value || "");
+    return Number.isNaN(date.getTime())
+        ? "Not available"
+        : date.toLocaleString("en-IN");
+}
+
+function formatLateDuration(durationMs) {
+    const totalMinutes = Math.floor(durationMs / 60000);
+    if (totalMinutes < 1) return "Less than 1 minute";
+
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const minutes = totalMinutes % 60;
+    return [
+        days ? `${days} day(s)` : "",
+        hours ? `${hours} hour(s)` : "",
+        minutes ? `${minutes} minute(s)` : ""
+    ].filter(Boolean).join(" ");
+}
+
 // Calculate deadline using the actual gate OUT movement.
 function getMovementReturnDateTime(movement, outpass) {
     const actualOutDateTime = parseDateTime(
@@ -199,38 +227,41 @@ function belongsToSameStudent(outpass, identifiers) {
 // NOTIFICATION HELPER
 // --------------------------------------------------
 
-async function addNotification(type, title, text, roll, audience) {
+async function addNotification(type, title, text, roll, audience, applicationId) {
     try {
-        const notifs = await readCSV(notifCsv);
+        await withLock(notifCsv, async () => {
+            const notifs = await readCSV(notifCsv);
+            if (
+                applicationId &&
+                notifs.some(notification =>
+                    String(notification.audience || "").toLowerCase() === "warden" &&
+                    String(notification.title || "") === title &&
+                    String(notification.text || "").includes(`Application ID: ${applicationId}`)
+                )
+            ) {
+                return;
+            }
 
-        const nextId = String(
-            notifs.reduce(
-                (max, n) => Math.max(
-                    max,
-                    parseInt(n.id || 0, 10) || 0
-                ),
-                0
-            ) + 1
-        );
+            const nextId = String(
+                notifs.reduce(
+                    (max, n) => Math.max(max, parseInt(n.id || 0, 10) || 0),
+                    0
+                ) + 1
+            );
 
-        const newNotif = {
-            id: nextId,
-            type: type || "info",
-            title: title || "",
-            text: text || "",
-            time: new Date().toISOString(),
-            read: "false",
-            roll: roll || "",
-            audience: audience || "warden"
-        };
+            notifs.unshift({
+                id: nextId,
+                type: type || "info",
+                title: title || "",
+                text: text || "",
+                time: new Date().toISOString(),
+                read: "false",
+                roll: roll || "",
+                audience: audience || "warden"
+            });
 
-        notifs.unshift(newNotif);
-
-        await writeCSV(
-            notifCsv,
-            notificationHeaders,
-            notifs
-        );
+            await writeCSV(notifCsv, notificationHeaders, notifs);
+        });
 
     } catch (e) {
         console.warn(
@@ -250,13 +281,25 @@ async function checkLateOutpassAlerts() {
     lateOutpassCheckRunning = true;
 
     try {
-        const outpasses = await readCSV(outpassCsv);
-        const movements = await readCSV(movementsCsv);
-        const notifs = await readCSV(notifCsv);
+        const [outpasses, movements, students, qrTokens] = await Promise.all([
+            readCSV(outpassCsv),
+            readCSV(movementsCsv),
+            readCSV(studentsCsv),
+            readCSV(qrTokensCsv)
+        ]);
+        const entryScannedMovements = new Set(
+            qrTokens
+                .filter(token =>
+                    String(token.request_type || "").trim().toLowerCase() === "outpass" &&
+                    String(token.status || "").trim().toLowerCase() === "used" &&
+                    String(token.used_at || "").trim() &&
+                    String(token.movement_id || "").trim()
+                )
+                .map(token => String(token.movement_id).trim())
+        );
 
         const now = new Date();
-
-        let notificationsChanged = false;
+        const pendingAlerts = [];
 
         for (const movement of movements) {
 
@@ -298,25 +341,12 @@ async function checkLateOutpassAlerts() {
                 outpass
             );
 
-            if (!expectedReturn || expectedReturn > now) {
+            if (!expectedReturn || expectedReturn.getTime() >= now.getTime()) {
                 continue;
             }
 
             const movementId = String(movement.movement_id);
-
-            // Prevent duplicate alerts for the same movement.
-            const alreadyAlerted = notifs.some(n =>
-                String(n.title || "")
-                    .startsWith("Late Outpass Return") &&
-                String(n.audience || "")
-                    .trim()
-                    .toLowerCase() === "warden" &&
-                String(n.text || "").includes(
-                    `Movement ID: ${movementId}`
-                )
-            );
-
-            if (alreadyAlerted) continue;
+            if (entryScannedMovements.has(movementId)) continue;
 
             const studentName =
                 movement.name ||
@@ -328,62 +358,104 @@ async function checkLateOutpassAlerts() {
                 outpass.roll_no ||
                 outpass.student_id ||
                 "";
-
-            const expectedDate =
-                expectedReturn.toLocaleDateString("en-IN");
-
-            const expectedTime = formatTime12Hour(
-                movement.expected_return ||
-                outpass.return_time
+            const studentIdentifiers = new Set([
+                movement.student_id,
+                movement.roll_no,
+                outpass.student_id,
+                outpass.roll_no
+            ].map(value => String(value || "").trim().toLowerCase()).filter(Boolean));
+            const student = students.find(record =>
+                [
+                    record.admission_no,
+                    record.student_id,
+                    record.roll_no
+                ].some(identifier =>
+                    studentIdentifiers.has(String(identifier || "").trim().toLowerCase())
+                )
             );
+            const alertText = [
+                `Student Name: ${studentName}`,
+                `Roll Number: ${studentRoll}`,
+                `Department: ${student?.department || "Not available"}`,
+                `Year: ${student?.year || "Not available"}`,
+                `Room Number: ${movement.room_no || outpass.room_no || student?.room_no || "Not available"}`,
+                `Expected Return Date and Time: ${expectedReturn.toLocaleString("en-IN")}`,
+                `Current Date and Time: ${now.toLocaleString("en-IN")}`,
+                `Late Duration: ${formatLateDuration(now.getTime() - expectedReturn.getTime())}`,
+                "Current Status: Late Outpass Return",
+                `Outpass ID: ${outpass.id}`,
+                `Movement ID: ${movementId}`
+            ].join("\n");
 
-            const alertText =
-                `${studentName} (${studentRoll}) has not returned to the hostel after the approved outpass deadline. ` +
-                `Expected return: ${expectedTime} on ${expectedDate}. ` +
-                `Outpass ID: ${outpass.id}. ` +
-                `Movement ID: ${movementId}`;
-
-            const nextId = String(
-                notifs.reduce(
-                    (max, n) => Math.max(
-                        max,
-                        parseInt(n.id || 0, 10) || 0
-                    ),
-                    0
-                ) + 1
-            );
-
-            const newNotif = {
-                id: nextId,
-                type: "alert",
-                title: "Late Outpass Return",
-                text: alertText,
-                time: now.toISOString(),
-                read: "false",
-                roll: studentRoll,
-                audience: "warden"
-            };
-
-            notifs.unshift(newNotif);
-
-            notificationsChanged = true;
-
-            console.log(
-                `Late outpass alert created for movement ${movementId}`
-            );
+            pendingAlerts.push({
+                movementId,
+                studentRoll,
+                alertText
+            });
         }
 
-        // Save all newly created alerts together.
-        if (notificationsChanged) {
-            await writeCSV(
-                notifCsv,
-                notificationHeaders,
-                notifs
-            );
+        if (pendingAlerts.length) {
+            await withLock(notifCsv, async () => {
+                const notifs = await readCSV(notifCsv);
+                let notificationsChanged = false;
 
-            console.log(
-                "Late outpass alerts saved successfully."
-            );
+                for (const alert of pendingAlerts) {
+                    const existingAlert = notifs.find(n =>
+                        String(n.title || "")
+                            .startsWith("Late Outpass Return") &&
+                        String(n.audience || "")
+                            .trim()
+                            .toLowerCase() === "warden" &&
+                        String(n.text || "").includes(
+                            `Movement ID: ${alert.movementId}`
+                        )
+                    );
+
+                    if (existingAlert) {
+                        if (existingAlert.text !== alert.alertText) {
+                            existingAlert.text = alert.alertText;
+                            notificationsChanged = true;
+                        }
+                        continue;
+                    }
+
+                    const nextId = String(
+                        notifs.reduce(
+                            (max, n) => Math.max(
+                                max,
+                                parseInt(n.id || 0, 10) || 0
+                            ),
+                            0
+                        ) + 1
+                    );
+
+                    notifs.unshift({
+                        id: nextId,
+                        type: "alert",
+                        title: "Late Outpass Return",
+                        text: alert.alertText,
+                        time: now.toISOString(),
+                        read: "false",
+                        roll: alert.studentRoll,
+                        audience: "warden"
+                    });
+                    notificationsChanged = true;
+
+                    console.log(
+                        `Late outpass alert created for movement ${alert.movementId}`
+                    );
+                }
+
+                if (notificationsChanged) {
+                    await writeCSV(
+                        notifCsv,
+                        notificationHeaders,
+                        notifs
+                    );
+                    console.log("Late outpass alerts saved successfully.");
+                }
+            });
+
         }
 
     } catch (error) {
@@ -586,12 +658,30 @@ const applyOutpass = async (req, res) => {
             outpasses
         );
 
+        const expectedReturnDateTime = getReturnDateTime(newOutpass);
+        const wardenNotificationText = [
+            `Application ID: ${newOutpass.id}`,
+            `Student Name: ${studentName || "Not available"}`,
+            `Roll Number: ${studentRoll || "Not available"}`,
+            `Department: ${stu?.department || "Not available"}`,
+            `Year: ${stu?.year || "Not available"}`,
+            `Room Number: ${studentRoom || "Not available"}`,
+            `Outpass Date: ${formatNotificationDate(parseDateTime(out_date, "00:00"))}`,
+            `Expected Departure Time: ${formatTime12Hour(out_time)}`,
+            `Expected Return Date and Time: ${expectedReturnDateTime
+                ? `${formatNotificationDate(expectedReturnDateTime)} ${formatTime12Hour(return_time)}`
+                : "Not available"}`,
+            `Reason for Outpass: ${purposeText}`,
+            `Application Submission Date and Time: ${formatNotificationTimestamp(newOutpass.created_at)}`
+        ].join("\n");
+
         await addNotification(
             "info",
-            "New Outpass Request Received",
-            `${studentName} (${studentRoll}) requested outpass until ${return_time}. Purpose: ${purposeText}`,
+            "New Outpass Application",
+            wardenNotificationText,
             studentRoll,
-            "warden"
+            "warden",
+            newOutpass.id
         );
 
         await addNotification(

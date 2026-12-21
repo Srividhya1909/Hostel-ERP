@@ -6,7 +6,9 @@ const DB = path.join(__dirname, "../database");
 const FILES = {
     students: path.join(DB, "students.csv"),
     outpasses: path.join(DB, "outpass_requests.csv"),
-    leaves: path.join(DB, "leave_requests.csv")
+    leaves: path.join(DB, "leave_requests.csv"),
+    vacatedHistory: path.join(DB, "room_removals.csv"),
+    audit: path.join(DB, "audit_logs.csv")
 };
 
 const REPORTS = {
@@ -54,6 +56,43 @@ const REPORTS = {
             { key: "approvedDate", label: "Approved Date" }
         ],
         widths: [1.1, 0.9, 0.95, 0.95, 0.95, 2, 0.65, 1.05]
+    },
+    "vacated-history": {
+        title: "Vacated History Report",
+        dateField: "removed_at",
+        columns: [
+            { key: "studentName", label: "Student Name" },
+            { key: "rollNumber", label: "Roll Number" },
+            { key: "roomNumber", label: "Room Number" },
+            { key: "vacatedAt", label: "Vacated Date" },
+            { key: "reason", label: "Reason for Vacating" }
+        ],
+        widths: [1.4, 1.1, 1.1, 1.2, 2.3]
+    },
+    "room-transfer-history": {
+        title: "Room Transfer History Report",
+        dateField: "transferred_at",
+        columns: [
+            { key: "studentName", label: "Student Name" },
+            { key: "rollNumber", label: "Roll Number" },
+            { key: "previousRoom", label: "Previous Room" },
+            { key: "newRoom", label: "New Room" },
+            { key: "transferredAt", label: "Transfer Date" },
+            { key: "reason", label: "Transfer Details" }
+        ],
+        widths: [1.2, 1, 1.1, 1.1, 1.25, 2]
+    },
+    "room-permanent-removal-history": {
+        title: "Room Permanent Removal History Report",
+        dateField: "created_at",
+        columns: [
+            { key: "roomNumber", label: "Room Number" },
+            { key: "block", label: "Block" },
+            { key: "removedAt", label: "Removal Date" },
+            { key: "reason", label: "Recorded Details" },
+            { key: "removedBy", label: "Recorded By" }
+        ],
+        widths: [1.1, 0.8, 1.25, 2.4, 1.2]
     }
 };
 
@@ -90,6 +129,25 @@ function normalizeDate(value) {
     const date = new Date(raw);
     if (Number.isNaN(date.getTime())) return null;
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function normalizeVacatedDate(value) {
+    const raw = text(value);
+    if (!raw) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw) || /^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(raw)) {
+        return normalizeDate(raw);
+    }
+
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return null;
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function formatDateDmy(value) {
+    const date = normalizeVacatedDate(value);
+    if (!date) return text(value);
+    const [year, month, day] = date.split("-");
+    return `${day}/${month}/${year}`;
 }
 
 function getDateRange(query) {
@@ -137,6 +195,34 @@ function makeReportRow(type, record, studentById) {
     const rollNumber = text(record.roll_no || matchedStudent?.roll_no || record.student_id);
     const department = text(record.department || matchedStudent?.department);
 
+    if (type === "vacated-history") {
+        return {
+            studentName: text(record.student_name || matchedStudent?.full_name),
+            rollNumber,
+            roomNumber: text(record.room_no),
+            vacatedAt: formatDateDmy(record.removed_at),
+            reason: text(record.reason)
+        };
+    }
+    if (type === "room-transfer-history") {
+        return {
+            studentName: text(record.student_name || record.name),
+            rollNumber,
+            previousRoom: text(record.previous_room || record.old_room),
+            newRoom: text(record.new_room),
+            transferredAt: text(record.transferred_at),
+            reason: text(record.reason)
+        };
+    }
+    if (type === "room-permanent-removal-history") {
+        return {
+            roomNumber: text(record.entity_id),
+            block: text(record.block),
+            removedAt: text(record.created_at),
+            reason: text(record.details),
+            removedBy: text(record.admin_id)
+        };
+    }
     if (type === "students") {
         return {
             studentName: text(record.full_name),
@@ -181,19 +267,50 @@ async function buildWardenReport(type, query = {}) {
         throw error;
     }
     const range = getDateRange(query);
+    const currentYear = type === "vacated-history" ? new Date().getFullYear() : null;
+    const currentYearRange = currentYear === null ? null : {
+        from: `${currentYear}-01-01`,
+        to: `${currentYear}-12-31`
+    };
     const students = await readCSV(FILES.students);
-    const sourceRows = type === "students" ? students : await readCSV(FILES[type]);
+    let sourceRows;
+    if (type === "students") {
+        sourceRows = students;
+    } else if (type === "vacated-history") {
+        sourceRows = await readCSV(FILES.vacatedHistory);
+    } else if (type === "room-transfer-history") {
+        sourceRows = [];
+    } else if (type === "room-permanent-removal-history") {
+        sourceRows = (await readCSV(FILES.audit)).filter(record =>
+            text(record.action).toLowerCase() === "delete" &&
+            text(record.entity).toLowerCase() === "rooms"
+        );
+    } else {
+        sourceRows = await readCSV(FILES[type]);
+    }
     const studentById = buildStudentLookup(students);
     const rows = sourceRows
-        .filter(record => text(record.status).toLowerCase() === "approved")
-        .filter(record => isInRange(record[definition.dateField], range))
+        .filter(record => {
+            if (type === "vacated-history") {
+                const vacatedDate = normalizeVacatedDate(record[definition.dateField]);
+                return Boolean(text(record.removal_id) && text(record.room_no) && text(record.removed_at)) &&
+                    Boolean(vacatedDate) &&
+                    isInRange(vacatedDate, currentYearRange);
+            }
+            if (type === "room-transfer-history") return Boolean(text(record.transferred_at));
+            if (type === "room-permanent-removal-history") return Boolean(text(record.entity_id) && text(record.created_at));
+            return text(record.status).toLowerCase() === "approved";
+        })
+        .filter(record => type === "vacated-history"
+            ? isInRange(normalizeVacatedDate(record[definition.dateField]), range)
+            : isInRange(record[definition.dateField], range))
         .map(record => makeReportRow(type, record, studentById));
 
     return {
         type,
         title: definition.title,
-        from: range.from,
-        to: range.to,
+        from: type === "vacated-history" ? formatDateDmy(currentYearRange.from) : range.from,
+        to: type === "vacated-history" ? formatDateDmy(currentYearRange.to) : range.to,
         generatedAt: new Date().toISOString(),
         total: rows.length,
         columns: definition.columns,

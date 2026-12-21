@@ -6,6 +6,9 @@ const {
     getWardenReport,
     downloadWardenReportPdf
 } = require("../controllers/wardenReportsController");
+const {
+    getLateEntryAlerts
+} = require("../controllers/wardenLateEntryController");
 
 const {
     registerWarden,
@@ -41,6 +44,7 @@ router.post("/grievances", requireWarden, submitWardenGrievance);
 // Dashboard statistics
 router.get("/dashboard-stats", getDashboardStats);
 router.get("/stats", getDashboardStats);
+router.get("/late-entry-alerts", requireWarden, getLateEntryAlerts);
 
 // Warden profile routes
 router.get("/profile/:employee_id", getWardenProfile);
