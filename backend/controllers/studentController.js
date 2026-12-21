@@ -592,5 +592,8 @@ module.exports = {
     rejectStudent,
     removeStudentPermanently,
     registerStudent,
-    loginStudent
+    loginStudent,
+    getStudentProfile,
+    getStudentRegistrations,
+    searchStudentsByName
 };
