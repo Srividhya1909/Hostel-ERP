@@ -58,6 +58,18 @@ function hideAlert(el) {
   if (!el) return;
   el.className = "alert";
 }
+function isValidMobileNumber(phone) {
+  return /^[0-9]{10}$/.test(String(phone).trim());
+}
+
+function restrictMobileInput(inputId) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+
+  input.addEventListener("input", () => {
+    input.value = input.value.replace(/\D/g, "").slice(0, 10);
+  });
+}
 
 /* File upload validation — JPG / PNG / PDF, max 2 MB */
 const ALLOWED_FILE_TYPES = ["image/jpeg", "image/png", "application/pdf"];
@@ -282,6 +294,15 @@ function handleStudentRegistration() {
   const phone = document.getElementById("regStudentContact").value.trim();
   const email = document.getElementById("regEmail").value.trim();
   const parentPhone = document.getElementById("regParentContact").value.trim();
+  if (!isValidMobileNumber(phone)) {
+  showAlert(alertBox, "Student mobile number must contain exactly 10 digits.", "error");
+  return;
+}
+
+if (!isValidMobileNumber(parentPhone)) {
+  showAlert(alertBox, "Parent mobile number must contain exactly 10 digits.", "error");
+  return;
+}
   const address = document.getElementById("regAddress").value.trim();
   const passVal = document.getElementById("regPassword").value;
   const confirmVal = document.getElementById("regConfirmPassword").value;
@@ -780,6 +801,9 @@ document.addEventListener("DOMContentLoaded", () => {
  initPassportPhotoPreview();
  initForgotPassword();
  initStudentVerification();
+ restrictMobileInput("regStudentContact");
+restrictMobileInput("regParentContact");
+restrictMobileInput("regPhone");
 
 
   const wardenLoginForm = document.getElementById("wardenLoginForm");
@@ -1009,6 +1033,15 @@ if (wardenRegisterForm) {
 
     const phone =
       document.getElementById("regPhone").value.trim();
+      if (!isValidMobileNumber(phone)) {
+  showAlert(
+    alertBox,
+    "Warden mobile number must contain exactly 10 digits.",
+    "error"
+  );
+  return;
+}
+
 
     const address =
       document.getElementById("regAddress").value.trim();

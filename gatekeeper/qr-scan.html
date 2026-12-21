@@ -102,10 +102,6 @@
               <button class="btn btn-primary" id="toggleCameraBtn">
                 <i class="fa-solid fa-camera"></i> Start Camera
               </button>
-              <button class="btn btn-outline" id="uploadBtn">
-                <i class="fa-solid fa-image"></i> Scan from Photo
-              </button>
-              <input type="file" id="qrFile" accept="image/*" style="display:none">
             </div>
 
             <div class="form-group" style="margin-top:20px;">
@@ -188,8 +184,6 @@
        getImageData runs about ten times a second while scanning. */
     const canvasCtx = canvasEl.getContext("2d", { willReadFrequently: true });
     const toggleCameraBtn = document.getElementById("toggleCameraBtn");
-    const uploadBtn = document.getElementById("uploadBtn");
-    const qrFile = document.getElementById("qrFile");
     const camPlaceholder = document.getElementById("camPlaceholder");
     const scanFrame = document.getElementById("scanFrame");
     const camSelect = document.getElementById("camSelect");
@@ -389,51 +383,6 @@
 
       rafId = requestAnimationFrame(tickScan);
     }
-
-    /* ---------------- Scan from a photo (no camera needed) ---------------- */
-    uploadBtn.addEventListener("click", () => {
-      if (!decodeQr) {
-        showToast("error", "Decoder missing", "vendor/jsQR.js did not load. Reload the page.");
-        return;
-      }
-      qrFile.click();
-    });
-
-    qrFile.addEventListener("change", () => {
-      const file = qrFile.files && qrFile.files[0];
-      if (!file) return;
-      setStatus("info", "Reading the image…");
-
-      const img = new Image();
-      img.onload = () => {
-        const max = 1200;
-        const scale = Math.min(1, max / Math.max(img.width, img.height));
-        canvasEl.width = Math.round(img.width * scale);
-        canvasEl.height = Math.round(img.height * scale);
-        canvasCtx.drawImage(img, 0, 0, canvasEl.width, canvasEl.height);
-
-        try {
-          const image = canvasCtx.getImageData(0, 0, canvasEl.width, canvasEl.height);
-          const code = decodeQr(image.data, image.width, image.height, { inversionAttempts: "attemptBoth" });
-          if (code && code.data) {
-            setStatus("ok", "QR code found in the image — verifying…");
-            verifyQr(code.data.trim());
-          } else {
-            setStatus("warn", "No QR code was found in that image. Try a sharper, closer photo, or type the token.");
-            showToast("warning", "No QR found", "Try a clearer photo of the pass.");
-          }
-        } catch (err) {
-          setStatus("err", "That image could not be read.");
-        }
-        URL.revokeObjectURL(img.src);
-        qrFile.value = "";
-      };
-      img.onerror = () => {
-        setStatus("err", "That file is not a readable image.");
-        qrFile.value = "";
-      };
-      img.src = URL.createObjectURL(file);
-    });
 
     /* ---------------- Manual token entry ---------------- */
     manualVerifyBtn.addEventListener("click", () => {

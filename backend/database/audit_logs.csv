@@ -1,4 +1,75 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1797742755693,admin,CREATE,rooms,B305,Room B305 saved with capacity 4,2026-12-20T04:59:15.693Z
+AUD-1797742741409,admin,CREATE,rooms,B304,Room B304 saved with capacity 4,2026-12-20T04:59:01.409Z
+AUD-1797742725755,admin,CREATE,rooms,B303,Room B303 saved with capacity 4,2026-12-20T04:58:45.755Z
+AUD-1797742710841,admin,CREATE,rooms,B302,Room B302 saved with capacity 4,2026-12-20T04:58:30.841Z
+AUD-1797742695860,admin,CREATE,rooms,B301,Room B301 saved with capacity 4,2026-12-20T04:58:15.860Z
+AUD-1797742677222,admin,CREATE,rooms,B205,Room B205 saved with capacity 4,2026-12-20T04:57:57.222Z
+AUD-1797742663101,admin,CREATE,rooms,B204,Room B204 saved with capacity 4,2026-12-20T04:57:43.101Z
+AUD-1797742652733,admin,CREATE,rooms,B203,Room B203 saved with capacity 4,2026-12-20T04:57:32.733Z
+AUD-1797742639294,admin,UPDATE,rooms,B201,Room B201 saved with capacity 4,2026-12-20T04:57:19.294Z
+AUD-1797742630115,admin,CREATE,rooms,B202,Room B202 saved with capacity 4,2026-12-20T04:57:10.115Z
+AUD-1797742615876,admin,CREATE,rooms,B201,Room B201 saved with capacity 4,2026-12-20T04:56:55.876Z
+AUD-1797742604210,admin,CREATE,rooms,B105,Room B105 saved with capacity 4,2026-12-20T04:56:44.210Z
+AUD-1797742590101,admin,CREATE,rooms,B104,Room B104 saved with capacity 4,2026-12-20T04:56:30.101Z
+AUD-1797742576346,admin,CREATE,rooms,B103,Room B103 saved with capacity 4,2026-12-20T04:56:16.346Z
+AUD-1797742565489,admin,CREATE,rooms,B102,Room B102 saved with capacity 4,2026-12-20T04:56:05.489Z
+AUD-1797742542992,admin,CREATE,rooms,B101,Room B101 saved with capacity 4,2026-12-20T04:55:42.992Z
+AUD-1797742499395,admin,CREATE,rooms,A305,Room A305 saved with capacity 4,2026-12-20T04:54:59.395Z
+AUD-1797742484087,admin,CREATE,rooms,A304,Room A304 saved with capacity 4,2026-12-20T04:54:44.087Z
+AUD-1797742472839,admin,UPDATE,rooms,A303,Room A303 saved with capacity 4,2026-12-20T04:54:32.839Z
+AUD-1797742463879,admin,UPDATE,rooms,A302,Room A302 saved with capacity 4,2026-12-20T04:54:23.879Z
+AUD-1797742455839,admin,UPDATE,rooms,A301,Room A301 saved with capacity 4,2026-12-20T04:54:15.839Z
+AUD-1797742448400,admin,UPDATE,rooms,A205,Room A205 saved with capacity 4,2026-12-20T04:54:08.400Z
+AUD-1797742440892,admin,UPDATE,rooms,A204,Room A204 saved with capacity 4,2026-12-20T04:54:00.892Z
+AUD-1797742434093,admin,UPDATE,rooms,A202,Room A202 saved with capacity 4,2026-12-20T04:53:54.093Z
+AUD-1797742427577,admin,UPDATE,rooms,A203,Room A203 saved with capacity 4,2026-12-20T04:53:47.577Z
+AUD-1797742418743,admin,CREATE,rooms,A305,Room A305 saved with capacity 4,2026-12-20T04:53:38.743Z
+AUD-1797742402707,admin,CREATE,rooms,302,Room 302 saved with capacity 4,2026-12-20T04:53:22.707Z
+AUD-1797742387565,admin,CREATE,rooms,301,Room 301 saved with capacity 4,2026-12-20T04:53:07.565Z
+AUD-1797742370335,admin,CREATE,rooms,205,Room 205 saved with capacity 4,2026-12-20T04:52:50.335Z
+AUD-1797742357508,admin,CREATE,rooms,204,Room 204 saved with capacity 4,2026-12-20T04:52:37.508Z
+AUD-1797742342276,admin,CREATE,rooms,203,Room 203 saved with capacity 4,2026-12-20T04:52:22.276Z
+AUD-1797742327498,admin,CREATE,rooms,202,Room 202 saved with capacity 4,2026-12-20T04:52:07.498Z
+AUD-1797741872558,admin,UPDATE,rooms,A201,Room A201 saved with capacity 4,2026-12-20T04:44:32.558Z
+AUD-1797741862479,admin,UPDATE,rooms,A104,Room A104 saved with capacity 4,2026-12-20T04:44:22.479Z
+AUD-1797741855483,admin,UPDATE,rooms,A103,Room A103 saved with capacity 4,2026-12-20T04:44:15.483Z
+AUD-1797741848048,admin,UPDATE,rooms,A102,Room A102 saved with capacity 4,2026-12-20T04:44:08.048Z
+AUD-1797741842338,admin,UPDATE,rooms,A101,Room A101 saved with capacity 4,2026-12-20T04:44:02.338Z
+AUD-1797741835367,admin,DELETE,rooms,A102,Room deleted; 0 student allocations moved to Room Not Allocated,2026-12-20T04:43:55.367Z
+AUD-1797741832390,admin,DELETE,rooms,A101,Room deleted; 0 student allocations moved to Room Not Allocated,2026-12-20T04:43:52.390Z
+AUD-1797741823760,admin,UPDATE,rooms,A105,Room A105 saved with capacity 4,2026-12-20T04:43:43.760Z
+AUD-1797741801227,admin,LOGIN,admin,admin,Admin login,2026-12-20T04:43:21.227Z
+AUD-1797741313327,admin,UPDATE,rooms,A113,Room A113 saved with capacity 4,2026-12-20T04:35:13.327Z
+AUD-1797739271236,admin,CREATE,rooms,A102,Room A102 saved with capacity 4,2026-12-20T04:01:11.236Z
+AUD-1797738896031,admin,CREATE,rooms,A101,Room A101 saved with capacity 4,2026-12-20T03:54:56.031Z
+AUD-1797738003918,admin,CREATE,rooms,A211,Room A211 saved with capacity 4,2026-12-20T03:40:03.918Z
+AUD-1797737974812,admin,CREATE,rooms,A115,Room A115 saved with capacity 4,2026-12-20T03:39:34.813Z
+AUD-1797737963608,admin,CREATE,rooms,A114,Room A114 saved with capacity 4,2026-12-20T03:39:23.608Z
+AUD-1797737949147,admin,CREATE,rooms,A113,Room A113 saved with capacity 4,2026-12-20T03:39:09.147Z
+AUD-1797737933037,admin,CREATE,rooms,A112,Room A112 saved with capacity 4,2026-12-20T03:38:53.037Z
+AUD-1797737920149,admin,CREATE,rooms,A111,Room A111 saved with capacity 4,2026-12-20T03:38:40.149Z
+AUD-1797737851258,admin,CREATE,blocks,BLK-B,Block B saved,2026-12-20T03:37:31.258Z
+AUD-1797737835551,admin,CREATE,blocks,BLK-A,Block A saved,2026-12-20T03:37:15.551Z
+AUD-1797737823110,admin,DELETE,blocks,BLK-A,Block deleted; 59 rooms and 3 student allocations affected,2026-12-20T03:37:03.110Z
+AUD-1797737818285,admin,DELETE,blocks,BLK-C,Block deleted; 60 rooms and 0 student allocations affected,2026-12-20T03:36:58.285Z
+AUD-1797737761523,admin,UPDATE,blocks,BLK-A,Block A saved,2026-12-20T03:36:01.523Z
+AUD-1797737747400,admin,UPDATE,blocks,BLK-C,Block B saved,2026-12-20T03:35:47.400Z
+AUD-1797737727284,admin,DELETE,blocks,BLK-B,Block deleted; 60 rooms and 2 student allocations affected,2026-12-20T03:35:27.284Z
+AUD-1797737665389,admin,LOGIN,admin,admin,Admin login,2026-12-20T03:34:25.391Z
+AUD-1797692746669,admin,LOGIN,admin,admin,Admin login,2026-12-19T15:05:46.669Z
+AUD-1797690558844,admin,LOGIN,admin,admin,Admin login,2026-12-19T14:29:18.845Z
+AUD-1797680193188,admin,LOGIN,admin,admin,Admin login,2026-12-19T11:36:33.188Z
+AUD-1797678125236,admin,LOGIN,admin,admin,Admin login,2026-12-19T11:02:05.236Z
+AUD-1797664737302,admin,LOGIN,admin,admin,Admin login,2026-12-19T07:18:57.302Z
+AUD-1797663520327,admin,LOGIN,admin,admin,Admin login,2026-12-19T06:58:40.327Z
+AUD-1797661135312,admin,UPDATE,rooms,A111,Room A111 saved with capacity 5,2026-12-19T06:18:55.312Z
+AUD-1797661083484,admin,DELETE,blocks,BLK-D,Block deleted; 60 rooms and 0 student allocations affected,2026-12-19T06:18:03.484Z
+AUD-1797661005355,admin,LOGIN,admin,admin,Admin login,2026-12-19T06:16:45.355Z
+AUD-1797659502489,admin,DELETE,rooms,A118,Room deleted; 1 student allocations moved to Room Not Allocated,2026-12-19T05:51:42.489Z
+AUD-1797659447578,admin,DELETE,rooms,A102,Room deleted; 1 student allocations moved to Room Not Allocated,2026-12-19T05:50:47.578Z
+AUD-1797659349920,admin,CREATE,rooms,A321,Room A321 saved with capacity 4,2026-12-19T05:49:09.920Z
+AUD-1797659290513,admin,LOGIN,admin,admin,Admin login,2026-12-19T05:48:10.513Z
 AUD-1797171634699,ADM101,APPROVE_WARDEN,wardens,WRD104,Warden registration approved,2026-12-13T14:20:34.699Z
 AUD-1797171534460,ADM101,APPROVE_WARDEN,wardens,WRD103,Warden registration approved,2026-12-13T14:18:54.460Z
 AUD-1797171515512,ADM101,LOGIN,admin,ADM101,Admin login,2026-12-13T14:18:35.513Z

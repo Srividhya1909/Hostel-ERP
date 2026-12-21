@@ -15,9 +15,9 @@ const auditCsv = path.join(__dirname, "../database/audit_logs.csv");
 const passwordResetsJson = path.join(__dirname, "../database/password_resets.json");
 
 const studentHeaders = [
-    { id: "admission_no", title: "admission_no" },
     { id: "roll_no", title: "roll_no" },
     { id: "full_name", title: "full_name" },
+    { id: "gender", title: "gender" },
     { id: "email", title: "email" },
     { id: "phone_no", title: "phone_no" },
     { id: "department", title: "department" },
@@ -112,7 +112,6 @@ const loginUnified = async (req, res) => {
         if (!role || role === "student") {
             const students = await readCSV(studentsCsv);
             const student = students.find(s =>
-                String(s.admission_no || "").trim().toLowerCase() === identifier ||
                 String(s.roll_no || "").trim().toLowerCase() === identifier ||
                 String(s.email || "").trim().toLowerCase() === identifier
             );
@@ -333,7 +332,6 @@ const forgotPassword = async (req, res) => {
             const students = await readCSV(studentsCsv);
             user = students.find(s =>
                 String(s.email || "").trim().toLowerCase() === email ||
-                String(s.admission_no || "").trim().toLowerCase() === email ||
                 String(s.roll_no || "").trim().toLowerCase() === email
             );
         }

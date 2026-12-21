@@ -12,16 +12,17 @@ const {
     toggleMaintenance
 } = require("../controllers/roomController");
 const { requireWarden } = require("../services/wardenSession");
+const { optionalWardenHostel } = require("../middleware/wardenHostelAccess");
 
-router.get("/stats", getRoomStats);
-router.get("/waiting-students", getStudentsWaitingForAllocation);
-router.get("/waiting", getStudentsWaitingForAllocation);
-router.post("/allocate", allocateRoom);
+router.get("/stats", optionalWardenHostel, getRoomStats);
+router.get("/waiting-students", optionalWardenHostel, getStudentsWaitingForAllocation);
+router.get("/waiting", optionalWardenHostel, getStudentsWaitingForAllocation);
+router.post("/allocate", optionalWardenHostel, allocateRoom);
 router.post("/vacate", requireWarden, vacateRoom);
 router.delete("/:roomId/allocations/:studentId", requireWarden, cancelStudentRoomAllocationByWarden);
-router.post("/transfer", requireWarden, transferRoom);
+router.post("/transfer", requireWarden, optionalWardenHostel, transferRoom);
 router.post("/maintenance", toggleMaintenance);
-router.get("/", getAllRooms);
+router.get("/", optionalWardenHostel, getAllRooms);
 
 module.exports = router;
 

@@ -62,9 +62,21 @@
           <input type="email" id="regEmail" name="email" placeholder="you@example.com" required>
         </div>
         <div class="field">
-          <label for="regPhone">Phone</label>
-          <input type="tel" id="regPhone" name="phone" placeholder="10-digit mobile number" pattern="[0-9]{10}" required>
-        </div>
+  <label for="regPhone">Phone</label>
+  <input
+    type="tel"
+    id="regPhone"
+    name="phone"
+    placeholder="10-digit mobile number"
+    inputmode="numeric"
+    pattern="[0-9]{10}"
+    minlength="10"
+    maxlength="10"
+    required
+    title="Mobile number must contain exactly 10 digits."
+  >
+  <span class="field-hint">Enter exactly 10 digits.</span>
+</div>
       </div>
 
       <div class="field">

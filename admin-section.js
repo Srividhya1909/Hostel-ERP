@@ -8,8 +8,7 @@
 
    Every module renders a searchable list and a "View Details"
    modal; wardens additionally get the registration approval
-   workflow, and reports covers Outpass / Leave approved and
-   rejected figures.
+   workflow, and reports shows approved Outpass / Leave counts.
 
    Data source: the existing Express + CSV backend under
    /api/admin-management. No Warden, Student or Gatekeeper
@@ -23,6 +22,7 @@ const ADMIN_HEADERS = () => ({
 });
 
 const SECTION = window.ADMIN_SECTION || 'students';
+const REPORT_TIME_ZONE = 'Asia/Kolkata';
 
 /* ------------------------------------------------------------
    Module definitions
@@ -81,7 +81,7 @@ const DEFINITIONS = {
     statuses: ['Active', 'Inactive']
   },
   rooms: {
-    title: 'Room Details',
+    title: 'Hostel Infrastructure Management',
     icon: 'fa-bed',
     key: 'room_id',
     type: 'entity',
@@ -90,12 +90,12 @@ const DEFINITIONS = {
       { k: 'room_id', t: 'Room' },
       { k: 'block', t: 'Block' },
       { k: 'floor', t: 'Floor' },
-      { k: 'capacity', t: 'Capacity' },
+      { k: 'capacity', t: 'Occupancy / Capacity' },
       { k: 'occupied', t: 'Occupied' },
       { k: 'occupants', t: 'Occupants' },
       { k: 'status', t: 'Status', pill: true }
     ],
-    formFields: ['room_id', 'block', 'floor', 'capacity', 'occupied', 'status'],
+    formFields: ['room_id', 'block', 'floor', 'capacity'],
     statuses: ['Available', 'Partially Filled', 'Full', 'Maintenance']
   },
   audit: {
@@ -113,6 +113,24 @@ const DEFINITIONS = {
       { k: 'details', t: 'Details' }
     ]
   }
+};
+
+const USER_EXPORT_FIELDS = {
+  students: [
+    'admission_no', 'roll_no', 'full_name', 'gender', 'email', 'phone_no',
+    'department', 'year', 'parents_phone', 'address', 'id_proof',
+    'passport_photo', 'room_no', 'status', 'approved_by', 'approved_date',
+    'created_at', 'rejection_reason'
+  ],
+  wardens: [
+    'employee_id', 'full_name', 'department', 'shift', 'email', 'phone_no',
+    'address', 'id_proof', 'created_at', 'status', 'approved_by',
+    'approved_date', 'rejection_reason'
+  ],
+  security: [
+    'gatekeeper_id', 'full_name', 'role', 'shift', 'phone_no', 'gate',
+    'status', 'created_at'
+  ]
 };
 
 let data = {};          /* /api/admin-management payload */
@@ -170,6 +188,103 @@ async function loadOverview() {
   overviewData = body.overview || {};
 }
 
+function userExportColumns(rows) {
+  const keys = new Set(USER_EXPORT_FIELDS[SECTION] || []);
+  rows.forEach(row => Object.keys(row || {}).forEach(key => keys.add(key)));
+  return [...keys].filter(key => !/password|hash/i.test(key));
+}
+
+function exportValue(row, key) {
+  const value = row[key];
+  if (SECTION === 'students' && key === 'room_no' && !String(value || '').trim()) {
+    return 'Not Allocated';
+  }
+  if (value === undefined || value === null) return '';
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+function exportHeader(key) {
+  return key.replace(/_/g, ' ').replace(/\b\w/g, char => char.toUpperCase());
+}
+
+function downloadFile(filename, contents, type) {
+  const url = URL.createObjectURL(new Blob([contents], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportUsersCsv() {
+  const rows = data[SECTION] || [];
+  const columns = userExportColumns(rows);
+  const csv = [
+    columns.map(exportHeader).map(value => `"${value.replace(/"/g, '""')}"`).join(','),
+    ...rows.map(row => columns.map(key => `"${exportValue(row, key).replace(/"/g, '""')}"`).join(','))
+  ].join('\r\n');
+
+  downloadFile(
+    `hostelerp-${SECTION}-${new Date().toISOString().slice(0, 10)}.csv`,
+    `\uFEFF${csv}`,
+    'text/csv;charset=utf-8;'
+  );
+}
+
+function openPrintDocument(title, columns, rows, summaryText = '') {
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) {
+    notify('warning', 'PDF export blocked', 'Allow pop-ups for this site to print or save this report as a PDF.');
+    return;
+  }
+
+  const tableRows = rows.length
+    ? rows.map(row => `<tr>${row.map(value => `<td>${esc(value)}</td>`).join('')}</tr>`).join('')
+    : `<tr><td colspan="${columns.length}">No records available.</td></tr>`;
+  const summary = summaryText ? `<p class="summary">${esc(summaryText)}</p>` : '';
+  const html = `<!doctype html>
+    <html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
+      <style>
+        @page { size: landscape; margin: 12mm; }
+        body { color: #172033; font: 12px Arial, sans-serif; }
+        h1 { font-size: 20px; margin: 0 0 16px; }
+        .summary { margin: 0 0 14px; color: #475569; }
+        table { border-collapse: collapse; table-layout: auto; width: 100%; }
+        th, td { border: 1px solid #cbd5e1; padding: 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+        th { background: #eaf0f8; font-size: 10px; }
+        td { font-size: 9px; }
+        thead { display: table-header-group; }
+        tr { break-inside: avoid; }
+      </style>
+    </head><body><h1>${esc(title)}</h1>${summary}
+      <table><thead><tr>${columns.map(column => `<th>${esc(column)}</th>`).join('')}</tr></thead>
+      <tbody>${tableRows}</tbody></table>
+    </body></html>`;
+
+  try {
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+    setTimeout(() => {
+      printWindow.focus();
+      printWindow.print();
+    }, 250);
+  } catch (error) {
+    printWindow.close();
+    notify('error', 'Could not prepare PDF export', error.message);
+  }
+}
+
+function exportUsersPdf() {
+  const records = data[SECTION] || [];
+  const columns = userExportColumns(records);
+  const rows = records.map(record => columns.map(key => exportValue(record, key)));
+  const title = DEFINITIONS[SECTION].title;
+  openPrintDocument(title, columns.map(exportHeader), rows);
+}
+
 /* ------------------------------------------------------------
    Generic list module (students / wardens / gatekeepers / rooms / audit)
    ------------------------------------------------------------ */
@@ -216,6 +331,9 @@ function renderTable() {
     const cells = def.cols.map(c => {
       let value = row[c.k];
       if (c.date) return `<td>${fmtDate(value)}</td>`;
+      if (SECTION === 'rooms' && c.k === 'capacity') {
+        return `<td>${esc(row.occupied || 0)} / ${esc(value || 0)} students</td>`;
+      }
       if (c.pill) {
         const status = value || (def.type === 'users' ? 'Active' : '');
         return `<td><span class="${pillClass(status)}">${esc(status || '—')}</span></td>`;
@@ -241,9 +359,7 @@ function renderTable() {
       actions = `<button class="btn-small" onclick="viewDetails('${esc(id)}')">
                    <i class="fa-regular fa-eye"></i> View Details</button>
                  <button class="btn-small" onclick="editRecord('${esc(id)}')">Edit</button>`;
-      if (SECTION === 'rooms') {
-        actions += `<button class="btn-small" onclick="assignStudent('${esc(id)}')">Assign Student</button>`;
-      }
+                 
       actions += `<button class="btn-small" onclick="deleteRecord('${esc(id)}')">Delete</button>`;
     } else if (SECTION === 'audit') {
       actions = `<button class="btn-small" onclick="viewDetails('${esc(id)}')">
@@ -386,10 +502,20 @@ function openForm(item = {}) {
   const def = DEFINITIONS[SECTION];
   const fields = def.formFields || Object.keys(item);
   el('formTitle').textContent = `${item[def.key] ? 'Edit' : 'Add'} ${def.title.replace(/ Details$/, '')}`;
-  el('formFields').innerHTML = fields.map(f => `
-    <div><label>${esc(f.replace(/_/g, ' '))}</label>
-      <input name="${esc(f)}" value="${esc(item[f] || '')}" ${item[def.key] && f === def.key ? 'readonly' : ''}></div>
-  `).join('');
+  el('formFields').dataset.originalRoomId =
+  SECTION === 'rooms' ? (item.room_id || '') : '';
+  el('formFields').innerHTML = fields.map(f => {
+    if (SECTION === 'rooms' && f === 'block') {
+      const blocks = (data.blocks || []).filter(block => String(block.status || 'Active').toLowerCase() !== 'inactive');
+      return `<div><label>Block</label><select name="block" required>${blocks.map(block => {
+        const identifier = block.identifier || block.block_id;
+        return `<option value="${esc(identifier)}" ${String(item.block || '').toUpperCase() === String(identifier).toUpperCase() ? 'selected' : ''}>${esc(identifier)} — ${esc(block.name || '')}</option>`;
+      }).join('')}</select></div>`;
+    }
+    const inputType = f === 'capacity' ? 'number' : 'text';
+    return `<div><label>${esc(f.replace(/_/g, ' '))}</label>
+      <input name="${esc(f)}" type="${inputType}" ${inputType === 'number' ? 'min="1" step="1"' : ''} value="${esc(item[f] || '')}" ${item[def.key] && f === def.key && SECTION !== 'rooms' ? 'readonly' : ''} required></div>`;
+  }).join('');
   el('formModal').classList.add('show');
 }
 
@@ -400,39 +526,184 @@ function editRecord(id) {
   openForm((data[SECTION] || []).find(x => String(x[def.key]) === String(id)) || {});
 }
 
+
 async function saveRecord(event) {
   event.preventDefault();
   const payload = Object.fromEntries(new FormData(event.target).entries());
+
   try {
-    await api(`/api/admin-management/entity/${SECTION}`, { method: 'POST', body: JSON.stringify(payload) });
+    if (SECTION === 'rooms') {
+      const originalRoomId = el('formFields').dataset.originalRoomId;
+
+      const isEditing = Boolean(originalRoomId);
+
+      const url = isEditing
+        ? `/api/admin-management/infrastructure/rooms/${encodeURIComponent(originalRoomId)}`
+        : '/api/admin-management/infrastructure/rooms';
+
+      await api(url, {
+        method: isEditing ? 'PUT' : 'POST',
+        body: JSON.stringify(payload)
+      });
+    } else {
+      await api(`/api/admin-management/entity/${SECTION}`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    }
+
     closeForm();
     await loadManagement();
     renderTable();
     notify('success', 'Saved', 'The record was saved successfully.');
-  } catch (e) { notify('error', 'Could not save', e.message); }
+  } catch (e) {
+    notify('error', 'Could not save', e.message);
+  }
 }
 
+
 async function deleteRecord(id) {
-  if (!confirm('Delete this record permanently?')) return;
+  if (SECTION !== 'rooms') {
+    if (!confirm('Delete this record permanently?')) return;
+  }
+
+  const performDelete = async () => {
+    try {
+      const url = SECTION === 'rooms'
+        ? `/api/admin-management/infrastructure/rooms/${encodeURIComponent(id)}`
+        : `/api/admin-management/entity/${SECTION}/${encodeURIComponent(id)}`;
+      const result = await api(url, { method: 'DELETE' });
+      await loadManagement();
+      renderTable();
+      renderBlocks();
+      notify('success', 'Deleted', result.message || `Record ${id} was removed.`);
+    } catch (e) { notify('error', 'Could not delete', e.message); }
+  };
+
+  if (SECTION === 'rooms') {
+    const room = (data.rooms || []).find(row => String(row.room_id).toUpperCase() === String(id).toUpperCase());
+    const occupied = Number(room?.occupied || 0);
+    openConfirmModal({
+      title: occupied > 0 ? 'Delete occupied room?' : 'Delete room?',
+      message: occupied > 0
+        ? `This room currently has ${occupied} allocated student${occupied === 1 ? '' : 's'}. Deleting this room will move all ${occupied} student${occupied === 1 ? '' : 's'} to Room Not Allocated. Their student information will remain unchanged.`
+        : `Delete Room ${id}? This action cannot be undone.`,
+      confirmLabel: occupied > 0 ? 'Continue to Final Confirmation' : 'Delete Room',
+      confirmClass: 'btn-danger',
+      onConfirm: () => {
+        if (occupied > 0 && !window.confirm(`Final confirmation: permanently delete Room ${id} and move ${occupied} student${occupied === 1 ? '' : 's'} to Room Not Allocated?`)) return;
+        performDelete();
+      }
+    });
+    return;
+  }
+
   try {
-    await api(`/api/admin-management/entity/${SECTION}/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    await loadManagement();
-    renderTable();
-    notify('success', 'Deleted', `Record ${id} was removed.`);
+    await performDelete();
   } catch (e) { notify('error', 'Could not delete', e.message); }
 }
 
-async function assignStudent(roomId) {
-  const admission = prompt('Enter the student admission number to assign to this room:');
-  if (!admission) return;
+function blockIdentifier(block) {
+  return block?.identifier || block?.block_id || '';
+}
+
+function renderBlocks() {
+  const tableBody = el('blockTableBody');
+  if (!tableBody) return;
+  const blocks = data.blocks || [];
+  tableBody.innerHTML = blocks.length
+    ? blocks.map(block => {
+      const identifier = blockIdentifier(block);
+      const roomCount = (data.rooms || []).filter(room =>
+        String(room.block || '').toUpperCase() === String(identifier).toUpperCase()
+      ).length;
+      const studentCount = (data.students || []).filter(student => {
+        const roomId = String(student.room_no || '').toUpperCase();
+        return roomId !== '' && roomId !== 'NOT ALLOCATED' &&
+          (data.rooms || []).some(room => String(room.room_id).toUpperCase() === roomId &&
+            String(room.block).toUpperCase() === String(identifier).toUpperCase());
+      }).length;
+      return `<tr>
+        <td>${esc(identifier)}</td><td>${esc(block.name || '—')}</td><td>${esc(block.description || '—')}</td>
+        <td>${roomCount} rooms · ${studentCount} students</td><td>${esc(block.status || 'Active')}</td>
+        <td><div class="actions">
+          <button class="btn-small" type="button" onclick="editBlock('${esc(block.block_id)}')">Edit</button>
+          <button class="btn-small" type="button" onclick="deleteBlock('${esc(block.block_id)}')">Delete</button>
+        </div></td>
+      </tr>`;
+    }).join('')
+    : '<tr><td colspan="6"><div class="empty-state">No building blocks have been configured.</div></td></tr>';
+}
+
+function openBlockForm(block = null) {
+  const form = el('blockForm');
+  form.dataset.blockId = block?.block_id || '';
+  form.elements.identifier.value = blockIdentifier(block);
+  form.elements.name.value = block?.name || '';
+  form.elements.description.value = block?.description || '';
+  form.elements.status.value = block?.status || 'Active';
+  el('blockModalTitle').textContent = block ? 'Edit Building Block' : 'Add Building Block';
+  el('blockModal').classList.add('show');
+}
+
+function closeBlockForm() {
+  el('blockModal').classList.remove('show');
+}
+
+function editBlock(blockId) {
+  const block = (data.blocks || []).find(row => String(row.block_id) === String(blockId));
+  if (block) openBlockForm(block);
+}
+
+async function saveBlock(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const payload = Object.fromEntries(new FormData(form).entries());
+  const blockId = form.dataset.blockId;
   try {
-    await api(`/api/admin-management/rooms/${encodeURIComponent(roomId)}/assign`, {
-      method: 'PATCH', body: JSON.stringify({ admission_no: admission.trim() })
+    await api(blockId
+      ? `/api/admin-management/infrastructure/blocks/${encodeURIComponent(blockId)}`
+      : '/api/admin-management/infrastructure/blocks',
+    {
+      method: blockId ? 'PUT' : 'POST',
+      body: JSON.stringify(payload)
     });
+    closeBlockForm();
     await loadManagement();
+    renderBlocks();
     renderTable();
-    notify('success', 'Student assigned', `${admission} is now allotted to ${roomId}.`);
-  } catch (e) { notify('error', 'Could not assign student', e.message); }
+    notify('success', 'Block saved', `Block ${payload.identifier} was saved successfully.`);
+  } catch (error) {
+    notify('error', 'Could not save block', error.message);
+  }
+}
+
+async function deleteBlock(blockId) {
+  const block = (data.blocks || []).find(row => String(row.block_id) === String(blockId));
+  const identifier = blockIdentifier(block);
+  const rooms = (data.rooms || []).filter(room => String(room.block || '').toUpperCase() === String(identifier).toUpperCase());
+  const students = rooms.reduce((count, room) =>
+    count + Number(room.occupied || 0), 0);
+
+  openConfirmModal({
+    title: 'Delete building block?',
+    message: rooms.length
+      ? `This block contains ${rooms.length} room${rooms.length === 1 ? '' : 's'} and ${students} allocated student${students === 1 ? '' : 's'}. Deleting it will remove all rooms and move affected students to Room Not Allocated.`
+      : `Delete Block ${identifier}?`,
+    confirmLabel: rooms.length ? 'Continue to Final Confirmation' : 'Delete Block',
+    confirmClass: 'btn-danger',
+    onConfirm: () => {
+      if (rooms.length && !window.confirm(`Final confirmation: delete Block ${identifier}, all ${rooms.length} room${rooms.length === 1 ? '' : 's'}, and move ${students} student${students === 1 ? '' : 's'} to Room Not Allocated?`)) return;
+      api(`/api/admin-management/infrastructure/blocks/${encodeURIComponent(blockId)}`, { method: 'DELETE' })
+        .then(async result => {
+          await loadManagement();
+          renderBlocks();
+          renderTable();
+          notify('success', 'Block deleted', result.message || `Block ${identifier} was removed.`);
+        })
+        .catch(error => notify('error', 'Could not delete block', error.message));
+    }
+  });
 }
 
 /* ------------------------------------------------------------
@@ -507,93 +778,254 @@ async function decideWarden(employeeId, decision) {
 }
 
 /* ------------------------------------------------------------
-   Reports — Outpass / Leave approved and rejected
+   Reports — approved Outpass / Leave requests by approval date
    ------------------------------------------------------------ */
-let reportData = null;
-
-function reportQuery() {
-  const params = new URLSearchParams();
-  const from = el('reportFrom').value;
-  const to = el('reportTo').value;
-  if (from) params.set('from', from);
-  if (to) params.set('to', to);
-  params.set('type', el('reportType').value);
-  params.set('status', el('reportStatus').value);
-  return params.toString();
-}
-
-async function runReport() {
-  try {
-    const body = await api(`/api/admin-management/reports/requests?${reportQuery()}`);
-    reportData = body.report;
-    renderReport();
-  } catch (e) { notify('error', 'Could not generate report', e.message); }
-}
-
-function renderReport() {
-  if (!reportData) return;
-  const o = reportData.outpass, l = reportData.leave;
-
-  el('reportSummary').innerHTML = `
-    <div class="report-card">
-      <h4><i class="fa-solid fa-door-open"></i> Outpass Requests</h4>
-      <div class="report-line"><span>Approved</span><b style="color:#166534">${o.approved}</b></div>
-      <div class="report-line"><span>Rejected</span><b style="color:#991b1b">${o.rejected}</b></div>
-      <div class="report-line"><span>Pending</span><b style="color:#92400e">${o.pending}</b></div>
-      <div class="report-line"><span>Total</span><b>${o.total}</b></div>
-    </div>
-    <div class="report-card">
-      <h4><i class="fa-solid fa-plane-departure"></i> Leave Requests</h4>
-      <div class="report-line"><span>Approved</span><b style="color:#166534">${l.approved}</b></div>
-      <div class="report-line"><span>Rejected</span><b style="color:#991b1b">${l.rejected}</b></div>
-      <div class="report-line"><span>Pending</span><b style="color:#92400e">${l.pending}</b></div>
-      <div class="report-line"><span>Total</span><b>${l.total}</b></div>
-    </div>
-    <div class="report-card">
-      <h4><i class="fa-solid fa-user-tie"></i> Decisions by Warden</h4>
-      ${(reportData.by_warden || []).length
-        ? reportData.by_warden.slice(0, 8).map(w => `<div class="report-line">
-            <span>${esc(w.warden)}</span>
-            <span><b style="color:#166534">${w.approved}</b> / <b style="color:#991b1b">${w.rejected}</b></span>
-          </div>`).join('')
-        : '<p class="muted">No decisions in this period.</p>'}
-    </div>`;
-
-  const rows = reportData.rows || [];
-  el('reportCount').textContent = `${rows.length} request${rows.length === 1 ? '' : 's'}`;
-  el('reportBody').innerHTML = rows.length ? rows.map(r => `
-    <tr>
-      <td>${esc(r.kind)}</td>
-      <td>${esc(r.token_no || '—')}</td>
-      <td>${esc(r.name || '—')}</td>
-      <td>${esc(r.roll_no || '—')}</td>
-      <td>${esc(r.room_no || '—')}</td>
-      <td>${esc(r.period || '—')}</td>
-      <td>${esc(r.reason || '—')}</td>
-      <td><span class="${pillClass(r.status)}">${esc(r.status)}</span></td>
-      <td>${esc(r.decided_by || '—')}</td>
-      <td>${r.decided_at ? fmtDate(r.decided_at) : '—'}</td>
-      <td>${esc(r.rejection_reason || '—')}</td>
-    </tr>`).join('')
-    : `<tr><td colspan="11"><div class="empty-state"><i class="fa-regular fa-file"></i>
-         No outpass or leave requests match this filter.</div></td></tr>`;
-}
-
-function exportReportCsv() {
-  if (!reportData || !(reportData.rows || []).length) {
-    return notify('warning', 'Nothing to export', 'Generate a report with at least one row first.');
+const REPORT_DEFINITIONS = {
+  outpass: {
+    title: 'Approved Outpass Report',
+    countId: 'outpassCount',
+    showingId: 'outpassShowing',
+    bodyId: 'outpassBody',
+    columns: [
+      { key: 'name', label: 'Student Name' },
+      { key: 'roll_no', label: 'Roll Number' },
+      { key: 'department', label: 'Department' },
+      { key: 'out_date', label: 'Outpass Date' },
+      { key: 'out_time', label: 'Out Time' },
+      { key: 'return_time', label: 'Expected Return' },
+      { key: 'purpose', label: 'Purpose' },
+      { key: 'status', label: 'Status' },
+      { key: 'approved_at', label: 'Approved Date' }
+    ]
+  },
+  leave: {
+    title: 'Approved Leave Report',
+    countId: 'leaveCount',
+    showingId: 'leaveShowing',
+    bodyId: 'leaveBody',
+    columns: [
+      { key: 'name', label: 'Student Name' },
+      { key: 'roll_no', label: 'Roll Number' },
+      { key: 'department', label: 'Department' },
+      { key: 'from_date', label: 'Leave Start Date' },
+      { key: 'to_date', label: 'Leave End Date' },
+      { key: 'reason', label: 'Leave Reason/Purpose' },
+      { key: 'status', label: 'Status' },
+      { key: 'approved_at', label: 'Approved Date' }
+    ]
   }
-  const cols = ['kind', 'token_no', 'name', 'roll_no', 'room_no', 'period', 'reason', 'status', 'decided_by', 'decided_on', 'rejection_reason'];
-  const csv = [cols.join(',')].concat(
-    reportData.rows.map(r => cols.map(c => `"${String(r[c] === undefined ? '' : r[c]).replace(/"/g, '""')}"`).join(','))
-  ).join('\n');
+};
 
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `hostelerp-request-report-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+const reportStates = {
+  outpass: { rows: [], count: 0, appliedFrom: '', appliedTo: '', loading: false, ready: false },
+  leave: { rows: [], count: 0, appliedFrom: '', appliedTo: '', loading: false, ready: false }
+};
+const reportLoadSequence = { outpass: 0, leave: 0 };
+
+function reportDateValue(date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: REPORT_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date);
+  const part = type => parts.find(item => item.type === type).value;
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+function updateReportDateLimits(reportType, changedField) {
+  const from = el(`${reportType}From`);
+  const to = el(`${reportType}To`);
+  const today = reportDateValue(new Date());
+
+  if (from.value > today) from.value = today;
+  if (to.value > today) to.value = today;
+  if (changedField === 'from' && from.value && to.value && to.value < from.value) {
+    to.value = from.value;
+  } else if (changedField === 'to' && from.value && to.value && from.value > to.value) {
+    from.value = to.value;
+  }
+
+  from.max = to.value && to.value < today ? to.value : today;
+  to.min = from.value || '';
+  to.max = today;
+}
+
+function reportDateRange(reportType) {
+  const from = el(`${reportType}From`).value;
+  const to = el(`${reportType}To`).value;
+  const today = reportDateValue(new Date());
+  if (!from || !to) throw new Error('Select both report dates.');
+  if (from > today || to > today) throw new Error('Future dates are not allowed.');
+  if (from > to) throw new Error('From Date must not be later than To Date.');
+  return { from, to };
+}
+
+function setReportActionAvailability(reportType, loading, hasReport) {
+  const state = reportStates[reportType];
+  const rangeMatches = hasReport &&
+    state.appliedFrom === el(`${reportType}From`).value &&
+    state.appliedTo === el(`${reportType}To`).value;
+  el(`${reportType}Apply`).disabled = loading;
+  el(`${reportType}Csv`).disabled = loading || !rangeMatches;
+  el(`${reportType}Pdf`).disabled = loading || !rangeMatches;
+}
+
+function formatReportDate(value) {
+  const raw = String(value || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const match = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (match) return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+  return raw || '—';
+}
+
+function reportCellValue(record, key) {
+  if (key === 'approved_at') {
+    const date = record.approved_at ? new Date(record.approved_at) : null;
+    return date && !isNaN(date) ? reportDateValue(date) : '—';
+  }
+  if (key === 'out_date' || key === 'from_date' || key === 'to_date') {
+    return formatReportDate(record[key]);
+  }
+  const value = record[key];
+  return value === undefined || value === null || String(value).trim() === '' ? '—' : value;
+}
+
+function renderDetailedReport(reportType) {
+  const definition = REPORT_DEFINITIONS[reportType];
+  const state = reportStates[reportType];
+  const body = el(definition.bodyId);
+  const rows = state.rows;
+
+  el(definition.countId).textContent = state.loading
+    ? 'Loading approved records...'
+    : `${state.count} approved record${state.count === 1 ? '' : 's'}`;
+  el(definition.showingId).textContent = `Showing ${rows.length} record${rows.length === 1 ? '' : 's'}.`;
+
+  if (state.loading) {
+    body.innerHTML = `<tr><td colspan="${definition.columns.length}">Loading approved records...</td></tr>`;
+    return;
+  }
+  if (!rows.length) {
+    body.innerHTML = `<tr><td colspan="${definition.columns.length}"><div class="empty-state">No approved records match the selected date range.</div></td></tr>`;
+    return;
+  }
+
+  body.innerHTML = rows.map(record => `<tr>${definition.columns.map(column =>
+    `<td>${esc(reportCellValue(record, column.key))}</td>`).join('')}</tr>`).join('');
+}
+
+async function loadDetailedReport(reportType) {
+  const requestId = ++reportLoadSequence[reportType];
+  const state = reportStates[reportType];
+
+  let range;
+  try {
+    range = reportDateRange(reportType);
+  } catch (error) {
+    notify('warning', `Invalid ${reportType} report date range`, error.message);
+    return;
+  }
+
+  state.loading = true;
+  state.ready = false;
+  state.rows = [];
+  state.count = 0;
+  renderDetailedReport(reportType);
+  setReportActionAvailability(reportType, true, false);
+
+  const params = new URLSearchParams({
+    type: reportType,
+    status: 'approved',
+    from: range.from,
+    to: range.to,
+    dateBasis: 'approval'
+  });
+
+  try {
+    const body = await api(`/api/admin-management/reports/requests?${params}`);
+    if (requestId !== reportLoadSequence[reportType]) return;
+    if (!body.report || !body.report[reportType] || !Array.isArray(body.report.rows)) {
+      throw new Error('The approved request report response is incomplete.');
+    }
+
+    const count = body.report[reportType].approved;
+    const rows = body.report.rows;
+    if (!Number.isInteger(count) || count < 0 || count !== rows.length) {
+      throw new Error('The approved request report count does not match its records.');
+    }
+    if (rows.some(row =>
+      String(row.status || '').trim().toLowerCase() !== 'approved' ||
+      !row.approved_at ||
+      !Number.isFinite(new Date(row.approved_at).getTime())
+    )) {
+      throw new Error('The report contains a record without a valid approval timestamp.');
+    }
+
+    state.rows = rows;
+    state.count = count;
+    state.appliedFrom = range.from;
+    state.appliedTo = range.to;
+    state.ready = true;
+  } catch (error) {
+    if (requestId !== reportLoadSequence[reportType]) return;
+    state.rows = [];
+    state.count = 0;
+    state.ready = false;
+    notify('error', `Could not load ${reportType} report`, error.message);
+  } finally {
+    if (requestId === reportLoadSequence[reportType]) {
+      state.loading = false;
+      renderDetailedReport(reportType);
+      setReportActionAvailability(reportType, false, state.ready);
+    }
+  }
+}
+
+function currentReportData(reportType) {
+  const state = reportStates[reportType];
+  if (!state.ready || state.loading ||
+      state.appliedFrom !== el(`${reportType}From`).value ||
+      state.appliedTo !== el(`${reportType}To`).value) {
+    notify('warning', 'Report is not current', 'Apply the selected date range and wait for the results to load.');
+    return null;
+  }
+  return state;
+}
+
+function reportExportRows(reportType, state) {
+  return state.rows.map(record =>
+    REPORT_DEFINITIONS[reportType].columns.map(column => reportCellValue(record, column.key))
+  );
+}
+
+function exportDetailedReportCsv(reportType) {
+  const state = currentReportData(reportType);
+  if (!state) return;
+  const definition = REPORT_DEFINITIONS[reportType];
+  const headers = definition.columns.map(column => column.label);
+  const rows = reportExportRows(reportType, state);
+  const csv = [
+    headers.map(value => `"${value.replace(/"/g, '""')}"`).join(','),
+    ...rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(','))
+  ].join('\r\n');
+  downloadFile(
+    `hostelerp-${reportType}-report-${state.appliedFrom}-to-${state.appliedTo}.csv`,
+    `\uFEFF${csv}`,
+    'text/csv;charset=utf-8;'
+  );
+}
+
+function exportDetailedReportPdf(reportType) {
+  const state = currentReportData(reportType);
+  if (!state) return;
+  const definition = REPORT_DEFINITIONS[reportType];
+  openPrintDocument(
+    definition.title,
+    definition.columns.map(column => column.label),
+    reportExportRows(reportType, state),
+    `From Date: ${state.appliedFrom} | To Date: ${state.appliedTo} | Total approved records: ${state.count}`
+  );
 }
 
 /* ------------------------------------------------------------
@@ -612,8 +1044,6 @@ function renderStatStrip() {
       ['warn', o.rooms.occupied, 'Occupied']],
     approvals: [['warn', o.wardens.pending, 'Pending'], ['ok', o.wardens.active, 'Approved / Active'],
       ['bad', o.wardens.rejected, 'Rejected']],
-    reports: [['ok', o.outpass.approved, 'Outpass Approved'], ['bad', o.outpass.rejected, 'Outpass Rejected'],
-      ['ok', o.leave.approved, 'Leave Approved'], ['bad', o.leave.rejected, 'Leave Rejected']]
   };
   const cards = sets[SECTION];
   if (!cards) return;
@@ -669,12 +1099,42 @@ function buildFilters() {
     }
 
     if (SECTION === 'reports') {
-      await loadOverview().catch(() => {});
       el('reportPanel').style.display = 'block';
-      renderStatStrip();
-      el('reportRun').onclick = runReport;
-      el('reportExport').onclick = exportReportCsv;
-      await runReport();
+      el('leaveReportPanel').style.display = 'block';
+      ['outpass', 'leave'].forEach(reportType => {
+        const today = reportDateValue(new Date());
+const start = new Date();
+start.setDate(start.getDate() - 2);   // change 2 to however many days back you want
+const from = el(`${reportType}From`);
+const to = el(`${reportType}To`);
+from.value = reportDateValue(start);
+to.value = today;
+        updateReportDateLimits(reportType);
+        from.addEventListener('change', () => {
+          updateReportDateLimits(reportType, 'from');
+          setReportActionAvailability(reportType, reportStates[reportType].loading, reportStates[reportType].ready);
+          loadDetailedReport(reportType);
+        });
+        to.addEventListener('change', () => {
+          updateReportDateLimits(reportType, 'to');
+          setReportActionAvailability(reportType, reportStates[reportType].loading, reportStates[reportType].ready);
+          loadDetailedReport(reportType);
+        });
+        from.addEventListener('focus', () => {
+          updateReportDateLimits(reportType);
+          setReportActionAvailability(reportType, reportStates[reportType].loading, reportStates[reportType].ready);
+        });
+        to.addEventListener('focus', () => {
+          updateReportDateLimits(reportType);
+          setReportActionAvailability(reportType, reportStates[reportType].loading, reportStates[reportType].ready);
+        });
+        el(`${reportType}Apply`).onclick = () => loadDetailedReport(reportType);
+        el(`${reportType}Pdf`).onclick = () => exportDetailedReportPdf(reportType);
+        el(`${reportType}Csv`).onclick = () => exportDetailedReportCsv(reportType);
+        renderDetailedReport(reportType);
+        setReportActionAvailability(reportType, false, false);
+      });
+      await Promise.all(['outpass', 'leave'].map(loadDetailedReport));
       return;
     }
 
@@ -692,6 +1152,7 @@ function buildFilters() {
     el('tablePanel').style.display = 'block';
     buildFilters();
     renderStatStrip();
+    renderBlocks();
 
     el('search').oninput = renderTable;
     if (el('statusFilter')) el('statusFilter').onchange = renderTable;
@@ -701,6 +1162,24 @@ function buildFilters() {
     if (addBtn) {
       addBtn.style.display = def.type === 'entity' ? 'inline-flex' : 'none';
       addBtn.onclick = () => openForm();
+    }
+    if (el('addBlockButton')) {
+      el('addBlockButton').onclick = () => openBlockForm();
+    }
+    if (def.type === 'users') {
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      actions.style.flexWrap = 'wrap';
+      actions.innerHTML = `
+        <button type="button" class="btn-primary" id="exportUsersPdf">
+          <i class="fa-solid fa-file-pdf"></i> Download as PDF
+        </button>
+        <button type="button" class="btn-primary" id="exportUsersCsv">
+          <i class="fa-solid fa-file-csv"></i> Download as CSV
+        </button>`;
+      el('tablePanel').querySelector('.panel-title').appendChild(actions);
+      el('exportUsersPdf').onclick = exportUsersPdf;
+      el('exportUsersCsv').onclick = exportUsersCsv;
     }
 
     renderTable();

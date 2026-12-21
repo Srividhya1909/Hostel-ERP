@@ -20,20 +20,20 @@ let backendRoomStats = {
   waitingStudents: 0
 };
 
-function pad(n, len = 2) {
-  return String(n).padStart(len, "0");
-}
+function pad(n, len = 2) { return String(n).padStart(len, "0"); }
+function buildRoomId(block, floor, num) { return `${block}${floor}${pad(num, 2)}`; }
+function roomBlock(roomId) { return roomId ? roomId[0] : ""; }
+function roomFloor(roomId) { return roomId ? roomId[1] : ""; }
 
-function buildRoomId(block, floor, num) {
-  return `${block}${floor}${pad(num, 2)}`;
-}
-
-function roomBlock(roomId) {
-  return roomId ? roomId[0] : "";
-}
-
-function roomFloor(roomId) {
-  return roomId ? roomId[1] : "";
+function roomApiFetch(url, options = {}) {
+  const token = sessionStorage.getItem("wardenAuthToken");
+  return fetch(url, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    }
+  });
 }
 
 function getAllRoomIds() {
@@ -48,7 +48,7 @@ function getHostelBlocks() {
     const blocks = backendRoomsList.map(r => r.block).filter(Boolean);
     return [...new Set(blocks)].sort();
   }
-  return ["A", "B", "C", "D"];
+  return sessionStorage.getItem("wardenAuthToken") ? [] : ["A", "B", "C", "D"];
 }
 
 function getFloorsForBlock(block) {
@@ -60,8 +60,7 @@ function getFloorsForBlock(block) {
 
     return [...new Set(floors)].sort((a, b) => a - b);
   }
-
-  return [1, 2, 3];
+  return sessionStorage.getItem("wardenAuthToken") ? [] : [1, 2, 3];
 }
 
 function getRoomNumbersForFloor(block, floor) {
@@ -84,7 +83,7 @@ function getRoomNumbersForFloor(block, floor) {
 
 async function fetchWaitingStudentsFromBackend() {
   try {
-    const res = await fetch(`${ROOMS_API_BASE}/api/rooms/waiting-students`);
+    const res = await roomApiFetch(`${ROOMS_API_BASE}/api/rooms/waiting-students`);
     const data = await res.json();
 
     if (res.ok && data.success && Array.isArray(data.students)) {
@@ -107,14 +106,8 @@ async function fetchWaitingStudentsFromBackend() {
 async function fetchRoomsFromBackend() {
   try {
     const [roomsRes, statsRes, waitingRes] = await Promise.all([
-      fetch(`${ROOMS_API_BASE}/api/rooms`)
-        .then(r => r.json())
-        .catch(() => ({ rooms: [] })),
-
-      fetch(`${ROOMS_API_BASE}/api/rooms/stats`)
-        .then(r => r.json())
-        .catch(() => ({ stats: null })),
-
+      roomApiFetch(`${ROOMS_API_BASE}/api/rooms`).then(r => r.json()).catch(() => ({ rooms: [] })),
+      roomApiFetch(`${ROOMS_API_BASE}/api/rooms/stats`).then(r => r.json()).catch(() => ({ stats: null })),
       fetchWaitingStudentsFromBackend().catch(() => [])
     ]);
 
@@ -175,10 +168,25 @@ async function fetchRoomsFromBackend() {
   }
 }
 
+async function permanentlyRemoveStudent(admissionNo) {
+  const token = sessionStorage.getItem("wardenAuthToken");
+  if (!token) {
+    throw new Error("Your Warden session needs to be renewed. Sign out and sign in again.");
+  }
 
-// ============================================================
-// ROOM INFORMATION
-// ============================================================
+  const response = await fetch(
+    `${ROOMS_API_BASE}/api/students/${encodeURIComponent(admissionNo)}`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` }
+    }
+  );
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Student could not be permanently removed.");
+  }
+  return result;
+}
 
 function getAllRoomsInfo() {
   return backendRoomsList;
@@ -300,7 +308,7 @@ function isRoomUnderMaintenance(roomId) {
 
 async function setRoomMaintenance(roomId, flag) {
   try {
-    await fetch(`${ROOMS_API_BASE}/api/rooms/maintenance`, {
+    await roomApiFetch(`${ROOMS_API_BASE}/api/rooms/maintenance`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -336,7 +344,10 @@ async function allocateRoomAndApprove(id, roomData) {
     sessionStorage.getItem("loggedInWarden") || "null"
   );
 
-  const response = await fetch(`${ROOMS_API_BASE}/api/rooms/allocate`, {
+  // Registration approval + room allocation must use the room allocation
+  // endpoint so block/floor/bed validation and the room-aware approval email
+  // happen in the same backend workflow.
+  const response = await roomApiFetch(`${ROOMS_API_BASE}/api/rooms/allocate`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -379,38 +390,23 @@ async function allocateRoomAndApprove(id, roomData) {
 // UPDATED: Searches waiting list using admission number
 // ============================================================
 
-async function allocateRoomToRegistration(regId, roomId, bed, opts = {}) {
+async function allocateRoomToRegistration(studentIdentifier, roomId, bed) {
   try {
-
-    // First search the waiting list.
-    // This supports admission number, roll number and waiting-list ID.
-    let reg = getUnallocatedResidents().find(r =>
-      String(r.admissionNo || "").trim() === String(regId).trim() ||
-      String(r.roll || "").trim() === String(regId).trim() ||
-      String(r.id) === String(regId)
+    const identifier = String(studentIdentifier || "").trim();
+    if (!identifier) return { error: "Student ID is required." };
+    const waitingStudents = getUnallocatedResidents();
+    const normalizedIdentifier = identifier.toLowerCase();
+    const waitingStudent = waitingStudents.find(student =>
+      [student.admissionNo, student.roll].some(value =>
+        String(value || "").trim().toLowerCase() === normalizedIdentifier
+      )
+    ) || waitingStudents.find(student =>
+      Number.isInteger(Number(identifier)) && student.id === Number(identifier)
     );
-
-    // If not found in waiting list, search normal registrations.
-    if (!reg) {
-      reg = findRegistration(regId);
-    }
-
-    if (!reg) {
-      return {
-        error: "Student not found in the waiting list."
-      };
-    }
-
-    // Always use the real admission number / roll number for backend allocation.
+    const reg = waitingStudent || findRegistration(identifier);
+    if (!reg) return { error: "Registration not found in active list." };
     const studentId = reg.admissionNo || reg.roll;
-
-    if (!studentId) {
-      return {
-        error: "Student admission number is missing."
-      };
-    }
-
-    const response = await fetch(`${ROOMS_API_BASE}/api/rooms/allocate`, {
+    const response = await roomApiFetch(`${ROOMS_API_BASE}/api/rooms/allocate`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -555,6 +551,43 @@ async function transferStudentToRoom(student, newRoomNo) {
 
     return result;
 }
+
+
+// Permanently vacate student from hostel
+async function permanentlyVacateStudent(student, reason) {
+    const rollNo = student.roll || student.roll_no;
+
+    if (!rollNo) {
+        throw new Error("Student roll number is missing.");
+    }
+
+    const response = await roomApiFetch(
+        `${ROOMS_API_BASE}/api/students/${encodeURIComponent(rollNo)}/vacate`,
+        {
+            method: "DELETE",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ reason })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+        throw new Error(result.message || "Permanent vacation failed.");
+    }
+
+    await Promise.all([
+        fetchStudentsFromBackend(),
+        fetchRegistrationsFromBackend(),
+        fetchRoomsFromBackend(),
+        fetchWaitingStudentsFromBackend()
+    ]);
+
+    return result;
+}
+
 
 
 // ============================================================

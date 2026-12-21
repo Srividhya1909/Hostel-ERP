@@ -3,7 +3,23 @@ const router = express.Router();
 const { readCSV } = require('../services/csvService');
 const path = require('path');
 const { overview, listWardenApprovals, decideWardenApproval, requestReport } = require('../controllers/adminPortalController');
-const { getManagement, toggleUser, saveEntity, saveSupervisor, saveConfig, deleteEntity, report, authAudit, assignStudentToRoom, cancelRoomAllocation, updateRolePermissions } = require('../controllers/adminManagementController');
+const {
+  getManagement,
+  toggleUser,
+  saveEntity,
+  saveSupervisor,
+  saveConfig,
+  deleteEntity,
+  report,
+  authAudit,
+  assignStudentToRoom,
+  cancelRoomAllocation,
+  updateRolePermissions,
+  saveInfrastructureBlock,
+  deleteInfrastructureBlock,
+  saveInfrastructureRoom,
+  deleteInfrastructureRoom
+} = require('../controllers/adminManagementController');
 const {
     getAdminGrievances,
     adminUpdateGrievanceStatus
@@ -40,6 +56,12 @@ router.post('/audit/auth',authAudit);
 router.patch('/users/:entity/:id/status',toggleUser);
 router.patch('/rooms/:id/assign',assignStudentToRoom);
 router.delete('/rooms/:roomId/allocations/:studentId',cancelRoomAllocation);
+router.post('/infrastructure/blocks', saveInfrastructureBlock);
+router.put('/infrastructure/blocks/:id', saveInfrastructureBlock);
+router.delete('/infrastructure/blocks/:id', deleteInfrastructureBlock);
+router.post('/infrastructure/rooms', saveInfrastructureRoom);
+router.put('/infrastructure/rooms/:id', saveInfrastructureRoom);
+router.delete('/infrastructure/rooms/:id', deleteInfrastructureRoom);
 router.put('/role-permissions',updateRolePermissions);
 router.post('/entity/:entity',saveEntity);
 router.delete('/entity/:entity/:id',deleteEntity);

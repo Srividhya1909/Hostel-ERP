@@ -314,9 +314,9 @@
 
       <main class="page">
         <div class="breadcrumb"><a href="warden_dashboard.html">Dashboard</a> <i class="fa-solid fa-chevron-right"></i>
-          Room Allocation</div>
+          <span id="allocationBreadcrumb">Room Allocation</span></div>
         <div class="page-header">
-          <h2>Room Allocation</h2>
+          <h2 id="allocationTitle">Room Allocation</h2>
           <p>Allocate rooms to approved students, manage current occupants, and track live occupancy.</p>
         </div>
 
@@ -431,6 +431,17 @@
   <script>
     initShell("allocation", { showSearch: false });
 
+    const allocationDepartment = String(WARDEN.department || "").trim().toLowerCase();
+    const allocationGenderLabel = allocationDepartment === "girls hostel"
+      ? "Girls"
+      : allocationDepartment === "boys hostel"
+        ? "Boys"
+        : "";
+    if (allocationGenderLabel) {
+      document.getElementById("allocationTitle").textContent = `${allocationGenderLabel} Room Allocation`;
+      document.getElementById("allocationBreadcrumb").textContent = `${allocationGenderLabel} Room Allocation`;
+    }
+
     const PER_PAGE = 9;
     let currentPage = 1;
     const ROOM_HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" };
@@ -529,7 +540,7 @@
         const occupied = Number(room.occupied) || 0;
         const fill = capacity > 0 ? Math.min(100, occupied / capacity * 100) : 0;
         const occupantRows = occupants.map(occupant => {
-          const studentId = occupant.admissionNo || occupant.id || occupant.roll || "";
+          const studentId = occupant.roll_no || occupant.roll || occupant.id || "";
           const displayName = occupant.name || studentId || "Student";
           return `<div class="room-occupant-row">
             <div class="room-occupant-copy">
@@ -541,7 +552,7 @@
                    data-room-id="${escapeRoomMarkup(roomId)}"
                   data-student-id="${escapeRoomMarkup(studentId)}"
                    data-student-name="${escapeRoomMarkup(displayName)}">Remove Student</button>`
-              : '<span class="muted">Student ID unavailable</span>'}
+              : '<span class="muted">Roll number unavailable</span>'}
           </div>`;
         }).join("");
 
@@ -785,7 +796,7 @@
       confirmBtn.addEventListener("click", async () => {
         confirmBtn.disabled = true;
         confirmBtn.textContent = "Allocating...";
-          const result = await allocateRoomToRegistration(reg.id, aRoom.value, aBed.value);
+        const result = await allocateRoomToRegistration(reg.admissionNo || reg.roll, aRoom.value, aBed.value);
         const msgBox = document.getElementById("allocValidation");
         if (result && result.error) {
           msgBox.textContent = result.error;
@@ -991,7 +1002,7 @@ async function prepareStudentAction(index, action) {
         try {
             const result = await removeStudentFromRoom(
                 student.room,
-                student.admissionNo || student.roll,
+                student.roll,
                 reason
             );
             alert(result.message || "Room allocation removed.");

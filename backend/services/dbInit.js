@@ -27,9 +27,9 @@ const HOSTEL_CONFIG_JSON = path.join(dbDir, "hostel_config.json");
 const SYSTEM_SETTINGS_JSON = path.join(dbDir, "system_settings.json");
 
 const studentHeaders = [
-    { id: "admission_no", title: "admission_no" },
     { id: "roll_no", title: "roll_no" },
     { id: "full_name", title: "full_name" },
+    { id: "gender", title: "gender" },
     { id: "email", title: "email" },
     { id: "phone_no", title: "phone_no" },
     { id: "department", title: "department" },
@@ -61,6 +61,7 @@ const leaveHeaders = [
     { id: "token_no", title: "token_no" },
     { id: "rejection_reason", title: "rejection_reason" },
     { id: "approved_by", title: "approved_by" },
+    { id: "approved_at", title: "approved_at" },
     { id: "created_at", title: "created_at" },
     { id: "updated_at", title: "updated_at" },
 
@@ -89,6 +90,7 @@ const outpassHeaders = [
     { id: "token_no", title: "token_no" },
     { id: "rejection_reason", title: "rejection_reason" },
     { id: "approved_by", title: "approved_by" },
+    { id: "approved_at", title: "approved_at" },
     { id: "created_at", title: "created_at" },
     { id: "updated_at", title: "updated_at" }
 ];
@@ -186,7 +188,6 @@ const roomRemovalHeaders = [
     { id: "status", title: "status" }
 ];
 const vacatedStudentHeaders = [
-    { id: "admission_no", title: "admission_no" },
     { id: "roll_no", title: "roll_no" },
     { id: "full_name", title: "full_name" },
     { id: "email", title: "email" },
@@ -197,6 +198,36 @@ const vacatedStudentHeaders = [
     { id: "vacated_by_id", title: "vacated_by_id" },
     { id: "vacated_by_name", title: "vacated_by_name" }
 ];
+
+async function ensureApprovalTimestampColumn(filePath, fallbackHeaders) {
+    if (!fs.existsSync(filePath)) return;
+
+    const firstLine = fs.readFileSync(filePath, "utf8")
+        .split(/\r?\n/, 1)[0]
+        .replace(/^\uFEFF/, "");
+    const columns = firstLine
+        .split(",")
+        .map(column => column.trim())
+        .filter(Boolean);
+
+    if (columns.includes("approved_at")) return;
+
+    const columnIds = columns.length
+        ? columns
+        : fallbackHeaders.map(header => header.id);
+    if (!columnIds.includes("approved_at")) columnIds.push("approved_at");
+
+    const records = await readCSV(filePath);
+    records.forEach(record => {
+        if (record.approved_at === undefined) record.approved_at = "";
+    });
+
+    await writeCSV(
+        filePath,
+        columnIds.map(id => ({ id, title: id })),
+        records
+    );
+}
 
 async function initDB() {
     if (!fs.existsSync(dbDir)) {
@@ -412,8 +443,110 @@ async function initDB() {
             }
         ];
 
+        await writeCSV(NOTIFICATIONS_CSV, notificationHeaders, initialNotifs);
+    }
+
+    // 4. Initialize rooms.csv if missing
+    if (!fs.existsSync(ROOMS_CSV)) {
+        const blocks = ["A", "B", "C", "D"];
+        const floors = [1, 2, 3];
+        const roomsList = [];
+
+        const approvedWithRoom = students.filter(
+            s => s.status?.toLowerCase() === "approved" && s.room_no
+        );
+
+        blocks.forEach(b => {
+            floors.forEach(f => {
+                for (let num = 1; num <= 20; num++) {
+                    const padNum = String(num).padStart(2, "0");
+                    const roomId = `${b}${f}${padNum}`;
+
+                    const occupantsList = approvedWithRoom.filter(
+                        s => s.room_no.trim() === roomId
+                    );
+
+                    const occupiedCount = occupantsList.length;
+                    let status = "Available";
+
+                    if (occupiedCount >= 4) {
+                        status = "Full";
+                    } else if (occupiedCount > 0) {
+                        status = "Partially Filled";
+                    }
+
+                    roomsList.push({
+                        room_id: roomId,
+                        block: b,
+                        floor: String(f),
+                        capacity: "4",
+                        occupied: String(occupiedCount),
+                        status,
+                        maintenance: "false",
+                        occupants: occupantsList
+                            .map(o => o.roll_no || o.admission_no)
+                            .join(";")
+                    });
+                }
+            });
+        });
+
+        await writeCSV(ROOMS_CSV, roomHeaders, roomsList);
+    }
+
+    // 5. Initialize notifications.csv if missing
+    if (!fs.existsSync(NOTIFICATIONS_CSV)) {
+        const initialNotifs = [
+            {
+                id: "1",
+                type: "info",
+                title: "Welcome to HostelERP",
+                text: "Your hostel management system is fully connected and active.",
+                time: new Date().toISOString(),
+                read: "false",
+                roll: "24AI001",
+                audience: "student"
+            },
+            {
+                id: "2",
+                type: "success",
+                title: "Outpass Approved",
+                text: "Your Outpass Request has been approved by the Warden. Token: OTP-240814-204",
+                time: new Date().toISOString(),
+                read: "false",
+                roll: "24AI001",
+                audience: "student"
+            },
+            {
+                id: "3",
+                type: "info",
+                title: "New Outpass Request",
+                text: "janu (24AI009) applied for an Outpass.",
+                time: new Date().toISOString(),
+                read: "false",
+                roll: "",
+                audience: "warden"
+            },
+            {
+                id: "4",
+                type: "info",
+                title: "New Leave Request",
+                text: "Lavanya (26AI015) applied for a 3-day leave.",
+                proof: "",
+                status: "Pending",
+                token_no: "",
+                rejection_reason: "",
+                approved_by: "",
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            }
+        ];
+
         await writeCSV(OUTPASS_CSV, outpassHeaders, initialOutpasses);
     }
+
+    await ensureApprovalTimestampColumn(LEAVE_CSV, leaveHeaders);
+    await ensureApprovalTimestampColumn(OUTPASS_CSV, outpassHeaders);
 
     // 4. Initialize rooms.csv if missing
     if (!fs.existsSync(ROOMS_CSV)) {
@@ -539,6 +672,7 @@ async function initDB() {
     const adminManagementHeaders = {
         blocks: [
             { id: "block_id", title: "block_id" },
+            { id: "identifier", title: "identifier" },
             { id: "name", title: "name" },
             { id: "description", title: "description" },
             { id: "status", title: "status" }
@@ -584,10 +718,10 @@ async function initDB() {
 
     const seed = {
         blocks: [
-            { block_id: "BLK-A", name: "Block A", description: "Boys Hostel Block A", status: "Active" },
-            { block_id: "BLK-B", name: "Block B", description: "Boys Hostel Block B", status: "Active" },
-            { block_id: "BLK-C", name: "Block C", description: "Girls Hostel Block A", status: "Active" },
-            { block_id: "BLK-D", name: "Block D", description: "Girls Hostel Block B", status: "Active" }
+            { block_id: "BLK-A", identifier: "A", name: "Block A", description: "Boys Hostel Block A", status: "Active" },
+            { block_id: "BLK-B", identifier: "B", name: "Block B", description: "Boys Hostel Block B", status: "Active" },
+            { block_id: "BLK-C", identifier: "C", name: "Block C", description: "Girls Hostel Block A", status: "Active" },
+            { block_id: "BLK-D", identifier: "D", name: "Block D", description: "Girls Hostel Block B", status: "Active" }
         ],
         departments: [
             { department_id: "DEP-CS", name: "Computer Science", hod: "", status: "Active" },
@@ -622,6 +756,26 @@ async function initDB() {
 
         if (!fs.existsSync(file)) {
             await writeCSV(file, adminManagementHeaders[key], seed[key]);
+        }
+    }
+
+    // Backward-compatible migration: existing blocks.csv records gain an
+    // identifier while preserving their block_id and display name.
+    if (fs.existsSync(BLOCKS_CSV)) {
+        const existingBlocks = await readCSV(BLOCKS_CSV);
+        let changed = false;
+        const migratedBlocks = existingBlocks.map(block => {
+            if (String(block.identifier || "").trim()) return block;
+            const blockId = String(block.block_id || "").trim().toUpperCase();
+            const name = String(block.name || "").trim();
+            let identifier = blockId.match(/([A-Z0-9_-]+)$/)?.[1] || "";
+            if (identifier.startsWith("BLK-")) identifier = identifier.slice(4);
+            if (!identifier) identifier = name.match(/([A-Z0-9_-]+)$/)?.[1] || "";
+            changed = true;
+            return { ...block, identifier: identifier.toUpperCase() };
+        });
+        if (changed) {
+            await writeCSV(BLOCKS_CSV, adminManagementHeaders.blocks, migratedBlocks);
         }
     }
 

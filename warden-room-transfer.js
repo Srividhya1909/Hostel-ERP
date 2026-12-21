@@ -8,8 +8,25 @@ let searchSequence = 0;
 
 initShell("transfer", { showSearch: false });
 
+function expectedTransferBlock(gender) {
+  const normalizedGender = String(gender || "").trim().toLowerCase();
+  if (normalizedGender === "male") return "A";
+  if (normalizedGender === "female") return "B";
+  return "";
+}
+
+const transferGenderLabel = String(WARDEN.department || "").trim().toLowerCase() === "girls hostel"
+  ? "Girls"
+  : String(WARDEN.department || "").trim().toLowerCase() === "boys hostel"
+    ? "Boys"
+    : "";
+if (transferGenderLabel) {
+  document.getElementById("transferBreadcrumb").textContent = `${transferGenderLabel} Room Transfer`;
+  document.getElementById("transferTitle").textContent = `${transferGenderLabel} Room Transfer`;
+}
+
 async function transferJson(url, options) {
-  const response = await fetch(url, options);
+  const response = await wardenFetch(url, options);
   const body = await response.json();
   if (!response.ok || !body.success) throw new Error(body.message || "The request could not be completed.");
   return body;
@@ -22,7 +39,9 @@ function transferEscape(value) {
 }
 
 async function loadTransferRooms() {
-  const body = await transferJson(`${roomTransferApi}/api/rooms`);
+  const response = await wardenFetch(`${roomTransferApi}/api/rooms`);
+  const body = await response.json();
+  if (!response.ok || !body.success) throw new Error(body.message || "The request could not be completed.");
   transferRooms = body.rooms || [];
   transferRoomsReady = true;
 }
@@ -30,7 +49,9 @@ async function loadTransferRooms() {
 function renderTransferRoomOptions() {
   const select = document.getElementById("newRoom");
   const currentRoom = String(selectedTransferStudent.room_no || "").trim().toUpperCase();
+  const allowedBlock = expectedTransferBlock(selectedTransferStudent.gender);
   const eligible = transferRooms.filter(room =>
+    String(room.block || "").trim().toUpperCase() === allowedBlock &&
     !room.maintenance &&
     String(room.status || "").toLowerCase() !== "maintenance" &&
     Number(room.available) > 0 &&
@@ -63,12 +84,17 @@ async function searchTransferStudents(query, sequence) {
   const results = document.getElementById("studentResults");
   try {
     if (!transferRoomsReady) await loadTransferRooms();
-    const body = await transferJson(`${roomTransferApi}/api/students?q=${encodeURIComponent(query)}`);
+    const body = await transferJson(`${roomTransferApi}/api/students/warden-list?q=${encodeURIComponent(query)}`);
     if (sequence !== searchSequence) return;
     roomTransferMatches = (body.students || []).filter(student =>
       String(student.status || "").toLowerCase() === "approved" &&
       String(student.room_no || "").trim() !== "" &&
-      String(student.room_no || "").trim().toLowerCase() !== "not allocated"
+      String(student.room_no || "").trim().toLowerCase() !== "not allocated" &&
+      expectedTransferBlock(student.gender) &&
+      transferRooms.some(room =>
+        String(room.room_id || "").trim().toUpperCase() === String(student.room_no || "").trim().toUpperCase() &&
+        String(room.block || "").trim().toUpperCase() === expectedTransferBlock(student.gender)
+      )
     );
     results.innerHTML = roomTransferMatches.map((student, index) => `
       <button class="mini-list-item student-result" type="button" data-student-index="${index}">

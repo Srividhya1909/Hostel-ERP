@@ -3,6 +3,7 @@ const fs = require('fs');
 const bcrypt = require('bcrypt');
 const { readCSV, writeCSV } = require('../services/csvService');
 const { cancelStudentRoomAllocation } = require('./roomController');
+const { withLock } = require('../services/asyncLock');
 
 const DB = path.join(__dirname, '../database');
 const FILES = {
@@ -10,6 +11,7 @@ const FILES = {
   wardens: path.join(DB, 'warden.csv'),
   security: path.join(DB, 'gatekeeper.csv'),
   supervisors: path.join(DB, 'supervisors.csv'),
+  registrations: path.join(DB, 'registrations.csv'),
   rooms: path.join(DB, 'rooms.csv'),
   blocks: path.join(DB, 'blocks.csv'),
   departments: path.join(DB, 'departments.csv'),
@@ -22,7 +24,7 @@ const FILES = {
 };
 
 const HEADERS = {
-  blocks: [{id:'block_id',title:'block_id'},{id:'name',title:'name'},{id:'description',title:'description'},{id:'status',title:'status'}],
+  blocks: [{id:'block_id',title:'block_id'},{id:'identifier',title:'identifier'},{id:'name',title:'name'},{id:'description',title:'description'},{id:'status',title:'status'}],
   departments: [{id:'department_id',title:'department_id'},{id:'name',title:'name'},{id:'hod',title:'hod'},{id:'status',title:'status'}],
   roles: [{id:'role_id',title:'role_id'},{id:'name',title:'name'},{id:'description',title:'description'},{id:'status',title:'status'}],
   permissions: [{id:'permission_id',title:'permission_id'},{id:'name',title:'name'},{id:'description',title:'description'},{id:'status',title:'status'}],
@@ -33,6 +35,27 @@ const HEADERS = {
 
 function safe(row) { const { password, ...rest } = row || {}; return rest; }
 function clean(v) { return v === undefined || v === null ? '' : String(v).trim(); }
+function preserveHeaders(rows, fallbackHeaders) {
+  const keys = [];
+  fallbackHeaders.forEach(header => {
+    if (!keys.includes(header.id)) keys.push(header.id);
+  });
+  rows.forEach(row => Object.keys(row || {}).forEach(key => {
+    if (!keys.includes(key)) keys.push(key);
+  }));
+  return keys.map(key => ({ id: key, title: key }));
+}
+function snapshotFile(filePath) {
+  return fs.existsSync(filePath) ? fs.readFileSync(filePath) : null;
+}
+function restoreFile(filePath, snapshot) {
+  if (snapshot === null) {
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+  } else {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, snapshot);
+  }
+}
 async function ensureFile(key) {
   if (key === 'config' || key === 'settings') {
     if (!fs.existsSync(FILES[key])) fs.writeFileSync(FILES[key], JSON.stringify({}, null, 2));
@@ -198,6 +221,388 @@ async function cancelRoomAllocation(req, res) {
   }
 }
 
+async function saveInfrastructureBlock(req, res) {
+  try {
+    const existing = await readCSV(FILES.blocks);
+    const data = {
+      identifier: clean(req.body.identifier).toUpperCase(),
+      name: clean(req.body.name),
+      description: clean(req.body.description),
+      status: clean(req.body.status) || 'Active'
+    };
+    if (!data.identifier || !data.name) {
+      return res.status(400).json({ success: false, message: 'Block identifier and name are required.' });
+    }
+    if (!/^[A-Z0-9_-]+$/i.test(data.identifier)) {
+      return res.status(400).json({ success: false, message: 'Block identifier may contain only letters, numbers, hyphens and underscores.' });
+    }
+    const duplicate = existing.find(row =>
+      String(row.identifier || '').toUpperCase() === data.identifier &&
+      String(row.block_id || '').toLowerCase() !== String(req.params.id || '').toLowerCase()
+    );
+    if (duplicate) {
+      return res.status(409).json({ success: false, message: `Block identifier ${data.identifier} already exists.` });
+    }
+
+    await withLock('infrastructure-management', async () => {
+      const blocks = await readCSV(FILES.blocks);
+      const rooms = await readCSV(FILES.rooms);
+      const blockId = clean(req.params.id);
+      const idx = blockId
+        ? blocks.findIndex(row => String(row.block_id).toLowerCase() === blockId.toLowerCase())
+        : -1;
+      if (blockId && idx === -1) {
+        const error = new Error('Block not found.');
+        error.statusCode = 404;
+        throw error;
+      }
+      const previousIdentifier = idx >= 0 ? clean(blocks[idx].identifier || blocks[idx].block_id).toUpperCase() : '';
+      const roomUpdates = idx >= 0 && previousIdentifier && previousIdentifier !== data.identifier
+        ? rooms.map(room => String(room.block).toUpperCase() === previousIdentifier
+          ? { ...room, block: data.identifier }
+          : room)
+        : rooms;
+      data.block_id = idx >= 0 ? blocks[idx].block_id : `BLK-${data.identifier}`;
+      if (idx >= 0) blocks[idx] = { ...blocks[idx], ...data };
+      else blocks.push(data);
+      await writeCSV(FILES.blocks, preserveHeaders(blocks, HEADERS.blocks), blocks);
+      await writeCSV(FILES.rooms, preserveHeaders(roomUpdates, Object.keys(roomUpdates[0] || {}).map(id => ({ id, title: id }))), roomUpdates);
+    });
+
+    await logAudit(req.admin.admin_id, req.params.id ? 'UPDATE' : 'CREATE', 'blocks', req.params.id || data.block_id, `Block ${data.identifier} saved`);
+    return res.json({ success: true, item: data });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
+    console.error('Save infrastructure block error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to save block.' });
+  }
+}
+
+async function deleteInfrastructureBlock(req, res) {
+  try {
+    const blockId = clean(req.params.id);
+    if (!blockId) return res.status(400).json({ success: false, message: 'Block ID is required.' });
+    let result;
+    await withLock('infrastructure-management', async () => {
+      const blockSnapshots = {
+        blocks: snapshotFile(FILES.blocks),
+        rooms: snapshotFile(FILES.rooms),
+        students: snapshotFile(FILES.students),
+        registrations: snapshotFile(FILES.registrations)
+      };
+      try {
+        const blocks = await readCSV(FILES.blocks);
+        const idx = blocks.findIndex(row =>
+          String(row.block_id).toLowerCase() === blockId.toLowerCase() ||
+          String(row.identifier).toLowerCase() === blockId.toLowerCase()
+        );
+        if (idx === -1) {
+          const error = new Error('Block not found.');
+          error.statusCode = 404;
+          throw error;
+        }
+        const block = blocks[idx];
+        const identifier = clean(block.identifier || block.block_id).toUpperCase();
+        const rooms = await readCSV(FILES.rooms);
+        const deletedRooms = rooms.filter(room => String(room.block).toUpperCase() === identifier);
+        const deletedRoomIds = deletedRooms.map(room => String(room.room_id).toUpperCase());
+        const students = await readCSV(FILES.students);
+        const registrations = fs.existsSync(FILES.registrations) ? await readCSV(FILES.registrations) : [];
+        let affected = 0;
+        students.forEach(student => {
+          if (deletedRoomIds.includes(String(student.room_no || '').trim().toUpperCase())) {
+            student.room_no = 'Not Allocated';
+            affected++;
+          }
+        });
+        registrations.forEach(student => {
+          if (deletedRoomIds.includes(String(student.room_no || '').trim().toUpperCase())) {
+            student.room_no = 'Not Allocated';
+          }
+        });
+        const remainingRooms = rooms.filter(room => String(room.block).toUpperCase() !== identifier);
+        const remainingBlocks = blocks.filter((_, rowIndex) => rowIndex !== idx);
+        await writeCSV(FILES.blocks, preserveHeaders(remainingBlocks, HEADERS.blocks), remainingBlocks);
+        await writeCSV(FILES.rooms, preserveHeaders(remainingRooms, Object.keys(remainingRooms[0] || {}).map(id => ({ id, title: id }))), remainingRooms);
+        await writeCSV(FILES.students, preserveHeaders(students, Object.keys(students[0] || {}).map(id => ({ id, title: id }))), students);
+        if (fs.existsSync(FILES.registrations) || registrations.length) {
+          await writeCSV(FILES.registrations, preserveHeaders(registrations, Object.keys(registrations[0] || {}).map(id => ({ id, title: id }))), registrations);
+        }
+        result = { affectedStudents: affected, affectedRooms: deletedRooms.length };
+      } catch (error) {
+        restoreFile(FILES.blocks, blockSnapshots.blocks);
+        restoreFile(FILES.rooms, blockSnapshots.rooms);
+        restoreFile(FILES.students, blockSnapshots.students);
+        restoreFile(FILES.registrations, blockSnapshots.registrations);
+        throw error;
+      }
+    });
+    await logAudit(req.admin.admin_id, 'DELETE', 'blocks', blockId, `Block deleted; ${result.affectedRooms} rooms and ${result.affectedStudents} student allocations affected`);
+    return res.json({ success: true, message: 'Block deleted successfully.', ...result });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
+    console.error('Delete infrastructure block error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to delete block.' });
+  }
+}
+
+
+async function saveInfrastructureRoom(req, res) {
+  try {
+    const originalRoomId = clean(req.params.id).toUpperCase();
+    const roomId = clean(req.body.room_id || originalRoomId).toUpperCase();
+    const block = clean(req.body.block).toUpperCase();
+    const floor = clean(req.body.floor);
+    const capacity = Number(req.body.capacity);
+
+    if (!roomId || !block || !floor) {
+      return res.status(400).json({
+        success: false,
+        message: 'Room number, block and floor are required.'
+      });
+    }
+
+    if (!Number.isInteger(capacity) || capacity < 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Capacity must be a positive integer.'
+      });
+    }
+
+    let savedRoom;
+
+    await withLock('infrastructure-management', async () => {
+      const rooms = await readCSV(FILES.rooms);
+      const blocks = await readCSV(FILES.blocks);
+      const students = await readCSV(FILES.students);
+      const registrations = fs.existsSync(FILES.registrations)
+        ? await readCSV(FILES.registrations)
+        : [];
+
+      const roomSnapshot = snapshotFile(FILES.rooms);
+      const studentSnapshot = snapshotFile(FILES.students);
+      const registrationSnapshot = snapshotFile(FILES.registrations);
+
+      const blockExists = blocks.some(row =>
+        String(row.identifier || '').toUpperCase() === block ||
+        (
+          !String(row.identifier || '').trim() &&
+          String(row.block_id || '').toUpperCase() === block
+        )
+      );
+
+      if (!blockExists) {
+        const error = new Error(`Block ${block} does not exist.`);
+        error.statusCode = 400;
+        throw error;
+      }
+
+      const idx = originalRoomId
+        ? rooms.findIndex(row =>
+            String(row.room_id || '').trim().toUpperCase() === originalRoomId
+          )
+        : -1;
+
+      if (originalRoomId && idx === -1) {
+        const error = new Error('Original room not found.');
+        error.statusCode = 404;
+        throw error;
+      }
+
+      const duplicate = rooms.some((row, index) =>
+        String(row.room_id || '').trim().toUpperCase() === roomId &&
+        index !== idx
+      );
+
+      if (duplicate) {
+        const error = new Error(`Room ${roomId} already exists.`);
+        error.statusCode = 409;
+        throw error;
+      }
+
+      // Preserve existing student allocations when changing the Room ID.
+      if (idx >= 0 && originalRoomId !== roomId) {
+        students.forEach(student => {
+          if (
+            String(student.room_no || '').trim().toUpperCase() === originalRoomId
+          ) {
+            student.room_no = roomId;
+          }
+        });
+
+        registrations.forEach(student => {
+          if (
+            String(student.room_no || '').trim().toUpperCase() === originalRoomId
+          ) {
+            student.room_no = roomId;
+          }
+        });
+      }
+
+      const occupancy = students.filter(student =>
+        String(student.room_no || '').trim().toUpperCase() === roomId
+      ).length;
+
+      if (capacity < occupancy) {
+        const error = new Error(
+          `Capacity cannot be reduced below the current occupancy (${occupancy}/${capacity}).`
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      if (idx >= 0) {
+        rooms[idx] = {
+          ...rooms[idx],
+          room_id: roomId,
+          block,
+          floor,
+          capacity: String(capacity),
+          occupied: String(occupancy),
+          status:
+            String(rooms[idx].maintenance || '').toLowerCase() === 'true'
+              ? 'Maintenance'
+              : occupancy >= capacity
+                ? 'Full'
+                : occupancy > 0
+                  ? 'Partially Filled'
+                  : 'Available'
+        };
+      } else {
+        rooms.push({
+          room_id: roomId,
+          block,
+          floor,
+          capacity: String(capacity),
+          occupied: '0',
+          status: 'Available',
+          maintenance: 'false',
+          occupants: ''
+        });
+      }
+
+      try {
+        await writeCSV(
+          FILES.rooms,
+          preserveHeaders(rooms, [
+            { id: 'room_id', title: 'room_id' },
+            { id: 'block', title: 'block' },
+            { id: 'floor', title: 'floor' },
+            { id: 'capacity', title: 'capacity' },
+            { id: 'occupied', title: 'occupied' },
+            { id: 'status', title: 'status' },
+            { id: 'maintenance', title: 'maintenance' },
+            { id: 'occupants', title: 'occupants' }
+          ]),
+          rooms
+        );
+
+        if (idx >= 0 && originalRoomId !== roomId) {
+          await writeCSV(
+            FILES.students,
+            preserveHeaders(students, []),
+            students
+          );
+
+          if (fs.existsSync(FILES.registrations)) {
+            await writeCSV(
+              FILES.registrations,
+              preserveHeaders(registrations, []),
+              registrations
+            );
+          }
+        }
+      } catch (writeError) {
+        restoreFile(FILES.rooms, roomSnapshot);
+        restoreFile(FILES.students, studentSnapshot);
+        restoreFile(FILES.registrations, registrationSnapshot);
+        throw writeError;
+      }
+
+      savedRoom = rooms[idx >= 0 ? idx : rooms.length - 1];
+    });
+
+    await logAudit(
+      req.admin.admin_id,
+      originalRoomId ? 'UPDATE' : 'CREATE',
+      'rooms',
+      roomId,
+      `Room ${roomId} saved with capacity ${capacity}`
+    );
+
+    return res.json({ success: true, item: savedRoom });
+
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message
+      });
+    }
+
+    console.error('Save infrastructure room error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to save room.'
+    });
+  }
+}
+
+
+async function deleteInfrastructureRoom(req, res) {
+  try {
+    const roomId = clean(req.params.id).toUpperCase();
+    if (!roomId) return res.status(400).json({ success: false, message: 'Room ID is required.' });
+    let affected = 0;
+    await withLock('infrastructure-management', async () => {
+      const snapshots = {
+        rooms: snapshotFile(FILES.rooms),
+        students: snapshotFile(FILES.students),
+        registrations: snapshotFile(FILES.registrations)
+      };
+      try {
+        const rooms = await readCSV(FILES.rooms);
+        if (!rooms.some(room => String(room.room_id).toUpperCase() === roomId)) {
+          const error = new Error('Room not found.');
+          error.statusCode = 404;
+          throw error;
+        }
+        const students = await readCSV(FILES.students);
+        const registrations = fs.existsSync(FILES.registrations) ? await readCSV(FILES.registrations) : [];
+        students.forEach(student => {
+          if (String(student.room_no || '').trim().toUpperCase() === roomId) {
+            student.room_no = 'Not Allocated';
+            affected++;
+          }
+        });
+        registrations.forEach(student => {
+          if (String(student.room_no || '').trim().toUpperCase() === roomId) {
+            student.room_no = 'Not Allocated';
+          }
+        });
+        const remainingRooms = rooms.filter(room => String(room.room_id).toUpperCase() !== roomId);
+        await writeCSV(FILES.rooms, preserveHeaders(remainingRooms, [{ id:'room_id',title:'room_id'},{id:'block',title:'block'},{id:'floor',title:'floor'},{id:'capacity',title:'capacity'},{id:'occupied',title:'occupied'},{id:'status',title:'status'},{id:'maintenance',title:'maintenance'},{id:'occupants',title:'occupants'}]), remainingRooms);
+        await writeCSV(FILES.students, preserveHeaders(students, Object.keys(students[0] || {}).map(id => ({ id, title: id }))), students);
+        if (fs.existsSync(FILES.registrations) || registrations.length) {
+          await writeCSV(FILES.registrations, preserveHeaders(registrations, Object.keys(registrations[0] || {}).map(id => ({ id, title: id }))), registrations);
+        }
+      } catch (error) {
+        restoreFile(FILES.rooms, snapshots.rooms);
+        restoreFile(FILES.students, snapshots.students);
+        restoreFile(FILES.registrations, snapshots.registrations);
+        throw error;
+      }
+    });
+    await logAudit(req.admin.admin_id, 'DELETE', 'rooms', roomId, `Room deleted; ${affected} student allocations moved to Room Not Allocated`);
+    return res.json({ success: true, message: 'Room deleted successfully.', affectedStudents: affected });
+  } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });
+    console.error('Delete infrastructure room error:', error);
+    return res.status(500).json({ success: false, message: 'Unable to delete room.' });
+  }
+}
+
 async function report(req,res){
   try{const [students,wardens,security,supervisors,rooms]=await Promise.all(['students','wardens','security','supervisors','rooms'].map(e=>readCSV(FILES[e]))); res.json({success:true,report:{generated_at:new Date().toISOString(),students:{total:students.length,active:students.filter(x=>String(x.status).toLowerCase()!=='inactive').length},wardens:{total:wardens.length,active:wardens.filter(x=>String(x.status||'active').toLowerCase()!=='inactive').length},security:{total:security.length,active:security.filter(x=>String(x.status||'active').toLowerCase()!=='inactive').length},supervisors:{total:supervisors.length,active:supervisors.filter(x=>String(x.status||'active').toLowerCase()!=='inactive').length},rooms:{total:rooms.length,available:rooms.filter(x=>String(x.status).toLowerCase()==='available').length,occupied:rooms.filter(x=>parseInt(x.occupied||0)>0).length}}});}catch(e){console.error(e);res.status(500).json({success:false,message:'Unable to generate report.'});}
 }
@@ -215,4 +620,20 @@ async function authAudit(req,res){
   }
 }
 
-module.exports={getManagement,toggleUser,saveEntity,saveSupervisor,saveConfig,deleteEntity,report,authAudit,assignStudentToRoom,cancelRoomAllocation,updateRolePermissions};
+module.exports={
+  getManagement,
+  toggleUser,
+  saveEntity,
+  saveSupervisor,
+  saveConfig,
+  deleteEntity,
+  report,
+  authAudit,
+  assignStudentToRoom,
+  cancelRoomAllocation,
+  updateRolePermissions,
+  saveInfrastructureBlock,
+  deleteInfrastructureBlock,
+  saveInfrastructureRoom,
+  deleteInfrastructureRoom
+};
