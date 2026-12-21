@@ -587,7 +587,10 @@ const getVacatedStudents = async (req, res) => {
     }
 };
 
+
 module.exports = {
+    getAllStudents,
+    getStudentById,
     approveStudent,
     rejectStudent,
     removeStudentPermanently,
