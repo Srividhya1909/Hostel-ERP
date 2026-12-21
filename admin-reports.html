@@ -51,51 +51,48 @@
 
       <div class="greeting-banner">
         <div>
-          <h2 id="pageTitle">Outpass / Leave Reports</h2>
-          <p>Approved and rejected outpass and leave requests, filterable by date, type and status.</p>
+          <h2 id="pageTitle">Reports &amp; Analytics</h2>
+          <p>Date-wise approved request details.</p>
         </div>
         <i class="fa-solid fa-clipboard-list greet-icon" id="pageIcon"></i>
       </div>
 
-      <div class="admin-stat-strip" id="statStrip" style="display:none"></div>
-
-      <!-- Outpass / Leave approved and rejected report -->
-      <section class="card panel" id="reportPanel" style="display:none">
-        <div class="panel-title">
-          <span>Outpass &amp; Leave Report</span>
-          <button class="btn-primary" id="reportExport"><i class="fa-solid fa-download"></i> Export CSV</button>
+      <section class="card panel report-section-card" id="reportPanel" style="display:none">
+        <div class="report-heading">
+          <div class="report-icon-wrap"><i class="fa-solid fa-door-open"></i></div>
+          <div>
+            <h3>Approved Outpass Report</h3>
+            <p class="report-count" id="outpassCount">Loading approved records...</p>
+          </div>
         </div>
-
-        <div class="filter-row">
-          <label class="muted">From <input type="date" id="reportFrom"></label>
-          <label class="muted">To <input type="date" id="reportTo"></label>
-          <select id="reportType">
-            <option value="all">Outpass &amp; Leave</option>
-            <option value="outpass">Outpass only</option>
-            <option value="leave">Leave only</option>
-          </select>
-          <select id="reportStatus">
-            <option value="all">Approved &amp; Rejected &amp; Pending</option>
-            <option value="approved">Approved only</option>
-            <option value="rejected">Rejected only</option>
-            <option value="pending">Pending only</option>
-          </select>
-          <button class="btn-primary" id="reportRun"><i class="fa-solid fa-rotate"></i> Generate</button>
+        <div class="report-controls">
+          <div class="report-date-fields">
+            <div class="report-date-field">
+              <label for="outpassFrom">From Date</label>
+              <input type="date" id="outpassFrom" required>
+            </div>
+            <div class="report-date-field">
+              <label for="outpassTo">To Date</label>
+              <input type="date" id="outpassTo" required>
+            </div>
+          </div>
+          <div class="report-actions">
+            <button type="button" class="btn-primary" id="outpassApply"><i class="fa-solid fa-filter"></i> Apply</button>
+            <button type="button" class="btn-small report-outline" id="outpassPdf" title="Download Outpass report as PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+            <button type="button" class="btn-small report-outline" id="outpassCsv" title="Download Outpass report as CSV"><i class="fa-solid fa-file-csv"></i> CSV</button>
+          </div>
         </div>
-
-        <div class="report-split" id="reportSummary"></div>
-
-        <div class="section-heading">Request details <span class="muted" id="reportCount"></span></div>
-        <div class="table-wrap">
-          <table class="manage-table">
+        <p class="report-showing" id="outpassShowing">Showing 0 records.</p>
+        <div class="report-table-wrap">
+          <table class="manage-table report-table">
             <thead>
               <tr>
-                <th>Type</th><th>Token</th><th>Student</th><th>Roll No</th><th>Room</th>
-                <th>Period</th><th>Reason / Purpose</th><th>Status</th>
-                <th>Decided By</th><th>Decided On</th><th>Rejection Reason</th>
+                <th>Student Name</th><th>Roll Number</th><th>Department</th>
+                <th>Outpass Date</th><th>Out Time</th><th>Expected Return</th>
+                <th>Purpose</th><th>Status</th><th>Approved Date</th>
               </tr>
             </thead>
-            <tbody id="reportBody"></tbody>
+            <tbody id="outpassBody"></tbody>
           </table>
         </div>
       </section>
@@ -147,6 +144,18 @@
 <script src="js/script.js"></script>
 <script src="warden_dashboard.js"></script>
 <script src="admin-shell.js"></script>
-<script src="admin-reports.js"></script>
+<script>window.ADMIN_SECTION = "reports";</script>
+<script src="admin-section.js"></script>
+</body>
+</html>
+    </main>
+  </div>
+</div>
+
+<script src="js/script.js"></script>
+<script src="warden_dashboard.js"></script>
+<script src="admin-shell.js"></script>
+<script>window.ADMIN_SECTION = "reports";</script>
+<script src="admin-section.js"></script>
 </body>
 </html>
