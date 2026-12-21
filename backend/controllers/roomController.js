@@ -4,8 +4,10 @@ const {
     roomHeaders,
     studentHeaders,
     notificationHeaders,
-    roomRemovalHeaders,
-    ROOM_REMOVALS_CSV
+   roomRemovalHeaders,
+   ROOM_REMOVALS_CSV,
+   vacatedStudentHeaders,
+   VACATED_STUDENTS_CSV
 } = require("../services/dbInit");
 const { sendStudentApprovalEmail } = require("../services/emailService");
 const { withLock } = require("../services/asyncLock");
@@ -14,6 +16,7 @@ const roomsCsv = path.join(__dirname, "../database/rooms.csv");
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 const registrationsCsv = path.join(__dirname, "../database/registrations.csv");
 const notificationsCsv = path.join(__dirname, "../database/notifications.csv");
+const vacatedStudentsCsv = VACATED_STUDENTS_CSV;
 
 // Atomic student sync helper
 async function updateStudentsAtomically(studentsList) {
@@ -545,59 +548,178 @@ const allocateRoom = async (req, res) => {
 };
 
 // POST /api/rooms/vacate
+
+// POST /api/rooms/vacate
+// Permanently vacate a student from the hostel.
 const vacateRoom = async (req, res) => {
     try {
         const { student_id, admission_no, roll_no, reason } = req.body;
-        const targetId = String(student_id || roll_no || admission_no || "").trim().toLowerCase();
-        const removalReason = String(reason || "").trim();
+
+        const targetId = String(
+            student_id || roll_no || admission_no || ""
+        ).trim().toLowerCase();
+
+        const vacationReason = String(reason || "").trim();
 
         if (!targetId) {
-            return res.status(400).json({ success: false, message: "Student ID is required." });
-        }
-        if (!removalReason) {
-            return res.status(400).json({ success: false, message: "A reason for removal is required." });
-        }
-
-        const { students } = await getLiveRooms();
-        const matches = students.filter(s =>
-            String(s.admission_no || "").trim().toLowerCase() === targetId ||
-            String(s.roll_no || "").trim().toLowerCase() === targetId
-        );
-
-        if (matches.length === 0) {
-            return res.status(404).json({ success: false, message: "Student not found in database." });
-        }
-        if (matches.length !== 1) {
-            return res.status(409).json({ success: false, message: "Student identifier matches multiple records." });
+            return res.status(400).json({
+                success: false,
+                message: "Student ID is required."
+            });
         }
 
-        const oldRoom = String(matches[0].room_no || "").trim();
-        if (!oldRoom || oldRoom.toLowerCase() === "not allocated") {
-            return res.status(409).json({ success: false, message: "Student is not currently allocated to a room." });
+        if (!vacationReason) {
+            return res.status(400).json({
+                success: false,
+                message: "A reason for hostel vacation is required."
+            });
         }
-        const removedByName = String(req.warden?.full_name || req.warden?.employee_id || "Hostel Warden").trim();
-        const result = await cancelStudentRoomAllocation(
-            targetId,
-            oldRoom,
-            removedByName,
-            removalReason,
-            String(req.warden?.employee_id || "").trim()
-        );
 
-        return res.status(200).json({
-            success: true,
-            message: `Student ${result.student.full_name} vacated from Room ${oldRoom}.`,
-            oldRoom,
-            notificationSent: result.notificationSent
+        return await withLock("permanent-hostel-vacation", async () => {
+            const students = await readCSV(studentsCsv);
+
+            const matches = students
+                .map((student, index) => ({ student, index }))
+                .filter(({ student }) =>
+                    String(student.admission_no || "").trim().toLowerCase() === targetId ||
+                    String(student.roll_no || "").trim().toLowerCase() === targetId
+                );
+
+            if (matches.length === 0) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Student not found."
+                });
+            }
+
+            if (matches.length !== 1) {
+                return res.status(409).json({
+                    success: false,
+                    message: "Student identifier matches multiple records."
+                });
+            }
+
+            const { student, index } = matches[0];
+
+            if (String(student.status || "").trim().toLowerCase() === "vacated") {
+                return res.status(409).json({
+                    success: false,
+                    message: "This student has already vacated the hostel."
+                });
+            }
+
+            const previousRoom = String(student.room_no || "").trim();
+            const vacatedAt = new Date().toISOString();
+
+            const wardenName = String(
+                req.warden?.full_name ||
+                req.warden?.employee_id ||
+                "Hostel Warden"
+            ).trim();
+
+            const wardenId = String(
+                req.warden?.employee_id || ""
+            ).trim();
+
+            const previousStudents = students.map(record => ({ ...record }));
+            const previousRegistrations = await readCSV(registrationsCsv);
+            const previousRooms = (await readCSV(roomsCsv)).map(record => ({ ...record }));
+            const previousVacatedRecords = await readCSV(vacatedStudentsCsv);
+
+            const vacatedRecord = {
+                admission_no: student.admission_no || "",
+                roll_no: student.roll_no || "",
+                full_name: student.full_name || "",
+                email: student.email || "",
+                department: student.department || "",
+                previous_room_no: previousRoom,
+                vacated_reason: vacationReason,
+                vacated_at: vacatedAt,
+                vacated_by_id: wardenId,
+                vacated_by_name: wardenName
+            };
+
+            students[index].status = "Vacated";
+            students[index].room_no = "";
+
+            try {
+                await writeCSV(studentsCsv, studentHeaders, students);
+                await writeCSV(registrationsCsv, studentHeaders, students);
+                await writeCSV(vacatedStudentsCsv, vacatedStudentHeaders, [
+                    vacatedRecord,
+                    ...previousVacatedRecords
+                ]);
+
+                const updatedRooms = (await getLiveRooms()).liveRooms.map(room => ({
+                    room_id: room.room_id,
+                    block: room.block,
+                    floor: room.floor,
+                    capacity: String(room.capacity),
+                    occupied: String(room.occupied),
+                    status: room.status,
+                    maintenance: String(room.maintenance),
+                    occupants: room.occupants
+                        .map(occupant => occupant.roll || occupant.admissionNo)
+                        .join(";")
+                }));
+
+                await writeCSV(roomsCsv, roomHeaders, updatedRooms);
+
+            } catch (writeError) {
+                const rollbackErrors = [];
+
+                try {
+                    await writeCSV(studentsCsv, studentHeaders, previousStudents);
+                } catch (error) {
+                    rollbackErrors.push(error);
+                }
+
+                try {
+                    await writeCSV(registrationsCsv, studentHeaders, previousRegistrations);
+                } catch (error) {
+                    rollbackErrors.push(error);
+                }
+
+                try {
+                    await writeCSV(roomsCsv, roomHeaders, previousRooms);
+                } catch (error) {
+                    rollbackErrors.push(error);
+                }
+
+                try {
+                    await writeCSV(vacatedStudentsCsv, vacatedStudentHeaders, previousVacatedRecords);
+                } catch (error) {
+                    rollbackErrors.push(error);
+                }
+
+                if (rollbackErrors.length) {
+                    console.error("Hostel vacation rollback errors:", rollbackErrors);
+                }
+
+                throw new Error("Permanent hostel vacation could not be completed.");
+            }
+
+            const { password, ...safeStudent } = students[index];
+
+            return res.status(200).json({
+                success: true,
+                message: `${student.full_name} has permanently vacated the hostel.`,
+                student: safeStudent,
+                previousRoom,
+                vacatedAt
+            });
         });
+
     } catch (error) {
-        console.error("Vacate room error:", error);
-        return res.status(error.statusCode || 500).json({
+        console.error("Permanent hostel vacation error:", error);
+
+        return res.status(500).json({
             success: false,
-            message: error.statusCode ? error.message : "Server Error"
+            message: error.message || "Server Error"
         });
     }
 };
+
 
 const cancelStudentRoomAllocationByWarden = async (req, res) => {
     try {

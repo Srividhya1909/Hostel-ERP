@@ -320,6 +320,39 @@
           <p>Allocate rooms to approved students, manage current occupants, and track live occupancy.</p>
         </div>
 
+<!-- Student Search & Actions -->
+<section class="student-search-section" style="background:#fff; padding:22px; border-radius:12px; margin:20px 0; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+
+    <h3 style="margin:0 0 8px;">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        Student Search & Actions
+    </h3>
+
+    <p style="color:#777; margin-bottom:16px;">
+        Search by student name, roll number or admission number.
+    </p>
+
+    <div style="display:flex; gap:12px; flex-wrap:wrap;">
+        <input
+            type="text"
+            id="studentActionSearch"
+            placeholder="Enter name, roll number or admission number..."
+            style="flex:1; min-width:240px; padding:12px; border:1px solid #ddd; border-radius:8px;"
+        >
+
+        <button
+            type="button"
+            class="btn btn-primary"
+            onclick="searchStudentForAction()">
+            <i class="fa-solid fa-search"></i> Search Student
+        </button>
+    </div>
+
+    <div id="studentActionResults" style="margin-top:18px;"></div>
+
+</section>
+
+
         <div class="stat-grid" style="grid-template-columns:repeat(auto-fit, minmax(180px,1fr));">
           <div class="stat-card">
             <div class="stat-icon blue"><i class="fa-solid fa-door-closed"></i></div>
@@ -506,7 +539,7 @@
             ${studentId
               ? `<button type="button" class="btn btn-danger btn-sm warden-remove-student"
                    data-room-id="${escapeRoomMarkup(roomId)}"
-                   data-student-id="${escapeRoomMarkup(studentId)}"
+                  data-student-id="${escapeRoomMarkup(studentId)}"
                    data-student-name="${escapeRoomMarkup(displayName)}">Remove Student</button>`
               : '<span class="muted">Student ID unavailable</span>'}
           </div>`;
@@ -609,7 +642,10 @@
           message: `Student: ${button.dataset.studentName} (${button.dataset.studentId})\nRoom: ${button.dataset.roomId} · Block: ${button.dataset.roomId[0]}\nPurpose: ${reason}\n\nRemove this student from the room?`,
           confirmLabel: "Confirm Removal",
           confirmClass: "btn-danger",
-          onConfirm: () => submitRoomRemoval(button, reason)
+          onConfirm: () => {
+  console.log("CONFIRM BUTTON CLICKED:", reason);
+  submitRoomRemoval(button, reason);
+}
         });
       });
       overlay.classList.add("open");
@@ -749,7 +785,7 @@
       confirmBtn.addEventListener("click", async () => {
         confirmBtn.disabled = true;
         confirmBtn.textContent = "Allocating...";
-        const result = await allocateRoomToRegistration(reg.id, aRoom.value, aBed.value);
+          const result = await allocateRoomToRegistration(reg.id, aRoom.value, aBed.value);
         const msgBox = document.getElementById("allocValidation");
         if (result && result.error) {
           msgBox.textContent = result.error;
@@ -771,12 +807,242 @@
     yearFilter.addEventListener("input", () => { currentPage = 1; renderWaitingList(); });
     [floorFilter, roomStatusFilter].forEach(el => el.addEventListener("input", renderMiniRoomGrid));
 
+    
+let studentActionMatches = [];
+
+function escapeStudentActionHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+function searchStudentForAction() {
+    const searchInput = document.getElementById("studentActionSearch");
+    const resultsBox = document.getElementById("studentActionResults");
+
+    const query = searchInput.value.trim().toLowerCase();
+
+    if (!query) {
+        resultsBox.innerHTML = "<p>Please enter a student name, roll number or admission number.</p>";
+        return;
+    }
+
+    const students = getStudents();
+
+    studentActionMatches = students.filter(student =>
+        String(student.name || "").toLowerCase().includes(query) ||
+        String(student.roll || "").toLowerCase().includes(query) ||
+        String(student.admissionNo || "").toLowerCase().includes(query)
+    );
+
+    if (studentActionMatches.length === 0) {
+        resultsBox.innerHTML = "<p>No matching student found.</p>";
+        return;
+    }
+
+    resultsBox.innerHTML = studentActionMatches.map((student, index) => `
+        <div style="border:1px solid #e5e7eb; padding:16px; border-radius:10px; margin-bottom:12px;">
+            <h4>${escapeStudentActionHTML(student.name)}</h4>
+
+            <p><strong>Roll Number:</strong> ${escapeStudentActionHTML(student.roll || "—")}</p>
+            <p><strong>Admission Number:</strong> ${escapeStudentActionHTML(student.admissionNo || "—")}</p>
+            <p><strong>Department:</strong> ${escapeStudentActionHTML(student.dept || "—")}</p>
+            <p><strong>Current Room:</strong> ${escapeStudentActionHTML(student.room || "Not Allocated")}</p>
+            <p><strong>Status:</strong> ${escapeStudentActionHTML(student.status || "—")}</p>
+
+            <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-danger"
+                    onclick="prepareStudentAction(${index}, 'vacate')">
+                    Vacate Hostel
+                </button>
+
+                <button type="button" class="btn btn-warning"
+                    onclick="prepareStudentAction(${index}, 'remove')">
+                    Remove from Room
+                </button>
+
+                <button type="button" class="btn btn-primary"
+                    onclick="prepareStudentAction(${index}, 'transfer')">
+                    Transfer Student
+                </button>
+            </div>
+        </div>
+    `).join("");
+}
+
+
+
+function chooseActionReason(title, options) {
+    return new Promise(resolve => {
+        const modal = document.createElement("div");
+
+        modal.style.cssText = `
+            position:fixed; inset:0; background:#0008;
+            display:flex; align-items:center; justify-content:center;
+            z-index:99999; padding:20px;
+        `;
+
+        modal.innerHTML = `
+            <div style="background:white; padding:24px; border-radius:12px;
+                        width:100%; max-width:400px;">
+                <h3>${title}</h3>
+
+                <select id="actionReasonSelect"
+                    style="width:100%; padding:12px; margin:15px 0;
+                           border:1px solid #ddd; border-radius:8px;">
+                    ${options.map(o => `<option value="${o}">${o}</option>`).join("")}
+                </select>
+
+                <input id="actionOtherReason"
+                    placeholder="Enter your reason..."
+                    style="display:none; width:100%; padding:12px;
+                           border:1px solid #ddd; border-radius:8px;
+                           margin-bottom:15px; box-sizing:border-box;">
+
+                <div style="display:flex; gap:10px; justify-content:flex-end;">
+                    <button type="button" id="reasonCancel">Cancel</button>
+                    <button type="button" id="reasonContinue">Continue</button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(modal);
+
+        const select = modal.querySelector("#actionReasonSelect");
+        const otherInput = modal.querySelector("#actionOtherReason");
+
+        select.addEventListener("change", () => {
+            otherInput.style.display =
+                select.value === "Other" ? "block" : "none";
+        });
+
+        modal.querySelector("#reasonCancel").onclick = () => {
+            modal.remove();
+            resolve(null);
+        };
+
+        modal.querySelector("#reasonContinue").onclick = () => {
+            const reason = select.value === "Other"
+                ? otherInput.value.trim()
+                : select.value;
+
+            if (!reason) {
+                alert("Please enter a reason.");
+                return;
+            }
+
+            modal.remove();
+            resolve(reason);
+        };
+    });
+}
+
+
+async function prepareStudentAction(index, action) {
+    const student = studentActionMatches[index];
+
+    if (!student) {
+        alert("Student record not found. Please search again.");
+        return;
+    }
+
+    if (action === "vacate") {
+        const reason = await chooseActionReason(
+            "Permanent Hostel Vacation",
+            ["Completed Studies", "Personal Reasons",
+             "Medical Reasons", "Disciplinary Action", "Other"]
+        );
+
+        if (reason === null) return;
+
+        if (!confirm(`Permanently vacate ${student.name}?`)) return;
+
+        try {
+            const result = await permanentlyVacateStudent(student, reason);
+            alert(result.message || "Student permanently vacated.");
+            document.getElementById("studentActionResults").innerHTML = "";
+            document.getElementById("studentActionSearch").value = "";
+        } catch (error) {
+            alert(error.message);
+        }
+        return;
+    }
+
+    if (action === "remove") {
+        if (!student.room) {
+            alert("This student does not have a room allocation.");
+            return;
+        }
+
+        const reason = await chooseActionReason(
+            "Remove Student From Room",
+            ["Room Maintenance", "Student Request",
+             "Room Reallocation", "Disciplinary Action", "Other"]
+        );
+
+        if (reason === null) return;
+
+        if (!confirm(`Remove ${student.name} from room ${student.room}?`)) return;
+
+        try {
+            const result = await removeStudentFromRoom(
+                student.room,
+                student.admissionNo || student.roll,
+                reason
+            );
+            alert(result.message || "Room allocation removed.");
+            searchStudentForAction();
+        } catch (error) {
+            alert(error.message);
+        }
+        return;
+    }
+
+    if (action === "transfer") {
+        if (!student.room) {
+            alert("This student does not have a room allocation.");
+            return;
+        }
+
+        const newRoom = prompt(
+            `Current room: ${student.room}\nEnter the new room number:`
+        );
+
+        if (!newRoom || !newRoom.trim()) return;
+
+        if (newRoom.trim().toUpperCase() === student.room.toUpperCase()) {
+            alert("Student is already in this room.");
+            return;
+        }
+
+        if (!confirm(`Transfer ${student.name} to ${newRoom.toUpperCase()}?`)) return;
+
+        try {
+            const result = await transferStudentToRoom(
+                student,
+                newRoom.trim().toUpperCase()
+            );
+            alert(result.message || "Student transferred successfully.");
+            searchStudentForAction();
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+}
+
+
+
     async function init() {
-      await Promise.all([
+    await Promise.all([
+        fetchStudentsFromBackend(),
         fetchRegistrationsFromBackend(),
         fetchRoomsFromBackend(),
         (typeof fetchWaitingStudentsFromBackend === "function" ? fetchWaitingStudentsFromBackend() : Promise.resolve())
-      ]);
+    ]);
       setupFilters();
       render();
     }

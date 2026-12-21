@@ -6,6 +6,7 @@ const { studentBelongsToWardenHostel } = require("../middleware/wardenHostelAcce
 
 const csvFile = path.join(__dirname, "../database/students.csv");
 const regCsvFile = path.join(__dirname, "../database/registrations.csv");
+const vacatedCsvFile = path.join(__dirname, "../database/vacated_students.csv");
 
 const header = [
     { id: "admission_no", title: "admission_no" },
@@ -516,6 +517,56 @@ const vacateStudent = async (req, res) => {
     }
 };
 
+const getVacatedStudents = async (req, res) => {
+    try {
+        let students = await readCSV(vacatedCsvFile);
+
+        // Apply warden hostel gender restriction
+        if (req.wardenAllowedGender) {
+            const allStudents = await readCSV(csvFile);
+
+            const studentGenderMap = new Map();
+
+            allStudents.forEach(student => {
+                const id = String(student.admission_no || "")
+                    .trim().toLowerCase();
+
+                if (id) {
+                    studentGenderMap.set(
+                        id,
+                        String(student.gender || "").trim().toLowerCase()
+                    );
+                }
+            });
+
+            const allowedGender = req.wardenAllowedGender
+                .trim()
+                .toLowerCase();
+
+            students = students.filter(student => {
+                const id = String(student.admission_no || "")
+                    .trim().toLowerCase();
+
+                return studentGenderMap.get(id) === allowedGender;
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            total: students.length,
+            students
+        });
+
+    } catch (error) {
+        console.error("Get vacated students error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch permanently vacated students."
+        });
+    }
+};
+
 module.exports = {
     getAllStudents,
     getStudentById,
@@ -526,5 +577,6 @@ module.exports = {
     searchStudentsByName,
     approveStudent,
     rejectStudent,
-    vacateStudent
+    vacateStudent,
+     getVacatedStudents
 };

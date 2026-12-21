@@ -65,7 +65,6 @@
                 <th>Department</th>
                 <th>Year</th>
                 <th>Room</th>
-                <th>Allocation Status</th>
                 <th>Phone</th>
                 <th>Actions</th>
               </tr>
@@ -162,7 +161,6 @@
         <td>${s.dept}</td>
         <td>${s.year}</td>
         <td>${s.room || "Not Allocated"}</td>
-        <td>${s.room && s.room !== "Not Allocated" ? '<span class="status-badge approved">Active</span>' : '<span class="status-badge pending">No Allocation</span>'}</td>
         <td>${s.phone}</td>
         <td>
           <div class="action-cell">

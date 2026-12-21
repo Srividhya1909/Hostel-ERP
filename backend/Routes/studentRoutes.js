@@ -50,7 +50,8 @@ const {
     searchStudentsByName,
     approveStudent,
     rejectStudent,
-    vacateStudent
+    vacateStudent,
+    getVacatedStudents
 } = require("../controllers/studentController");
 const {
     requestStudentPasswordReset,
@@ -62,9 +63,11 @@ const {
 router.get("/registrations", getStudentRegistrations);
 router.get("/search", searchStudentsByName);
 router.get("/profile/:login_id", getStudentProfile);
+router.get("/vacated", requireWardenHostel, getVacatedStudents);
 router.post("/password-reset/request", requestStudentPasswordReset);
 router.post("/password-reset/verify", verifyStudentPasswordReset);
 router.post("/password-reset/complete", completeStudentPasswordReset);
+
 
 // Registration & Login
 router.post(

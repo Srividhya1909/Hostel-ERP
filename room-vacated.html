@@ -1,0 +1,494 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Room Vacated | HostelERP Warden Portal</title>
+
+    <link rel="stylesheet" href="warden_dashboard.css">
+    <link rel="stylesheet" href="students.css">
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <style>
+        .vacated-summary {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 18px;
+            background: var(--white);
+            border-radius: var(--radius-md);
+            margin-bottom: 22px;
+            border: 1px solid rgba(11, 61, 145, 0.10);
+        }
+
+        .vacated-summary-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #fff1f2;
+            color: #dc2626;
+            font-size: 20px;
+        }
+
+        .vacated-summary h3 {
+            margin: 0;
+            font-size: 23px;
+        }
+
+        .vacated-summary p {
+            margin: 4px 0 0;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .vacated-reason {
+            max-width: 260px;
+            white-space: normal;
+            line-height: 1.5;
+        }
+
+        .vacated-date {
+            white-space: nowrap;
+        }
+
+        .vacated-search {
+            max-width: 420px;
+        }
+
+        .vacated-table-wrap {
+            overflow-x: auto;
+        }
+
+        .vacated-empty {
+            padding: 45px 20px;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+        .vacated-empty i {
+            font-size: 38px;
+            margin-bottom: 12px;
+            color: #94a3b8;
+        }
+
+        .vacated-empty h3 {
+            color: var(--text-main);
+            margin-bottom: 8px;
+        }
+
+        .vacated-loading {
+            padding: 35px;
+            text-align: center;
+            color: var(--text-muted);
+        }
+
+        .vacated-error {
+            padding: 15px;
+            margin-bottom: 15px;
+            background: #fff1f2;
+            color: #be123c;
+            border-radius: 8px;
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .vacated-reason {
+                min-width: 180px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="app-shell">
+
+        <div id="sidebar-root"></div>
+
+        <div class="main-content">
+
+            <div id="topbar-root"></div>
+
+            <main class="page">
+
+                <div class="breadcrumb">
+                    <a href="warden_dashboard.html">Dashboard</a>
+                    <i class="fa-solid fa-chevron-right"></i>
+                    Room Vacated
+                </div>
+
+                <div class="page-header">
+                    <h2>Room Vacated</h2>
+                    <p>
+                        View records of students who have permanently vacated
+                        the hostel.
+                    </p>
+                </div>
+
+                <!-- Summary -->
+                <div class="vacated-summary">
+
+                    <div class="vacated-summary-icon">
+                        <i class="fa-solid fa-door-open"></i>
+                    </div>
+
+                    <div>
+                        <h3 id="totalVacated">0</h3>
+                        <p>Total Permanently Vacated Students</p>
+                    </div>
+
+                </div>
+
+                <!-- Search -->
+                <div class="filter-bar">
+
+                    <div class="search-box vacated-search"
+                        style="background:var(--grey-bg);">
+
+                        <i class="fa-solid fa-magnifying-glass"></i>
+
+                        <input
+                            type="text"
+                            id="searchInput"
+                            placeholder="Search by student name or roll number...">
+
+                    </div>
+
+                    <span class="result-count" id="resultCount">
+                        0 students
+                    </span>
+
+                </div>
+
+                <div id="errorMessage" class="vacated-error"></div>
+
+                <!-- Table -->
+                <div class="table-wrap vacated-table-wrap">
+
+                    <table class="student-table">
+
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Roll Number</th>
+                                <th>Admission Number</th>
+                                <th>Department</th>
+                                <th>Previous Room</th>
+                                <th>Vacation Reason</th>
+                                <th>Vacated Date</th>
+                                <th>Vacated By</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="vacatedTableBody">
+
+                            <tr>
+                                <td colspan="8">
+                                    <div class="vacated-loading">
+                                        <i class="fa-solid fa-spinner fa-spin"></i>
+                                        Loading vacated students...
+                                    </div>
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                    <div id="emptyState" style="display:none;"></div>
+
+                </div>
+
+                <div class="pagination" id="pagination"></div>
+
+            </main>
+
+        </div>
+
+    </div>
+
+    <script src="students.js"></script>
+    <script src="warden_dashboard.js"></script>
+
+    <script>
+        initShell("room-vacated", { showSearch: false });
+
+        const PER_PAGE = 10;
+
+        let currentPage = 1;
+        let vacatedStudents = [];
+
+        const searchInput = document.getElementById("searchInput");
+        const tbody = document.getElementById("vacatedTableBody");
+        const emptyState = document.getElementById("emptyState");
+        const pagination = document.getElementById("pagination");
+        const errorMessage = document.getElementById("errorMessage");
+
+        // --------------------------------------------------
+        // SAFE HTML DISPLAY
+        // --------------------------------------------------
+
+        function escapeHTML(value) {
+            return String(value ?? "").replace(/[&<>"']/g, char => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            })[char]);
+        }
+
+        // --------------------------------------------------
+        // DATE FORMATTING
+        // --------------------------------------------------
+
+        function formatVacationDate(value) {
+            if (!value) return "—";
+
+            const date = new Date(value);
+
+            if (isNaN(date.getTime())) {
+                return escapeHTML(value);
+            }
+
+            return date.toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric"
+            });
+        }
+
+        // --------------------------------------------------
+        // FETCH PERMANENTLY VACATED STUDENTS
+        // --------------------------------------------------
+
+        async function fetchVacatedStudents() {
+
+            try {
+
+                errorMessage.style.display = "none";
+
+                const response = await wardenFetch(
+                    `${STU_API_BASE}/api/students/vacated`
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(
+                        data.message || "Unable to load vacated students."
+                    );
+                }
+
+                vacatedStudents = data.students || [];
+
+                document.getElementById("totalVacated").textContent =
+                    data.total ?? vacatedStudents.length;
+
+                renderVacatedStudents();
+
+            } catch (error) {
+
+                console.error("Vacated students error:", error);
+
+                errorMessage.textContent = error.message;
+                errorMessage.style.display = "block";
+
+                tbody.innerHTML = "";
+                emptyState.style.display = "none";
+
+                document.getElementById("totalVacated").textContent = "—";
+                document.getElementById("resultCount").textContent =
+                    "Unable to load records";
+
+            }
+
+        }
+
+        // --------------------------------------------------
+        // SEARCH FILTER
+        // --------------------------------------------------
+
+        function getFilteredStudents() {
+
+            const query = searchInput.value.trim().toLowerCase();
+
+            return vacatedStudents.filter(student => {
+
+                return (
+                    String(student.full_name || "").toLowerCase().includes(query) ||
+                    String(student.roll_no || "").toLowerCase().includes(query) ||
+                    String(student.admission_no || "").toLowerCase().includes(query) ||
+                    String(student.department || "").toLowerCase().includes(query) ||
+                    String(student.previous_room_no || "").toLowerCase().includes(query)
+                );
+
+            });
+
+        }
+
+        // --------------------------------------------------
+        // RENDER TABLE
+        // --------------------------------------------------
+
+        function renderVacatedStudents() {
+
+            const filtered = getFilteredStudents();
+
+            document.getElementById("resultCount").textContent =
+                `${filtered.length} student${filtered.length !== 1 ? "s" : ""}`;
+
+            const totalPages = Math.max(
+                1,
+                Math.ceil(filtered.length / PER_PAGE)
+            );
+
+            if (currentPage > totalPages) {
+                currentPage = totalPages;
+            }
+
+            if (filtered.length === 0) {
+
+                tbody.innerHTML = "";
+
+                emptyState.style.display = "block";
+
+                emptyState.innerHTML = `
+                    <div class="vacated-empty">
+                        <i class="fa-solid fa-folder-open"></i>
+                        <h3>No Vacated Students Found</h3>
+                        <p>
+                            No permanent vacation records match your search.
+                        </p>
+                    </div>
+                `;
+
+                pagination.innerHTML = "";
+
+                return;
+            }
+
+            emptyState.style.display = "none";
+
+            const startIndex = (currentPage - 1) * PER_PAGE;
+
+            const pageItems = filtered.slice(
+                startIndex,
+                startIndex + PER_PAGE
+            );
+
+            tbody.innerHTML = pageItems.map(student => {
+
+                const name = escapeHTML(student.full_name || "—");
+
+                const initials = name
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .map(word => word[0])
+                    .join("")
+                    .substring(0, 2)
+                    .toUpperCase();
+
+                return `
+                    <tr>
+
+                        <td>
+                            <div class="student-cell">
+
+                                <div class="mini-avatar">
+                                    ${initials || "?"}
+                                </div>
+
+                                <div>
+                                    <div class="s-name">${name}</div>
+                                    <div class="s-email">
+                                        ${escapeHTML(student.email || "—")}
+                                    </div>
+                                </div>
+
+                            </div>
+                        </td>
+
+                        <td>${escapeHTML(student.roll_no || "—")}</td>
+
+                        <td>${escapeHTML(student.admission_no || "—")}</td>
+
+                        <td>${escapeHTML(student.department || "—")}</td>
+
+                        <td>
+                            <span class="status-badge pending">
+                                ${escapeHTML(student.previous_room_no || "Not Recorded")}
+                            </span>
+                        </td>
+
+                        <td>
+                            <div class="vacated-reason">
+                                ${escapeHTML(student.vacated_reason || "—")}
+                            </div>
+                        </td>
+
+                        <td>
+                            <span class="vacated-date">
+                                ${formatVacationDate(student.vacated_at)}
+                            </span>
+                        </td>
+
+                        <td>
+                            ${escapeHTML(
+                                student.vacated_by_name ||
+                                student.vacated_by_id ||
+                                "—"
+                            )}
+                        </td>
+
+                    </tr>
+                `;
+
+            }).join("");
+
+            if (typeof buildPagination === "function") {
+
+                buildPagination(
+                    pagination,
+                    filtered.length,
+                    PER_PAGE,
+                    currentPage,
+                    page => {
+                        currentPage = page;
+                        renderVacatedStudents();
+                        window.scrollTo({
+                            top: 0,
+                            behavior: "smooth"
+                        });
+                    }
+                );
+
+            }
+
+        }
+
+        // --------------------------------------------------
+        // SEARCH EVENT
+        // --------------------------------------------------
+
+        searchInput.addEventListener("input", () => {
+            currentPage = 1;
+            renderVacatedStudents();
+        });
+
+        // --------------------------------------------------
+        // INITIAL LOAD
+        // --------------------------------------------------
+
+        fetchVacatedStudents();
+
+    </script>
+
+</body>
+</html>

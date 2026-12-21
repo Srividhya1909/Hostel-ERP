@@ -1,0 +1,425 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Status | Hostel ERP</title>
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 25px;
+            background: #f4f6fb;
+            font-family: Arial, sans-serif;
+            color: #1e293b;
+        }
+
+        .status-container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .page-header h1 {
+            margin: 0 0 8px;
+            font-size: 27px;
+        }
+
+        .page-header p {
+            margin: 0;
+            color: #64748b;
+        }
+
+        .refresh-btn {
+            border: none;
+            background: #2563eb;
+            color: white;
+            padding: 11px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .refresh-btn:hover {
+            background: #1d4ed8;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin-bottom: 25px;
+        }
+
+        .summary-card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .summary-card p {
+            color: #64748b;
+            margin: 0 0 12px;
+        }
+
+        .summary-card h2 {
+            font-size: 30px;
+            margin: 0;
+        }
+
+        .inside-number {
+            color: #16a34a;
+        }
+
+        .outside-number {
+            color: #dc2626;
+        }
+
+        .unknown-number {
+            color: #64748b;
+        }
+
+        .table-card {
+            background: white;
+            border-radius: 12px;
+            padding: 22px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .table-controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .table-controls input,
+        .table-controls select {
+            padding: 11px 13px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .table-controls input {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 650px;
+        }
+
+        th, td {
+            padding: 15px 12px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 14px;
+        }
+
+        th {
+            background: #f8fafc;
+            color: #475569;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-in {
+            background: #dcfce7;
+            color: #15803d;
+        }
+
+        .status-out {
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+
+        .status-unknown {
+            background: #e2e8f0;
+            color: #475569;
+        }
+
+        .message {
+            text-align: center;
+            padding: 30px;
+            color: #64748b;
+        }
+
+        .error-message {
+            color: #dc2626;
+        }
+
+        @media (max-width: 650px) {
+            body {
+                padding: 15px;
+            }
+
+            .summary-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .page-header h1 {
+                font-size: 23px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="status-container">
+
+    <div class="page-header">
+        <div>
+            <h1>Student Status</h1>
+            <p>View the latest recorded hostel entry and exit status.</p>
+        </div>
+
+        <button class="refresh-btn" onclick="loadStudentStatuses()">
+            ↻ Refresh
+        </button>
+    </div>
+
+    <div class="summary-grid">
+
+        <div class="summary-card">
+            <p>Inside Hostel</p>
+            <h2 class="inside-number" id="insideCount">0</h2>
+        </div>
+
+        <div class="summary-card">
+            <p>Outside Hostel</p>
+            <h2 class="outside-number" id="outsideCount">0</h2>
+        </div>
+
+        <div class="summary-card">
+            <p>Unknown Status</p>
+            <h2 class="unknown-number" id="unknownCount">0</h2>
+        </div>
+
+    </div>
+
+    <div class="table-card">
+
+        <div class="table-controls">
+
+            <input
+                type="text"
+                id="searchInput"
+                placeholder="Search name, roll number or room..."
+                oninput="renderStudents()"
+            >
+
+            <select id="statusFilter" onchange="renderStudents()">
+                <option value="ALL">All Status</option>
+                <option value="IN">Inside Hostel</option>
+                <option value="OUT">Outside Hostel</option>
+                <option value="UNKNOWN">Unknown</option>
+            </select>
+
+        </div>
+
+        <div class="table-wrapper">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>S.No</th>
+                        <th>Student Name</th>
+                        <th>Roll Number</th>
+                        <th>Room Number</th>
+                        <th>Current Status</th>
+                    </tr>
+                </thead>
+
+                <tbody id="studentStatusBody">
+                    <tr>
+                        <td colspan="5" class="message">
+                            Loading student records...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+    const API_BASE_URL =
+        window.location.port === "3000" ? "" : "http://localhost:3000";
+
+    let studentStatuses = [];
+
+    function getWardenToken() {
+        return sessionStorage.getItem("wardenAuthToken");
+    }
+
+    async function loadStudentStatuses() {
+        const tbody = document.getElementById("studentStatusBody");
+
+        try {
+            const token = getWardenToken();
+
+            if (!token) {
+                throw new Error("Warden session not found. Please log in again.");
+            }
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="message">Loading student records...</td>
+                </tr>
+            `;
+
+            const response = await fetch(
+                `${API_BASE_URL}/api/wardens/student-status`,
+                {
+                    headers: {
+                        "Authorization": `Bearer ${token}`
+                    }
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Unable to fetch student status.");
+            }
+
+            studentStatuses = Array.isArray(result.students)
+                ? result.students
+                : [];
+
+            updateSummary();
+            renderStudents();
+
+        } catch (error) {
+            console.error("Student status error:", error);
+
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="message error-message">
+                        ${escapeHTML(error.message)}
+                    </td>
+                </tr>
+            `;
+        }
+    }
+
+    function updateSummary() {
+        document.getElementById("insideCount").textContent =
+            studentStatuses.filter(s => s.status === "IN").length;
+
+        document.getElementById("outsideCount").textContent =
+            studentStatuses.filter(s => s.status === "OUT").length;
+
+        document.getElementById("unknownCount").textContent =
+            studentStatuses.filter(s => s.status !== "IN" && s.status !== "OUT").length;
+    }
+
+    function renderStudents() {
+        const tbody = document.getElementById("studentStatusBody");
+
+        const search = document.getElementById("searchInput")
+            .value.trim().toLowerCase();
+
+        const filter = document.getElementById("statusFilter").value;
+
+        const filtered = studentStatuses.filter(student => {
+            const matchesSearch =
+                String(student.name || "").toLowerCase().includes(search) ||
+                String(student.roll_no || "").toLowerCase().includes(search) ||
+                String(student.room_no || "").toLowerCase().includes(search);
+
+            const matchesStatus =
+                filter === "ALL" || student.status === filter;
+
+            return matchesSearch && matchesStatus;
+        });
+
+        if (!filtered.length) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="5" class="message">
+                        No matching student records found.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        tbody.innerHTML = filtered.map((student, index) => {
+            const status = ["IN", "OUT"].includes(student.status)
+                ? student.status
+                : "UNKNOWN";
+
+            const badgeClass = status === "IN"
+                ? "status-in"
+                : status === "OUT"
+                    ? "status-out"
+                    : "status-unknown";
+
+            return `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td>${escapeHTML(student.name)}</td>
+                    <td>${escapeHTML(student.roll_no)}</td>
+                    <td>${escapeHTML(student.room_no)}</td>
+                    <td>
+                        <span class="status-badge ${badgeClass}">
+                            ${status}
+                        </span>
+                    </td>
+                </tr>
+            `;
+        }).join("");
+    }
+
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]);
+    }
+
+    loadStudentStatuses();
+
+    // Refresh the latest recorded status every 30 seconds.
+    setInterval(loadStudentStatuses, 30000);
+</script>
+
+</body>
+</html>

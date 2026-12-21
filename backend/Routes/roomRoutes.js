@@ -19,7 +19,7 @@ router.get("/waiting", getStudentsWaitingForAllocation);
 router.post("/allocate", allocateRoom);
 router.post("/vacate", requireWarden, vacateRoom);
 router.delete("/:roomId/allocations/:studentId", requireWarden, cancelStudentRoomAllocationByWarden);
-router.post("/transfer", transferRoom);
+router.post("/transfer", requireWarden, transferRoom);
 router.post("/maintenance", toggleMaintenance);
 router.get("/", getAllRooms);
 
