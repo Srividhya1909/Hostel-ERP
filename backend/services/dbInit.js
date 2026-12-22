@@ -41,6 +41,7 @@ const studentHeaders = [
     { id: "id_proof", title: "id_proof" },
     { id: "passport_photo", title: "passport_photo" },
     { id: "room_no", title: "room_no" },
+    { id: "bed", title: "bed" },
     { id: "status", title: "status" },
     { id: "approved_by", title: "approved_by" },
     { id: "approved_date", title: "approved_date" },

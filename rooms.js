@@ -277,23 +277,22 @@ function residentsOfRoom(roomId) {
   return room ? (room.occupants || []) : [];
 }
 
+
 function availableBedsOfRoom(roomId) {
-  const room = getRoomInfo(roomId);
-  const cap = Number(room.capacity) || 4;
+    const room = getRoomInfo(roomId);
 
-  const occupiedBeds = (room.occupants || [])
-    .map(o => Number(o.bed))
-    .filter(b => !isNaN(b) && b > 0);
+    if (!room) return [];
 
-  const beds = [];
+    const capacity = Number(room.capacity) || 4;
 
-  for (let b = 1; b <= cap; b++) {
-    if (!occupiedBeds.includes(b)) {
-      beds.push(b);
-    }
-  }
+    const occupiedBeds = (room.occupants || [])
+        .map(occupant => Number(occupant.bed))
+        .filter(bed => Number.isInteger(bed) && bed >= 1 && bed <= capacity);
 
-  return beds;
+    return Array.from(
+        { length: capacity },
+        (_, index) => index + 1
+    ).filter(bed => !occupiedBeds.includes(bed));
 }
 
 function isRoomUnderMaintenance(roomId) {
@@ -554,39 +553,6 @@ async function transferStudentToRoom(student, newRoomNo) {
 
 
 // Permanently vacate student from hostel
-async function permanentlyVacateStudent(student, reason) {
-    const rollNo = student.roll || student.roll_no;
-
-    if (!rollNo) {
-        throw new Error("Student roll number is missing.");
-    }
-
-    const response = await roomApiFetch(
-        `${ROOMS_API_BASE}/api/students/${encodeURIComponent(rollNo)}/vacate`,
-        {
-            method: "DELETE",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ reason })
-        }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok || !result.success) {
-        throw new Error(result.message || "Permanent vacation failed.");
-    }
-
-    await Promise.all([
-        fetchStudentsFromBackend(),
-        fetchRegistrationsFromBackend(),
-        fetchRoomsFromBackend(),
-        fetchWaitingStudentsFromBackend()
-    ]);
-
-    return result;
-}
 
 
 

@@ -186,33 +186,42 @@ inspectionDateInput.value = inspectionDate.toISOString().slice(0, 10);
 // LOAD ROOMS
 // ============================================================
 
-async function populateGrievanceRooms() {
 
-  const body = await grievanceRequest(`${grievanceApi}/api/rooms`);
+async function populateGrievanceRooms() {
+  const body = await grievanceRequest(
+    `${grievanceApi}/api/rooms`,
+    {
+      headers: getWardenAuthorizationHeaders()
+    }
+  );
 
   const roomSelect = document.getElementById("roomNo");
 
   roomSelect.innerHTML = `<option value="">Select a room</option>`;
+  grievanceRooms.clear();
 
-  (body.rooms || []).forEach(room => {
+  const rooms = body.rooms || [];
 
-    const id = String(room.room_id || "");
+  rooms.forEach(room => {
+    const id = String(room.room_id || "").trim();
+
+    if (!id) return;
 
     grievanceRooms.set(id, room);
 
     const option = document.createElement("option");
-
     option.value = id;
-
-    option.textContent = `${id} — Block ${room.block}, Floor ${room.floor}`;
+    option.textContent =
+      `${id} — Block ${room.block}, Floor ${room.floor}`;
 
     roomSelect.appendChild(option);
-
   });
 
-  if (!body.rooms || body.rooms.length === 0) {
-    throw new Error("No hostel rooms are available.");
+  if (grievanceRooms.size === 0) {
+    throw new Error("No rooms are available for your Warden account.");
   }
+
+  roomSelect.disabled = false;
 }
 
 // ============================================================

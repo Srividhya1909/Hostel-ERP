@@ -598,5 +598,6 @@ module.exports = {
     loginStudent,
     getStudentProfile,
     getStudentRegistrations,
-    searchStudentsByName
+    searchStudentsByName,
+    getVacatedStudents
 };
