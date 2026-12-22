@@ -365,11 +365,10 @@ if (!isValidMobileNumber(parentPhone)) {
     const result = await submitRegistration({
       name: name,
 
-      // Admission number is available when the student registers
-      admissionNo: idVal,
+      //  no Admission number required
+      admissionNo: "",
 
-      // Roll number will be added later
-      roll: "",
+// Save the entered number as the student's roll number      roll: "idval",
 
       dept: dept,
       year: year,

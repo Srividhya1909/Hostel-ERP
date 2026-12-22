@@ -1,4 +1,30 @@
 id,type,title,text,time,read,roll,audience
+245,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261222-548,2026-12-22T01:12:40.359Z,false,AMJ203,student
+244,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-22T01:11:40.114Z,false,AMJ203,student
+243,info,New Outpass Request Received,Radha (AMJ203) requested outpass until 06:43. Purpose: movie,2026-12-22T01:11:40.106Z,false,AMJ203,warden
+242,success,Student Returned to Hostel,"jeno (AMJ201, Room B101) has returned. In: 07:46 pm · Out was: 19:46",2026-12-21T14:16:37.801Z,false,AMJ201,warden
+241,success,Student Returned to Hostel,jeno has returned to the hostel. In Time: 07:46 pm · Outpass · Out Time: 19:46,2026-12-21T14:16:37.792Z,false,AMJ201,student
+240,info,Student Exited Hostel,"jeno (AMJ201, Room B101) has exited the hostel. Outpass · Out: 19:46 · Expected Return: 19:47",2026-12-21T14:16:26.202Z,false,AMJ201,warden
+239,info,Student Exited Hostel,jeno has exited the hostel. Out Time: 19:46 · Outpass · Expected Return: 19:47,2026-12-21T14:16:26.188Z,false,AMJ201,student
+238,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261221-389,2026-12-21T14:15:32.186Z,false,AMJ201,student
+237,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-21T14:15:19.179Z,false,AMJ201,student
+236,info,New Outpass Request Received,jeno (AMJ201) requested outpass until 19:47. Purpose: hh,2026-12-21T14:15:19.171Z,false,AMJ201,warden
+235,success,Student Returned to Hostel,"jeno (AMJ201, Room B101) has returned. In: 07:42 pm · Out was: 19:38",2026-12-21T14:12:30.099Z,false,AMJ201,warden
+234,success,Student Returned to Hostel,jeno has returned to the hostel. In Time: 07:42 pm · Outpass · Out Time: 19:38,2026-12-21T14:12:30.084Z,false,AMJ201,student
+233,alert,Late Outpass Return — Returned,"jeno (AMJ201, Room B101) returned late from outpass. Expected Return: 07:41 pm. Actual Return: 07:42 pm. Late By: 1 minute(s). Outpass ID: 31. Movement ID: 17.",2026-12-21T14:12:30.047Z,false,AMJ201,warden
+232,info,Student Exited Hostel,"jeno (AMJ201, Room B101) has exited the hostel. Outpass · Out: 19:38 · Expected Return: 19:41",2026-12-21T14:08:59.762Z,false,AMJ201,warden
+231,info,Student Exited Hostel,jeno has exited the hostel. Out Time: 19:38 · Outpass · Expected Return: 19:41,2026-12-21T14:08:59.754Z,false,AMJ201,student
+230,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261221-861,2026-12-21T14:08:40.789Z,false,AMJ201,student
+229,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-21T14:08:26.607Z,false,AMJ201,student
+228,info,New Outpass Request Received,jeno (AMJ201) requested outpass until 19:41. Purpose: gorecry,2026-12-21T14:08:26.597Z,false,AMJ201,warden
+227,success,Student Returned to Hostel,"jeno (AMJ201, Room B101) has returned. In: 07:36 pm · Out was: 19:36",2026-12-21T14:06:53.212Z,false,AMJ201,warden
+226,success,Student Returned to Hostel,jeno has returned to the hostel. In Time: 07:36 pm · Outpass · Out Time: 19:36,2026-12-21T14:06:53.194Z,false,AMJ201,student
+225,warning,Late Outpass Return — Returned,"jeno (AMJ201, Room B101) returned late from outpass. Expected Return: 07:36 pm. Actual Return: 07:36 pm. Late By: 0 minute(s). Outpass ID: 30. Movement ID: 16.",2026-12-21T14:06:53.173Z,false,AMJ201,warden
+224,info,Student Exited Hostel,"jeno (AMJ201, Room B101) has exited the hostel. Outpass · Out: 19:36 · Expected Return: 19:36",2026-12-21T14:06:00.425Z,false,AMJ201,warden
+223,info,Student Exited Hostel,jeno has exited the hostel. Out Time: 19:36 · Outpass · Expected Return: 19:36,2026-12-21T14:06:00.409Z,false,AMJ201,student
+222,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261221-838,2026-12-21T14:05:19.142Z,false,AMJ201,student
+221,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-21T14:04:43.242Z,false,AMJ201,student
+220,info,New Outpass Request Received,jeno (AMJ201) requested outpass until 19:36. Purpose: sick,2026-12-21T14:04:43.233Z,false,AMJ201,warden
 219,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261220-408,2026-12-20T08:11:38.912Z,false,24AI031,student
 218,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-20T08:10:55.142Z,false,24AI031,student
 217,info,New Outpass Request Received,Vidhya (24AI031) requested outpass until 14:00. Purpose: shop,2026-12-20T08:10:55.133Z,false,24AI031,warden

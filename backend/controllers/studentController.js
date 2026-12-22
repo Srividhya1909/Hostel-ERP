@@ -192,7 +192,7 @@ const loginStudent = async (req, res) => {
         if (!login_id || !password) {
             return res.status(400).json({
                 success: false,
-                message: "Admission/Roll Number and password are required."
+                message: "Roll Number and password are required."
             });
         }
 
@@ -200,7 +200,6 @@ const loginStudent = async (req, res) => {
 
         const student = students.find(
             (s) =>
-                String(s.admission_no || "").trim().toLowerCase() === login_id.trim().toLowerCase() ||
                 String(s.roll_no || "").trim().toLowerCase() === login_id.trim().toLowerCase() ||
                 String(s.email || "").trim().toLowerCase() === login_id.trim().toLowerCase()
         );
@@ -208,7 +207,7 @@ const loginStudent = async (req, res) => {
         if (!student) {
             return res.status(401).json({
                 success: false,
-                message: "Invalid Admission/Roll Number or password."
+                message: "Invalid Roll Number or password."
             });
         }
 

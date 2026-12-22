@@ -1,4 +1,5 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1797861613598,ADM101,LOGIN,admin,ADM101,Admin login,2026-12-21T14:00:13.598Z
 AUD-1797861254158,admin,DELETE,rooms,A118,Room deleted; 1 student allocations moved to Room Not Allocated,2026-12-21T13:54:14.158Z
 AUD-1797861158506,admin,LOGIN,admin,admin,Admin login,2026-12-21T13:52:38.507Z
 AUD-1797742755693,admin,CREATE,rooms,B305,Room B305 saved with capacity 4,2026-12-20T04:59:15.693Z
