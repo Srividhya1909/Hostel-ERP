@@ -20,7 +20,7 @@ const {
     getRoomStats,
     getStudentsWaitingForAllocation,
     transferRoom,
-    getExpectedRoomBlock,
+    getHostelTypeForGender,
     validateStudentRoomBlock
 } = require("../controllers/roomController");
 
@@ -28,13 +28,19 @@ async function createFixture(t) {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), "hostel-room-gender-"));
     fixtureFiles = {
         "rooms.csv": path.join(directory, "rooms.csv"),
+        "blocks.csv": path.join(directory, "blocks.csv"),
         "students.csv": path.join(directory, "students.csv"),
         "registrations.csv": path.join(directory, "registrations.csv")
     };
+    const blocks = [
+        { block_id: "BLK-A", identifier: "A", name: "Building East", hostel_type: "Boys Hostel" },
+        { block_id: "BLK-B", identifier: "B", name: "Building West", hostel_type: "Girls Hostel" }
+    ];
     const rooms = [
         {
             room_id: "A101",
             block: "A",
+            hostel_type: "Boys Hostel",
             floor: "1",
             capacity: "2",
             occupied: "0",
@@ -45,6 +51,7 @@ async function createFixture(t) {
         {
             room_id: "B101",
             block: "B",
+            hostel_type: "Girls Hostel",
             floor: "1",
             capacity: "2",
             occupied: "0",
@@ -53,6 +60,11 @@ async function createFixture(t) {
             occupants: ""
         }
     ];
+    await csvService.writeCSV(
+        fixtureFiles["blocks.csv"],
+        Object.keys(blocks[0]).map(id => ({ id, title: id })),
+        blocks
+    );
     const students = [
         {
             roll_no: "M-1",
@@ -96,50 +108,50 @@ async function invoke(handler, req) {
     return response;
 }
 
-test("gender maps to its assigned room block", () => {
-    assert.equal(getExpectedRoomBlock(" Male "), "A");
-    assert.equal(getExpectedRoomBlock("female"), "B");
-    assert.equal(getExpectedRoomBlock("unknown"), "");
+test("gender maps to its assigned hostel type", () => {
+    assert.equal(getHostelTypeForGender(" Male "), "Boys Hostel");
+    assert.equal(getHostelTypeForGender("female"), "Girls Hostel");
+    assert.equal(getHostelTypeForGender("unknown"), "");
 });
 
 test("allocation rejects rooms outside the student's hostel block", () => {
     assert.equal(
-        validateStudentRoomBlock({ gender: "Male" }, { block: "B" }),
-        "Male students can only be allocated to Block A rooms."
+        validateStudentRoomBlock({ gender: "Male" }, { block: "Any", hostel_type: "Girls Hostel" }),
+        "Male students can only be allocated to Boys Hostel rooms."
     );
     assert.equal(
-        validateStudentRoomBlock({ gender: "Female" }, { block: "A" }),
-        "Female students can only be allocated to Block B rooms."
+        validateStudentRoomBlock({ gender: "Female" }, { block: "Any", hostel_type: "Boys Hostel" }),
+        "Female students can only be allocated to Girls Hostel rooms."
     );
     assert.equal(
-        validateStudentRoomBlock({ gender: "Female" }, { block: "B" }),
+        validateStudentRoomBlock({ gender: "Female" }, { block: "Any", hostel_type: "Girls Hostel" }),
         ""
     );
 });
 
 test("transfers must stay within the student's hostel block", () => {
     assert.equal(
-        validateStudentRoomBlock({ gender: "Male" }, { block: "B" }, "transferred"),
-        "Male students can only be transferred within Block A."
+        validateStudentRoomBlock({ gender: "Male" }, { block: "Any", hostel_type: "Girls Hostel" }, "transferred"),
+        "Male students can only be transferred within Boys Hostel rooms."
     );
     assert.equal(
-        validateStudentRoomBlock({ gender: "Female" }, { block: "A" }, "transferred"),
-        "Female students can only be transferred within Block B."
+        validateStudentRoomBlock({ gender: "Female" }, { block: "Any", hostel_type: "Boys Hostel" }, "transferred"),
+        "Female students can only be transferred within Girls Hostel rooms."
     );
     assert.equal(
-        validateStudentRoomBlock({ gender: "Male" }, { block: "A" }, "transferred"),
+        validateStudentRoomBlock({ gender: "Male" }, { block: "Any", hostel_type: "Boys Hostel" }, "transferred"),
         ""
     );
 });
 
 test("allocation rejects missing or unsupported room and student data", () => {
     assert.match(
-        validateStudentRoomBlock({ gender: "Other" }, { block: "A" }),
+        validateStudentRoomBlock({ gender: "Other" }, { block: "A", hostel_type: "Boys Hostel" }),
         /gender is missing or invalid/
     );
     assert.match(
-        validateStudentRoomBlock({ gender: "Male" }, {}),
-        /valid block in the room database/
+        validateStudentRoomBlock({ gender: "Male" }, { block: "A" }),
+        /valid hostel type/
     );
 });
 
@@ -212,7 +224,7 @@ test("allocation rejects a cross-block assignment without changing CSV records",
     });
 
     assert.equal(response.statusCode, 400);
-    assert.match(response.body.message, /Male students can only be allocated to Block A/);
+    assert.match(response.body.message, /Male students can only be allocated to Boys Hostel/);
     assert.deepEqual(fs.readFileSync(fixtureFiles["students.csv"]), beforeStudents);
 });
 
@@ -235,6 +247,6 @@ test("transfer rejects a cross-block destination without changing CSV records", 
     });
 
     assert.equal(response.statusCode, 400);
-    assert.match(response.body.message, /Male students can only be transferred within Block A/);
+    assert.match(response.body.message, /Male students can only be transferred within Boys Hostel/);
     assert.deepEqual(fs.readFileSync(fixtureFiles["students.csv"]), beforeStudents);
 });

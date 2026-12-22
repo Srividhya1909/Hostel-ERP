@@ -100,6 +100,7 @@ const outpassHeaders = [
 const roomHeaders = [
     { id: "room_id", title: "room_id" },
     { id: "block", title: "block" },
+    { id: "hostel_type", title: "hostel_type" },
     { id: "floor", title: "floor" },
     { id: "capacity", title: "capacity" },
     { id: "occupied", title: "occupied" },
@@ -203,10 +204,20 @@ const roomTransferHeaders = [
 ];
 const vacatedStudentHeaders = [
     { id: "roll_no", title: "roll_no" },
+    { id: "admission_no", title: "admission_no" },
     { id: "full_name", title: "full_name" },
+    { id: "gender", title: "gender" },
     { id: "email", title: "email" },
+    { id: "phone_no", title: "phone_no" },
     { id: "department", title: "department" },
+    { id: "year", title: "year" },
+    { id: "parents_phone", title: "parents_phone" },
+    { id: "address", title: "address" },
+    { id: "id_proof", title: "id_proof" },
+    { id: "passport_photo", title: "passport_photo" },
+    { id: "previous_block", title: "previous_block" },
     { id: "previous_room_no", title: "previous_room_no" },
+    { id: "previous_bed", title: "previous_bed" },
     { id: "vacated_reason", title: "vacated_reason" },
     { id: "vacated_at", title: "vacated_at" },
     { id: "vacated_by_id", title: "vacated_by_id" },
@@ -692,6 +703,7 @@ async function initDB() {
             { id: "block_id", title: "block_id" },
             { id: "identifier", title: "identifier" },
             { id: "name", title: "name" },
+            { id: "hostel_type", title: "hostel_type" },
             { id: "description", title: "description" },
             { id: "status", title: "status" }
         ],
@@ -736,10 +748,10 @@ async function initDB() {
 
     const seed = {
         blocks: [
-            { block_id: "BLK-A", identifier: "A", name: "Block A", description: "Boys Hostel Block A", status: "Active" },
-            { block_id: "BLK-B", identifier: "B", name: "Block B", description: "Boys Hostel Block B", status: "Active" },
-            { block_id: "BLK-C", identifier: "C", name: "Block C", description: "Girls Hostel Block A", status: "Active" },
-            { block_id: "BLK-D", identifier: "D", name: "Block D", description: "Girls Hostel Block B", status: "Active" }
+            { block_id: "BLK-A", identifier: "A", name: "Block A", hostel_type: "Boys Hostel", description: "Boys Hostel Block A", status: "Active" },
+            { block_id: "BLK-B", identifier: "B", name: "Block B", hostel_type: "Girls Hostel", description: "Girls Hostel Block B", status: "Active" },
+            { block_id: "BLK-C", identifier: "C", name: "Block C", hostel_type: "", description: "Girls Hostel Block A", status: "Active" },
+            { block_id: "BLK-D", identifier: "D", name: "Block D", hostel_type: "", description: "Girls Hostel Block B", status: "Active" }
         ],
         departments: [
             { department_id: "DEP-CS", name: "Computer Science", hod: "", status: "Active" },
@@ -777,24 +789,51 @@ async function initDB() {
         }
     }
 
-    // Backward-compatible migration: existing blocks.csv records gain an
-    // identifier while preserving their block_id and display name.
+    // Backward-compatible migration for the existing A/B hostel assignment.
     if (fs.existsSync(BLOCKS_CSV)) {
         const existingBlocks = await readCSV(BLOCKS_CSV);
         let changed = false;
         const migratedBlocks = existingBlocks.map(block => {
-            if (String(block.identifier || "").trim()) return block;
-            const blockId = String(block.block_id || "").trim().toUpperCase();
-            const name = String(block.name || "").trim();
-            let identifier = blockId.match(/([A-Z0-9_-]+)$/)?.[1] || "";
-            if (identifier.startsWith("BLK-")) identifier = identifier.slice(4);
-            if (!identifier) identifier = name.match(/([A-Z0-9_-]+)$/)?.[1] || "";
-            changed = true;
-            return { ...block, identifier: identifier.toUpperCase() };
+            const migrated = { ...block };
+            if (!String(migrated.identifier || "").trim()) {
+                const blockId = String(migrated.block_id || "").trim().toUpperCase();
+                const name = String(migrated.name || "").trim();
+                let identifier = blockId.match(/([A-Z0-9_-]+)$/)?.[1] || "";
+                if (identifier.startsWith("BLK-")) identifier = identifier.slice(4);
+                if (!identifier) identifier = name.match(/([A-Z0-9_-]+)$/)?.[1] || "";
+                migrated.identifier = identifier.toUpperCase();
+                changed = true;
+            }
+            if (!String(migrated.hostel_type || "").trim()) {
+                const identifier = String(migrated.identifier || "").trim().toUpperCase();
+                if (identifier === "A") {
+                    migrated.hostel_type = "Boys Hostel";
+                    changed = true;
+                } else if (identifier === "B") {
+                    migrated.hostel_type = "Girls Hostel";
+                    changed = true;
+                }
+            }
+            return migrated;
         });
         if (changed) {
             await writeCSV(BLOCKS_CSV, adminManagementHeaders.blocks, migratedBlocks);
         }
+
+        const hostelTypeByBlock = new Map(
+            migratedBlocks.map(block => [
+                String(block.identifier || block.block_id || "").trim().toUpperCase(),
+                String(block.hostel_type || "").trim()
+            ])
+        );
+        const existingRooms = await readCSV(ROOMS_CSV);
+        const migratedRooms = existingRooms.map(room => ({
+            ...room,
+            hostel_type: hostelTypeByBlock.get(
+                String(room.block || "").trim().toUpperCase()
+            ) || ""
+        }));
+        await writeCSV(ROOMS_CSV, roomHeaders, migratedRooms);
     }
 
     if (!fs.existsSync(HOSTEL_CONFIG_JSON)) {

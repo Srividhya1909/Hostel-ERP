@@ -494,6 +494,26 @@ const rejectStudent = async (req, res) => {
 const removeStudentPermanently = async (req, res) => {
     try {
         const { roll_no } = req.params;
+        const reason = String(req.body?.reason || "").trim();
+        const selectedReason = String(req.body?.selected_reason || "").trim();
+        const allowedReasons = [
+            "Completed Studies",
+            "Personal Reasons",
+            "Medical Reasons",
+            "Disciplinary Action"
+        ];
+
+        const validReason = selectedReason === "Other"
+            ? Boolean(reason && reason.toLowerCase() !== "other" && reason.length <= 500)
+            : allowedReasons.includes(selectedReason) && reason === selectedReason;
+
+        if (!validReason) {
+            return res.status(400).json({
+                success: false,
+                message: "Select a valid vacating reason and provide custom text when selecting Other."
+            });
+        }
+
         const students = await readCSV(csvFile);
 
         const matches = students.filter(student =>
@@ -522,11 +542,19 @@ const removeStudentPermanently = async (req, res) => {
             });
         }
 
-        const removedStudent = await permanentlyRemoveStudentRecord(roll_no);
+        const removedStudent = await permanentlyRemoveStudentRecord(
+            roll_no,
+            undefined,
+            {
+                reason,
+                wardenId: req.warden?.employee_id,
+                wardenName: req.warden?.full_name
+            }
+        );
 
         return res.status(200).json({
             success: true,
-            message: `Student ${removedStudent.full_name} has been permanently removed.`,
+            message: `Student ${removedStudent.full_name} has been permanently vacated.`,
             student: removedStudent
         });
     } catch (error) {

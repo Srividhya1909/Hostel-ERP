@@ -25,7 +25,8 @@ const {
     QR_TOKENS_CSV,
     ROOM_REMOVALS_CSV,
     ROOM_TRANSFERS_CSV,
-    VACATED_STUDENTS_CSV
+    VACATED_STUDENTS_CSV,
+    BLOCKS_CSV
 } = require("../services/dbInit");
 
 const { sendStudentApprovalEmail } = require("../services/emailService");
@@ -36,6 +37,7 @@ const { withLock } = require("../services/asyncLock");
 // --------------------------------------------------
 
 const roomsCsv = ROOMS_CSV;
+const blocksCsv = BLOCKS_CSV;
 const studentsCsv = STUDENTS_CSV;
 const registrationsCsv = REGISTRATIONS_CSV;
 const notificationsCsv = NOTIFICATIONS_CSV;
@@ -96,13 +98,13 @@ function matchesStudentIdentity(record, identities, fields) {
     });
 }
 
-function getExpectedRoomBlock(gender) {
+function getHostelTypeForGender(gender) {
     const normalizedGender = String(gender || "")
         .trim()
         .toLowerCase();
 
-    if (normalizedGender === "male") return "A";
-    if (normalizedGender === "female") return "B";
+    if (normalizedGender === "male") return "Boys Hostel";
+    if (normalizedGender === "female") return "Girls Hostel";
 
     return "";
 }
@@ -116,28 +118,28 @@ function validateStudentRoomBlock(
         .trim()
         .toLowerCase();
 
-    const expectedBlock = getExpectedRoomBlock(gender);
+    const expectedHostelType = getHostelTypeForGender(gender);
 
-    if (!expectedBlock) {
+    if (!expectedHostelType) {
         return "Student gender is missing or invalid; room allocation requires Male or Female.";
     }
 
-    const roomBlock = String(room.block || "")
+    const roomHostelType = String(room.hostel_type || "")
         .trim()
-        .toUpperCase();
+        .toLowerCase();
 
-    if (!roomBlock) {
-        return "The selected room does not have a valid block in the room database.";
+    if (!roomHostelType) {
+        return "The selected room's block does not have a valid hostel type.";
     }
 
-    if (roomBlock !== expectedBlock) {
+    if (roomHostelType !== expectedHostelType.toLowerCase()) {
         const genderLabel = gender === "male" ? "Male" : "Female";
 
         if (operation === "transferred") {
-            return `${genderLabel} students can only be transferred within Block ${expectedBlock}.`;
+            return `${genderLabel} students can only be transferred within ${expectedHostelType} rooms.`;
         }
 
-        return `${genderLabel} students can only be allocated to Block ${expectedBlock} rooms.`;
+        return `${genderLabel} students can only be allocated to ${expectedHostelType} rooms.`;
     }
 
     return "";
@@ -917,6 +919,7 @@ const removalMovement = {
 
 async function getLiveRooms() {
     const rooms = await readCSV(roomsCsv);
+    const blocks = await readCSV(blocksCsv);
     const students = await readCSV(studentsCsv);
 
     // An empty rooms CSV is valid.
@@ -925,7 +928,8 @@ async function getLiveRooms() {
         return {
             liveRooms: [],
             students,
-            rooms: []
+            rooms: [],
+            blocks
         };
     }
 
@@ -937,6 +941,12 @@ async function getLiveRooms() {
     );
 
     const liveRooms = rooms.map(room => {
+        const roomBlock = String(room.block || "").trim().toUpperCase();
+        const parentBlock = blocks.find(block =>
+            String(block.identifier || "").trim().toUpperCase() === roomBlock ||
+            String(block.block_id || "").trim().toUpperCase() === roomBlock
+        );
+        const hostelType = String(parentBlock?.hostel_type || "").trim();
         const matchingStudents = approvedWithRoom.filter(student =>
             String(student.room_no || "").trim().toUpperCase() ===
             String(room.room_id || "").trim().toUpperCase()
@@ -973,6 +983,7 @@ async function getLiveRooms() {
             id: room.room_id,
             room_id: room.room_id,
             block: room.block || "",
+            hostel_type: hostelType,
             floor: room.floor || "",
             capacity,
             occupied: occupiedCount,
@@ -986,7 +997,8 @@ async function getLiveRooms() {
     return {
         liveRooms,
         students,
-        rooms
+        rooms,
+        blocks
     };
 }
 
@@ -1287,18 +1299,31 @@ const getAllRooms = async (req, res) => {
     try {
         const { block, floor, status, q } = req.query;
 
-        const { liveRooms, students } = await getLiveRooms();
+        const { liveRooms, students, blocks: storedBlocks } = await getLiveRooms();
 
         let rooms = liveRooms;
+        const allowedHostelType = req.wardenAllowedGender
+            ? getHostelTypeForGender(req.wardenAllowedGender)
+            : "";
+        const blocks = storedBlocks
+            .filter(block => {
+                const hostelType = normalizedIdentity(block.hostel_type);
+                return hostelType &&
+                    (!allowedHostelType ||
+                        hostelType === normalizedIdentity(allowedHostelType));
+            })
+            .map(block => ({
+                block_id: block.block_id || "",
+                identifier: block.identifier || block.block_id || "",
+                name: block.name || "",
+                hostel_type: block.hostel_type
+            }));
 
         // Preserve MAIN warden hostel access restrictions.
         if (req.wardenAllowedGender) {
-            const allowedBlock = getExpectedRoomBlock(
-                req.wardenAllowedGender
-            );
-
             rooms = rooms.filter(room =>
-                String(room.block || "").trim().toUpperCase() === allowedBlock
+                normalizedIdentity(room.hostel_type) ===
+                normalizedIdentity(allowedHostelType)
             );
 
             const allowedStudentIds = new Set();
@@ -1367,6 +1392,7 @@ const getAllRooms = async (req, res) => {
         return res.status(200).json({
             success: true,
             total: rooms.length,
+            blocks,
             rooms
         });
     } catch (error) {
@@ -1387,13 +1413,14 @@ const getRoomStats = async (req, res) => {
     try {
         const { liveRooms, students } = await getLiveRooms();
 
-        const allowedBlock = req.wardenAllowedGender
-            ? getExpectedRoomBlock(req.wardenAllowedGender)
+        const allowedHostelType = req.wardenAllowedGender
+            ? getHostelTypeForGender(req.wardenAllowedGender)
             : "";
 
-        const scopedRooms = allowedBlock
+        const scopedRooms = allowedHostelType
             ? liveRooms.filter(room =>
-                String(room.block || "").trim().toUpperCase() === allowedBlock
+                normalizedIdentity(room.hostel_type) ===
+                normalizedIdentity(allowedHostelType)
             )
             : liveRooms;
 
@@ -2476,6 +2503,6 @@ module.exports = {
     transferRoom,
     toggleMaintenance,
 
-    getExpectedRoomBlock,
+    getHostelTypeForGender,
     validateStudentRoomBlock
 };

@@ -1,4 +1,5 @@
 removal_id,student_id,roll_no,student_name,room_no,block,reason,removed_by_id,removed_by_name,removed_at,status
+10,,,,B305,B,Studies completed,WRD104,Laksmi,2026-12-22T13:09:34.150Z,Account Removed
 9,AMJ043,AMJ043,Adhik,B209,B,Personal Reasons,WRD101,Arun Kumar,2026-12-19T02:32:38.659Z,Cancelled
 8,24AI001,24AI001,Srividhya,A212,A,Student left the hostel,WRD103,Karthik Raj,2026-12-15T03:19:32.423Z,Cancelled
 7,24AI001,24AI001,Srividhya,B218,B,Student voluntarily vacated the room,WRD103,Karthik Raj,2026-12-14T06:20:42.494Z,Cancelled

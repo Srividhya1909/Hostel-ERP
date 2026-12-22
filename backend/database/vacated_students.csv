@@ -1,2 +1,5 @@
-roll_no,full_name,email,department,previous_room_no,vacated_reason,vacated_at,vacated_by_id,vacated_by_name
-
+roll_no,admission_no,full_name,gender,email,phone_no,department,year,parents_phone,address,id_proof,passport_photo,previous_block,previous_room_no,previous_bed,vacated_reason,vacated_at,vacated_by_id,vacated_by_name
+24AI042,,ravi,,srividhya1906@gmail.com,,B.Sc Computer Science,,,,,,,A116,,Completed Studies,2026-12-22T14:18:47.037Z,WRD101,Arun Kumar
+24AI002,,Jeevika,,jeevika@gmail.com,,B.Sc AI,,,,,,,A117,,Completed Studies,2026-12-22T13:11:16.977Z,WRD104,Laksmi
+,,,,,,,,,,,,,,,,,,
+24AI009,,janu,Female,jeevikaravindran05@gmail.com,1234598766,B.Sc Computer Science,1st Year,2345678901,chennai,kanna's girl 2.0.JPG,,B,B101,,Completed Studies,2026-12-22T15:46:11.168Z,WRD103,Devika

@@ -293,14 +293,30 @@ async function requestReport(req, res) {
     const from = approvalDateFilter ? null : parseAnyDate(fromValue);
     const to = approvalDateFilter ? null : parseAnyDate(toValue);
     if (approvalDateFilter) {
-      if (statusFilter !== 'approved' || !isDateKey(fromValue) || !isDateKey(toValue)) {
-        return res.status(400).json({ success: false, message: 'A valid date range and approved status are required.' });
-      }
-      const today = reportDayKey(new Date());
-      if (fromValue > toValue || fromValue > today || toValue > today) {
-        return res.status(400).json({ success: false, message: 'The date range must be ordered and cannot include future dates.' });
-      }
-    } else if (to) {
+  if (
+    statusFilter !== 'approved' ||
+    (fromValue && !isDateKey(fromValue)) ||
+    (toValue && !isDateKey(toValue))
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: 'Valid dates and approved status are required.'
+    });
+  }
+
+  const today = reportDayKey(new Date());
+
+  if (
+    (fromValue && fromValue > today) ||
+    (toValue && toValue > today) ||
+    (fromValue && toValue && fromValue > toValue)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: 'The date range must be ordered and cannot include future dates.'
+    });
+  }
+}else if (to) {
       to.setHours(23, 59, 59, 999);
     }
 
@@ -311,10 +327,10 @@ async function requestReport(req, res) {
 
     const normalise = (row, kind) => {
       const decidedAt = parseAnyDate(row.updated_at) || parseAnyDate(row.created_at);
-      const approvalAt = parseAnyDate(row.approved_at) ||
-  (String(row.status || '').trim().toLowerCase() === 'approved'
-    ? parseAnyDate(row.updated_at)
-    : null);
+      const approvalAt =
+  String(row.status || '').trim().toLowerCase() === 'approved'
+    ? (parseAnyDate(row.updated_at) || parseAnyDate(row.approved_at))
+    : null;
       const status = String(row.status || 'Pending').trim() || 'Pending';
       const studentId = lower(row.student_id);
       const rollNo = lower(row.roll_no);
@@ -399,11 +415,20 @@ async function requestReport(req, res) {
     }
 
     rows = rows.filter(r => {
-      if (approvalDateFilter) {
-        if (lower(r.status) !== 'approved' || !r._approvalAt || r._approvalAt > now) return false;
-        const approvalDay = reportDayKey(r._approvalAt);
-        if (approvalDay < fromValue || approvalDay > toValue) return false;
-      } else {
+     if (approvalDateFilter) {
+  if (lower(r.status) !== 'approved') return false;
+
+  if (fromValue || toValue) {
+    if (!r._approvalAt || r._approvalAt > now) return false;
+
+    const approvalDay = reportDayKey(r._approvalAt);
+
+    if (
+      (fromValue && approvalDay < fromValue) ||
+      (toValue && approvalDay > toValue)
+    ) return false;
+  }
+}else {
         if (from && (!r._date || r._date < from)) return false;
         if (to && (!r._date || r._date > to)) return false;
       }

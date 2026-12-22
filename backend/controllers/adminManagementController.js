@@ -24,7 +24,7 @@ const FILES = {
 };
 
 const HEADERS = {
-  blocks: [{id:'block_id',title:'block_id'},{id:'identifier',title:'identifier'},{id:'name',title:'name'},{id:'description',title:'description'},{id:'status',title:'status'}],
+  blocks: [{id:'block_id',title:'block_id'},{id:'identifier',title:'identifier'},{id:'name',title:'name'},{id:'hostel_type',title:'hostel_type'},{id:'description',title:'description'},{id:'status',title:'status'}],
   departments: [{id:'department_id',title:'department_id'},{id:'name',title:'name'},{id:'hod',title:'hod'},{id:'status',title:'status'}],
   roles: [{id:'role_id',title:'role_id'},{id:'name',title:'name'},{id:'description',title:'description'},{id:'status',title:'status'}],
   permissions: [{id:'permission_id',title:'permission_id'},{id:'name',title:'name'},{id:'description',title:'description'},{id:'status',title:'status'}],
@@ -223,15 +223,21 @@ async function cancelRoomAllocation(req, res) {
 
 async function saveInfrastructureBlock(req, res) {
   try {
-    const existing = await readCSV(FILES.blocks);
+    const existing = (await readCSV(FILES.blocks)).filter(row =>
+      clean(row.block_id) || clean(row.identifier) || clean(row.name)
+    );
     const data = {
       identifier: clean(req.body.identifier).toUpperCase(),
       name: clean(req.body.name),
+      hostel_type: clean(req.body.hostel_type),
       description: clean(req.body.description),
       status: clean(req.body.status) || 'Active'
     };
-    if (!data.identifier || !data.name) {
-      return res.status(400).json({ success: false, message: 'Block identifier and name are required.' });
+    if (!data.identifier || !data.name || !data.hostel_type) {
+      return res.status(400).json({ success: false, message: 'Block identifier, name and hostel type are required.' });
+    }
+    if (!['Boys Hostel', 'Girls Hostel'].includes(data.hostel_type)) {
+      return res.status(400).json({ success: false, message: 'Hostel type must be Boys Hostel or Girls Hostel.' });
     }
     if (!/^[A-Z0-9_-]+$/i.test(data.identifier)) {
       return res.status(400).json({ success: false, message: 'Block identifier may contain only letters, numbers, hyphens and underscores.' });
@@ -245,8 +251,10 @@ async function saveInfrastructureBlock(req, res) {
     }
 
     await withLock('infrastructure-management', async () => {
-      const blocks = await readCSV(FILES.blocks);
-      const rooms = await readCSV(FILES.rooms);
+      const blocks = (await readCSV(FILES.blocks)).filter(row =>
+        clean(row.block_id) || clean(row.identifier) || clean(row.name)
+      );
+      const rooms = (await readCSV(FILES.rooms)).filter(row => clean(row.room_id));
       const blockId = clean(req.params.id);
       const idx = blockId
         ? blocks.findIndex(row => String(row.block_id).toLowerCase() === blockId.toLowerCase())
@@ -257,16 +265,30 @@ async function saveInfrastructureBlock(req, res) {
         throw error;
       }
       const previousIdentifier = idx >= 0 ? clean(blocks[idx].identifier || blocks[idx].block_id).toUpperCase() : '';
-      const roomUpdates = idx >= 0 && previousIdentifier && previousIdentifier !== data.identifier
+      const roomUpdates = idx >= 0
         ? rooms.map(room => String(room.block).toUpperCase() === previousIdentifier
-          ? { ...room, block: data.identifier }
+          ? {
+            ...room,
+            block: data.identifier,
+            hostel_type: data.hostel_type
+          }
           : room)
         : rooms;
       data.block_id = idx >= 0 ? blocks[idx].block_id : `BLK-${data.identifier}`;
       if (idx >= 0) blocks[idx] = { ...blocks[idx], ...data };
       else blocks.push(data);
       await writeCSV(FILES.blocks, preserveHeaders(blocks, HEADERS.blocks), blocks);
-      await writeCSV(FILES.rooms, preserveHeaders(roomUpdates, Object.keys(roomUpdates[0] || {}).map(id => ({ id, title: id }))), roomUpdates);
+      await writeCSV(FILES.rooms, preserveHeaders(roomUpdates, [
+        { id: 'room_id', title: 'room_id' },
+        { id: 'block', title: 'block' },
+        { id: 'floor', title: 'floor' },
+        { id: 'capacity', title: 'capacity' },
+        { id: 'occupied', title: 'occupied' },
+        { id: 'status', title: 'status' },
+        { id: 'maintenance', title: 'maintenance' },
+        { id: 'occupants', title: 'occupants' },
+        { id: 'hostel_type', title: 'hostel_type' }
+      ]), roomUpdates);
     });
 
     await logAudit(req.admin.admin_id, req.params.id ? 'UPDATE' : 'CREATE', 'blocks', req.params.id || data.block_id, `Block ${data.identifier} saved`);
@@ -372,11 +394,17 @@ async function saveInfrastructureRoom(req, res) {
     let savedRoom;
 
     await withLock('infrastructure-management', async () => {
-      const rooms = await readCSV(FILES.rooms);
-      const blocks = await readCSV(FILES.blocks);
-      const students = await readCSV(FILES.students);
+      const rooms = (await readCSV(FILES.rooms)).filter(row => clean(row.room_id));
+      const blocks = (await readCSV(FILES.blocks)).filter(row =>
+        clean(row.block_id) || clean(row.identifier) || clean(row.name)
+      );
+      const students = (await readCSV(FILES.students)).filter(row =>
+        clean(row.roll_no) || clean(row.admission_no) || clean(row.email)
+      );
       const registrations = fs.existsSync(FILES.registrations)
-        ? await readCSV(FILES.registrations)
+        ? (await readCSV(FILES.registrations)).filter(row =>
+          clean(row.roll_no) || clean(row.admission_no) || clean(row.email)
+        )
         : [];
 
       const roomSnapshot = snapshotFile(FILES.rooms);
@@ -391,8 +419,21 @@ async function saveInfrastructureRoom(req, res) {
         )
       );
 
+      const parentBlock = blocks.find(row =>
+        String(row.identifier || '').toUpperCase() === block ||
+        (
+          !String(row.identifier || '').trim() &&
+          String(row.block_id || '').toUpperCase() === block
+        )
+      );
+
       if (!blockExists) {
         const error = new Error(`Block ${block} does not exist.`);
+        error.statusCode = 400;
+        throw error;
+      }
+      if (!['Boys Hostel', 'Girls Hostel'].includes(clean(parentBlock?.hostel_type))) {
+        const error = new Error(`Assign a valid hostel type to Block ${block} before adding rooms.`);
         error.statusCode = 400;
         throw error;
       }
@@ -456,6 +497,7 @@ async function saveInfrastructureRoom(req, res) {
           ...rooms[idx],
           room_id: roomId,
           block,
+          hostel_type: parentBlock.hostel_type,
           floor,
           capacity: String(capacity),
           occupied: String(occupancy),
@@ -472,6 +514,7 @@ async function saveInfrastructureRoom(req, res) {
         rooms.push({
           room_id: roomId,
           block,
+          hostel_type: parentBlock.hostel_type,
           floor,
           capacity: String(capacity),
           occupied: '0',
@@ -492,7 +535,8 @@ async function saveInfrastructureRoom(req, res) {
             { id: 'occupied', title: 'occupied' },
             { id: 'status', title: 'status' },
             { id: 'maintenance', title: 'maintenance' },
-            { id: 'occupants', title: 'occupants' }
+            { id: 'occupants', title: 'occupants' },
+            { id: 'hostel_type', title: 'hostel_type' }
           ]),
           rooms
         );
