@@ -10,7 +10,6 @@ const regCsvFile = path.join(__dirname, "../database/registrations.csv");
 const vacatedCsvFile = path.join(__dirname, "../database/vacated_students.csv");
 
 const header = [
-    { id: "admission_no", title: "admission_no" },
     { id: "roll_no", title: "roll_no" },
     { id: "full_name", title: "full_name" },
     { id: "gender", title: "gender" },
@@ -64,14 +63,16 @@ if (req.wardenAllowedGender) {
         if (year) {
             filtered = filtered.filter(s => String(s.year || "").toLowerCase() === year.toLowerCase());
         }
-        if (q) {
-            const query = q.toLowerCase();
-            filtered = filtered.filter(s =>
-                String(s.full_name || "").toLowerCase().includes(query) ||
-                String(s.roll_no || "").toLowerCase().includes(query) ||
-                String(s.admission_no || "").toLowerCase().includes(query)
-            );
-        }
+       
+if (q) {
+    const query = q.toLowerCase();
+
+    filtered = filtered.filter(s =>
+        String(s.full_name || "").toLowerCase().includes(query) ||
+        String(s.roll_no || "").toLowerCase().includes(query)
+    );
+}
+
 
         return res.status(200).json({
             success: true,
@@ -84,7 +85,6 @@ if (req.wardenAllowedGender) {
     }
 };
 
-// GET student by ID (admission_no, roll_no, or email)
 const getStudentById = async (req, res) => {
     try {
         const { id } = req.params;
@@ -92,7 +92,6 @@ const getStudentById = async (req, res) => {
         const students = await readCSV(csvFile);
 
         const student = students.find(s =>
-            String(s.admission_no || "").trim().toLowerCase() === targetId ||
             String(s.roll_no || "").trim().toLowerCase() === targetId ||
             String(s.email || "").trim().toLowerCase() === targetId
         );
@@ -116,7 +115,16 @@ const registerStudent = async (req, res) => {
     try {
         const students = await readCSV(csvFile);
         const student = req.body;
+        const rollNo = String(student.roll_no || "").trim();
 
+if (!rollNo) {
+    return res.status(400).json({
+        success: false,
+        message: "Roll Number is required."
+    });
+}
+
+student.roll_no = rollNo;
         const allowedGenders = ["Male", "Female"];
 
 if (!allowedGenders.includes(String(student.gender || "").trim())) {
@@ -134,8 +142,8 @@ if (!allowedGenders.includes(String(student.gender || "").trim())) {
     s => String(s.roll_no || "").trim().toLowerCase() === String(student.roll_no || "").trim().toLowerCase()
 );
 
-if (student.roll_no && rollExists) {
-    return res.status(409).json({
+if (rollExists) {
+        return res.status(409).json({
         success: false,
         message: "Roll Number Already Exists"
     });
@@ -153,7 +161,6 @@ if (student.roll_no && rollExists) {
         }
 
         student.password = await bcrypt.hash(student.password || "password123", 10);
-        student.roll_no = student.roll_no || "";
         student.room_no = student.room_no || "";
         student.status = "Pending";
         student.approved_by = "";
@@ -216,7 +223,7 @@ const loginStudent = async (req, res) => {
         if (!passwordCorrect) {
             return res.status(401).json({
                 success: false,
-                message: "Invalid Admission/Roll Number or password."
+                message: "Invalid Roll Number or password."
             });
         }
 
@@ -249,7 +256,6 @@ const loginStudent = async (req, res) => {
             success: true,
             message: "Login Successful",
             student: {
-                admission_no: student.admission_no,
                 roll_no: student.roll_no,
                 full_name: student.full_name,
                 gender: student.gender || "",
@@ -280,7 +286,6 @@ const getStudentProfile = async (req, res) => {
 
         const students = await readCSV(csvFile);
         const student = students.find((s) =>
-            String(s.admission_no || "").trim().toLowerCase() === loginId ||
             String(s.roll_no || "").trim().toLowerCase() === loginId ||
             String(s.email || "").trim().toLowerCase() === loginId
         );
@@ -314,7 +319,6 @@ const searchStudentsByName = async (req, res) => {
             .filter(student => {
                 const name = student.full_name || student.name || "";
                 return String(name).trim().toLowerCase().startsWith(query) ||
-                    String(student.admission_no || "").toLowerCase().startsWith(query) ||
                     String(student.roll_no || "").toLowerCase().startsWith(query);
             })
             .slice(0, 30)
@@ -366,15 +370,15 @@ const getStudentRegistrations = async (req, res) => {
 
 const approveStudent = async (req, res) => {
     try {
-        const { admission_no } = req.params;
-        const { roll_no, room_no, approved_by } = req.body;
+      const { roll_no } = req.params;
+      const { room_no, approved_by } = req.body;
 
         const students = await readCSV(csvFile);
 
         const index = students.findIndex(
             student =>
-                String(student.admission_no || "").trim().toLowerCase() ===
-                String(admission_no || "").trim().toLowerCase()
+                String(student.roll_no || "").trim().toLowerCase() ===
+        String(roll_no || "").trim().toLowerCase()
         );
 
         if (index === -1) {
@@ -437,15 +441,15 @@ const approveStudent = async (req, res) => {
 
 const rejectStudent = async (req, res) => {
     try {
-        const { admission_no } = req.params;
+        const { roll_no } = req.params;
         const { reason, rejection_reason } = req.body;
 
         const students = await readCSV(csvFile);
 
         const index = students.findIndex(
             student =>
-                String(student.admission_no || "").trim().toLowerCase() ===
-                String(admission_no || "").trim().toLowerCase()
+                String(student.roll_no || "").trim().toLowerCase() ===
+                String(roll_no || "").trim().toLowerCase()
         );
 
         if (index === -1) {
@@ -547,7 +551,7 @@ const getVacatedStudents = async (req, res) => {
             const studentGenderMap = new Map();
 
             allStudents.forEach(student => {
-                const id = String(student.admission_no || "")
+                const id = String(student.roll_no || "")
                     .trim().toLowerCase();
 
                 if (id) {
@@ -562,12 +566,9 @@ const getVacatedStudents = async (req, res) => {
                 .trim()
                 .toLowerCase();
 
-            students = students.filter(student => {
-                const id = String(student.admission_no || "")
-                    .trim().toLowerCase();
-
-                return studentGenderMap.get(id) === allowedGender;
-            });
+          students = students.filter(student =>
+    String(student.gender || "").trim().toLowerCase() === allowedGender
+);
         }
 
         return res.status(200).json({

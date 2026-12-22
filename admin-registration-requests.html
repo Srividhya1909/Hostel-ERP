@@ -74,7 +74,7 @@
       return getRegistrations().filter(r => {
         if (statusFilter && r.status !== statusFilter) return false;
         if (!q) return true;
-        return r.name.toLowerCase().includes(q) || (r.roll || "").toLowerCase().includes(q) || (r.admissionNo || "").toLowerCase().includes(q);
+        return r.name.toLowerCase().includes(q) || (r.roll || "").toLowerCase().includes(q) || (r.roll_no || "").toLowerCase().includes(q);
       });
     }
 

@@ -101,7 +101,7 @@
           <p><strong>Status:</strong> ${r.status}</p>
           <p><strong>Occupied:</strong> ${r.occupied} / ${r.capacity}</p>
           ${r.occupants.length === 0 ? "<p>No residents currently.</p>" :
-            r.occupants.map(o => `<p>Bed ${o.bed}: ${o.name} (${o.roll || o.admissionNo})</p>`).join("")}
+            r.occupants.map(o => `<p>Bed ${o.bed}: ${o.name} (${o.roll || o.roll_no})</p>`).join("")}
         `
       });
     }

@@ -286,8 +286,8 @@ function handleStudentRegistration() {
   hideAlert(alertBox);
 
   // Get form values
-  const idVal = document.getElementById("regAdmissionNo").value.trim();
-  const name = document.getElementById("regName").value.trim();
+const idVal = document.getElementById("regRollNo").value.trim();  
+const name = document.getElementById("regName").value.trim();
   const dept = document.getElementById("regDept").value;
   const year = document.getElementById("regYear").value;
   const gender = document.getElementById("regGender").value;
@@ -362,30 +362,27 @@ if (!isValidMobileNumber(parentPhone)) {
   try {
 
     // Send registration to Node.js backend
-    const result = await submitRegistration({
-      name: name,
+    
+const result = await submitRegistration({
+  name: name,
+  roll: idVal,
+  dept: dept,
+  year: year,
+  gender: gender,
+  phone: phone,
+  email: email,
+  parentPhone: parentPhone,
+  address: address,
 
-      //  no Admission number required
-      admissionNo: "",
+  // Room allocation is handled later by the hostel/warden workflow.
+  room: "",
 
-// Save the entered number as the student's roll number      roll: "idval",
+  password: passVal,
 
-      dept: dept,
-      year: year,
-      gender: gender,
-      phone: phone,
-      email: email,
-      parentPhone: parentPhone,
-      address: address,
+  idProof: fileInput.files[0],
+  passportPhoto: passportPhotoInput.files[0]
+});
 
-      // Room allocation is handled later by the hostel/warden workflow.
-      room: "",
-
-      password: passVal,
-
-      idProof: fileInput.files[0],
-      passportPhoto: passportPhotoInput.files[0]
-    });
 
     // Registration successful
     showAlert(
@@ -617,8 +614,8 @@ function initStudentCsvAutocomplete() {
       <div class="autocomplete-item" role="option" data-index="${index}">
         <div class="autocomplete-name">${escapeHtml(student.full_name || student.name || student.Student_Name || "Unnamed student")}</div>
         <div class="autocomplete-meta">
-          ${escapeHtml(student.admission_no || "No admission number")}
-          ${student.department ? " • " + escapeHtml(student.department) : ""}
+${escapeHtml(student.roll_no || "No Roll Number")}          
+${student.department ? " • " + escapeHtml(student.department) : ""}
         </div>
       </div>
     `).join("");
@@ -643,7 +640,7 @@ function initStudentCsvAutocomplete() {
     if (!student) return;
 
     setValue("regName", student.full_name || student.name || student.Student_Name || "");
-    setValue("regAdmissionNo", student.admission_no);
+    setValue("regRollNo", student.roll_no);
     setValue("regStudentContact", student.phone_no);
     setValue("regEmail", student.email);
     setValue("regParentContact", student.parents_phone);
@@ -979,20 +976,24 @@ function handleStudentBackendLogin() {
     e.preventDefault();
     hideAlert(alertBox);
 
-    const loginId = document.getElementById("sAdmissionNo").value.trim();
+    const rollNo = document.getElementById("sRollNo").value.trim();
     const password = document.getElementById("sPassword").value;
 
-    if (!loginId || !password) {
-      showAlert(alertBox, "Please enter your admission/roll number and password.", "error");
+    if (!rollNo || !password) {
+      showAlert(alertBox, "Please enter your Roll Number and password.", "error");
       return;
     }
 
     try {
-      const apiBase = (window.location.port === "3000") ? "" : "http://localhost:3000";
+      const apiBase = window.location.port === "3000" ? "" : "http://localhost:3000";
+
       const response = await fetch(`${apiBase}/api/students/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ login_id: loginId, password })
+        body: JSON.stringify({
+          login_id: rollNo,
+          password: password
+        })
       });
 
       const result = await response.json();
@@ -1002,7 +1003,10 @@ function handleStudentBackendLogin() {
         return;
       }
 
-      localStorage.setItem("hostelERP_studentSession", result.student.admission_no || loginId);
+      localStorage.setItem(
+        "hostelERP_studentSession",
+        result.student.roll_no || rollNo
+      );
 
       showAlert(alertBox, "Login successful. Redirecting…", "success");
 
@@ -1012,7 +1016,11 @@ function handleStudentBackendLogin() {
 
     } catch (error) {
       console.error("Student backend login error:", error);
-      showAlert(alertBox, "Unable to connect to the backend. Make sure node server.js is running.", "error");
+      showAlert(
+        alertBox,
+        "Unable to connect to the backend. Make sure node server.js is running.",
+        "error"
+      );
     }
   });
 }
