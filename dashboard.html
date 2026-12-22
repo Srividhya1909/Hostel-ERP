@@ -97,7 +97,6 @@ Student Portal
 </div>
 
 <div class="info-banner" id="roomInfoBanner" style="display:none;"></div>
-<div class="notif-banner" id="latestNotifBanner" style="display:none;"></div>
 
 <!-- Quick Access -->
 
@@ -136,6 +135,16 @@ Student Portal
 </div>
 
 </div>
+
+<dialog class="student-notification-popup" id="studentNotificationPopup" aria-labelledby="studentNotificationPopupTitle">
+    <button class="student-notification-popup-close" type="button" aria-label="Close notification" data-dismiss-student-notification>&times;</button>
+    <div class="student-notification-popup-icon"><i class="fa-solid fa-circle-info" id="studentNotificationPopupIcon"></i></div>
+    <p class="student-notification-popup-label">New notification</p>
+    <h2 id="studentNotificationPopupTitle"></h2>
+    <p class="student-notification-popup-message" id="studentNotificationPopupMessage" aria-live="polite"></p>
+    <time class="student-notification-popup-time" id="studentNotificationPopupTime"></time>
+    <button class="student-notification-popup-ok" id="studentNotificationPopupOk" type="button" data-dismiss-student-notification>OK</button>
+</dialog>
 
 <script src="students.js"></script>
 <script src="registrations.js"></script>

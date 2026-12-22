@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -7,6 +8,7 @@ const {
     markAsRead,
     markAllAsRead
 } = require("../controllers/notificationController");
+
 const { optionalWardenHostel } = require("../middleware/wardenHostelAccess");
 
 router.get("/", optionalWardenHostel, getNotifications);

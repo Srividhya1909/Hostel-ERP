@@ -14,6 +14,7 @@ let resetToken = "";
 const authAlert = document.getElementById("authAlert");
 const roleBtnStudent = document.getElementById("roleBtnStudent");
 const roleBtnWarden = document.getElementById("roleBtnWarden");
+const roleBtnAdmin = document.getElementById("roleBtnAdmin");
 const roleToggleWrap = document.getElementById("roleToggleWrap");
 const identifierLabel = document.getElementById("identifierLabel");
 const identifierInput = document.getElementById("identifierInput");
@@ -47,21 +48,31 @@ function hideAlert() {
 }
 
 function selectRole(role) {
-  currentRole = (role === "warden") ? "warden" : "student";
+  currentRole = ["warden", "admin"].includes(role) ? role : "student";
+  [roleBtnStudent, roleBtnWarden, roleBtnAdmin].forEach(button => {
+    if (button) button.classList.toggle("active", button.id === `roleBtn${currentRole[0].toUpperCase()}${currentRole.slice(1)}`);
+  });
+
   if (currentRole === "warden") {
-    roleBtnWarden.classList.add("active");
-    roleBtnStudent.classList.remove("active");
     if (identifierLabel) identifierLabel.textContent = "Employee ID / Username";
     if (identifierInput) identifierInput.placeholder = "e.g. WRD1001 or warden";
+    if (emailInput) emailInput.placeholder = "e.g. warden@gmail.com";
     if (backToLoginLink) {
       backToLoginLink.href = "warden-login.html";
       backToLoginLink.textContent = "← Back to Warden Login";
     }
+  } else if (currentRole === "admin") {
+    if (identifierLabel) identifierLabel.textContent = "Admin Username";
+    if (identifierInput) identifierInput.placeholder = "Enter your Admin ID";
+    if (emailInput) emailInput.placeholder = "Registered Admin email address";
+    if (backToLoginLink) {
+      backToLoginLink.href = "admin-login.html";
+      backToLoginLink.textContent = "← Back to Admin Login";
+    }
   } else {
-    roleBtnStudent.classList.add("active");
-    roleBtnWarden.classList.remove("active");
     if (identifierLabel) identifierLabel.textContent = "Admission No / Roll No";
     if (identifierInput) identifierInput.placeholder = "e.g. 24AI018 or AMJ2024001";
+    if (emailInput) emailInput.placeholder = "e.g. student@gmail.com";
     if (backToLoginLink) {
       backToLoginLink.href = "student-login.html";
       backToLoginLink.textContent = "← Back to Student Login";
@@ -152,8 +163,19 @@ if (resetPassForm) {
     const newPassword = newPassInput ? newPassInput.value.trim() : "";
     const confirmPassword = confirmPassInput ? confirmPassInput.value.trim() : "";
 
-    if (!newPassword || newPassword.length < 6) {
-      showAlert("Password must be at least 6 characters long.");
+    if (!newPassword || newPassword.length < (currentRole === "admin" ? 8 : 6)) {
+      showAlert(currentRole === "admin"
+        ? "Admin passwords must be at least 8 characters long."
+        : "Password must be at least 6 characters long.");
+      return;
+    }
+    if (currentRole === "admin" &&
+        (!/[a-z]/.test(newPassword) ||
+          !/[A-Z]/.test(newPassword) ||
+          !/\d/.test(newPassword) ||
+          !/[^A-Za-z0-9]/.test(newPassword) ||
+          new TextEncoder().encode(newPassword).length > 72)) {
+      showAlert("Use 8-72 bytes with uppercase and lowercase letters, a number, and a symbol.");
       return;
     }
 
@@ -171,14 +193,19 @@ if (resetPassForm) {
     submitResetBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating Password...';
 
     try {
+      const resetRequest = {
+        token: resetToken,
+        role: currentRole,
+        newPassword: newPassword
+      };
+      if (currentRole === "admin") {
+        resetRequest.confirmPassword = confirmPassword;
+      }
+
       const res = await fetch(`${API_BASE}/api/auth/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          token: resetToken,
-          role: currentRole,
-          newPassword: newPassword
-        })
+        body: JSON.stringify(resetRequest)
       });
 
       const data = await res.json();
@@ -193,7 +220,11 @@ if (resetPassForm) {
 
       if (finalLoginBtn) {
         finalLoginBtn.onclick = () => {
-          window.location.href = (currentRole === "warden") ? "warden-login.html" : "student-login.html";
+          window.location.href = currentRole === "warden"
+            ? "warden-login.html"
+            : currentRole === "admin"
+              ? "admin-login.html"
+              : "student-login.html";
         };
       }
 
@@ -213,11 +244,7 @@ async function checkUrlParamsOnLoad() {
   const roleParam = (urlParams.get("role") || "").trim().toLowerCase();
   const tokenParam = (urlParams.get("token") || "").trim();
 
-  if (roleParam === "warden") {
-    selectRole("warden");
-  } else {
-    selectRole("student");
-  }
+  selectRole(roleParam);
 
   if (tokenParam) {
     resetToken = tokenParam;

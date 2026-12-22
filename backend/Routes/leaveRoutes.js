@@ -43,6 +43,7 @@ const {
     getAllLeaves,
     getPendingLeaves,
     getStudentLeaves,
+    getStudentLeaveAccess,
     updateLeaveStatus,
     requestLeaveExtension,
     reviewLeaveExtension
@@ -60,6 +61,8 @@ router.post("/", upload.single("proof"), applyLeave);
 // =====================================================
 
 router.get("/pending", optionalWardenHostel, getPendingLeaves);
+
+router.get("/student/:id/access", getStudentLeaveAccess);
 
 router.get("/student/:id", getStudentLeaves);
 

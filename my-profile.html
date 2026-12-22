@@ -8,13 +8,14 @@
 <title>My Profile</title>
 
 <link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="my-profile.css">
 
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 
 </head>
 
-<body>
+<body class="student-profile-page">
 
 <div class="main-content">
 
@@ -26,7 +27,7 @@
     <div class="card profile-card">
 
         <div class="profile-image">
-            <img src="students.jpg" alt="Profile Photo">
+            <img id="profilePhotoImg" alt="Registered student profile photo" loading="lazy" decoding="async">
         </div>
 
         <table class="profile-table">
@@ -41,10 +42,10 @@
             <tr><td>Room Allocation</td><td id="profileRoom">—</td></tr>
         </table>
 
-        <br>
-        <a href="dashboard.html" class="back-to-dashboard">&larr; Back to Dashboard</a>
-        <br><br>
-        <button type="button" class="logout-btn">Logout</button>
+        <div class="profile-actions">
+            <a href="dashboard.html" class="back-to-dashboard">&larr; Back to Dashboard</a>
+            <button type="button" class="logout-btn">Logout</button>
+        </div>
 
     </div>
 

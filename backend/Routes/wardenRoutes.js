@@ -1,7 +1,10 @@
 
 const express = require("express");
 const router = express.Router();
+
 const { requireWardenHostel } = require("../middleware/wardenHostelAccess");
+const { requireWarden } = require("../services/wardenSession");
+
 const {
     registerWarden,
     loginWarden,
@@ -11,13 +14,12 @@ const {
     getDashboardStats
 } = require("../controllers/wardenController");
 
-// Student Status controller
 const {
     getWardenStudentStatuses
 } = require("../controllers/studentStatusController");
 
-// Separate controller for Warden inspection grievances
 const {
+    getWardenGrievances,
     submitWardenGrievance
 } = require("../controllers/wardenGrievanceController");
 
@@ -27,25 +29,45 @@ const {
     completeWardenPasswordReset
 } = require("../controllers/wardenPasswordResetController");
 
+const {
+    getWardenReport,
+    downloadWardenReportPdf
+} = require("../controllers/wardenReportsController");
+
+const {
+    getLateEntryAlerts
+} = require("../controllers/wardenLateEntryController");
+
+// Registration and login
 router.post("/register", registerWarden);
 router.post("/login", loginWarden);
+
+// Password reset
 router.post("/forgot-password", requestWardenPasswordReset);
 router.post("/reset-password/verify", verifyWardenPasswordReset);
 router.post("/reset-password", completeWardenPasswordReset);
 
-// Warden submits room inspection grievances
-router.post("/grievances", submitWardenGrievance);
+// Warden grievances
+router.get("/grievances", requireWarden, getWardenGrievances);
+router.post("/grievances", requireWarden, submitWardenGrievance);
 
 // Dashboard statistics
 router.get("/dashboard-stats", requireWardenHostel, getDashboardStats);
 router.get("/stats", requireWardenHostel, getDashboardStats);
 
-// Student Status
+// Student status
 router.get(
     "/student-status",
     requireWardenHostel,
     getWardenStudentStatuses
 );
+
+// Late entry alerts
+router.get("/late-entry-alerts", requireWarden, getLateEntryAlerts);
+
+// Warden reports
+router.get("/reports/:reportType/pdf", requireWarden, downloadWardenReportPdf);
+router.get("/reports/:reportType", requireWarden, getWardenReport);
 
 // Warden profile routes
 router.get("/profile/:employee_id", getWardenProfile);

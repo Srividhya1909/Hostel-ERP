@@ -311,7 +311,10 @@ async function requestReport(req, res) {
 
     const normalise = (row, kind) => {
       const decidedAt = parseAnyDate(row.updated_at) || parseAnyDate(row.created_at);
-      const approvalAt = parseAnyDate(row.approved_at);
+      const approvalAt = parseAnyDate(row.approved_at) ||
+  (String(row.status || '').trim().toLowerCase() === 'approved'
+    ? parseAnyDate(row.updated_at)
+    : null);
       const status = String(row.status || 'Pending').trim() || 'Pending';
       const studentId = lower(row.student_id);
       const rollNo = lower(row.roll_no);

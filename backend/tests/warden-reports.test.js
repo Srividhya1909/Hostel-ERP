@@ -1,0 +1,301 @@
+
+const assert = require("node:assert/strict");
+const { once } = require("node:events");
+const { Writable } = require("node:stream");
+const path = require("node:path");
+const Module = require("node:module");
+const { test } = require("node:test");
+
+const controllerPath = path.join(__dirname, "../controllers/wardenReportsController.js");
+const reportYear = new Date().getFullYear();
+
+const reportRows = {
+    "students.csv": [
+        { admission_no: "ADM-1", roll_no: "R-1", full_name: "Approved One", department: "Engineering", year: "2", room_no: "A101", status: "Approved", approved_by: "Warden", approved_date: "15/12/2026" },
+        { admission_no: "ADM-2", roll_no: "R-2", full_name: "Approved Two", department: "Science", year: "3", room_no: "B102", status: "approved", approved_by: "Warden", approved_date: "16/12/2026" },
+        { admission_no: "ADM-3", roll_no: "R-3", full_name: "Pending Student", department: "Arts", year: "1", status: "Pending", approved_date: "15/12/2026" },
+        { admission_no: "ADM-4", roll_no: "R-4", full_name: "Approved Without Date", department: "Commerce", year: "4", status: "Approved", approved_by: "Warden", approved_date: "" }
+    ],
+
+    "outpass_requests.csv": [
+        { id: "O-1", student_id: "ADM-1", name: "Approved One", roll_no: "R-1", out_date: "2026-12-16", out_time: "09:00", return_time: "17:00", purpose: "Appointment", status: "Approved", updated_at: "2026-12-15T00:00:00.000Z" },
+        { id: "O-2", student_id: "ADM-2", name: "Approved Two", roll_no: "R-2", out_date: "2026-12-16", out_time: "10:00", return_time: "18:00", purpose: "Visit", status: "approved", updated_at: "2026-12-16T23:59:59.999Z" },
+        { id: "O-3", student_id: "ADM-1", name: "Approved One", roll_no: "R-1", status: "Pending", updated_at: "2026-12-15T12:00:00.000Z" },
+        { id: "O-4", student_id: "ADM-2", name: "Approved Two", roll_no: "R-2", status: "Rejected", updated_at: "2026-12-15T12:00:00.000Z" },
+        { id: "O-5", student_id: "ADM-1", name: "Approved One", roll_no: "R-1", status: "Approved", updated_at: "2026-12-14T12:00:00.000Z" }
+    ],
+
+    "leave_requests.csv": [
+        { id: "L-1", student_id: "ADM-1", name: "Approved One", roll_no: "R-1", from_date: "2026-12-18", to_date: "2026-12-19", reason: "Family visit", status: "Approved", updated_at: "2026-12-15T12:00:00.000Z" },
+        { id: "L-2", student_id: "ADM-2", name: "Approved Two", roll_no: "R-2", from_date: "2026-12-20", to_date: "2026-12-21", reason: "Medical visit", status: "Approved", updated_at: "2026-12-16T12:00:00.000Z" },
+        { id: "L-3", student_id: "ADM-1", name: "Approved One", roll_no: "R-1", status: "Pending", updated_at: "2026-12-15T12:00:00.000Z" },
+        { id: "L-4", student_id: "ADM-2", name: "Approved Two", roll_no: "R-2", status: "Rejected", updated_at: "2026-12-15T12:00:00.000Z" }
+    ],
+
+    "room_removals.csv": [
+        { removal_id: "12", student_id: "ADM-1", roll_no: "R-1", student_name: "Vacated One", room_no: "A101", block: "A", reason: "Student left hostel", removed_by_name: "Warden One", removed_at: `${reportYear}-12-15T12:00:00.000Z`, status: "Cancelled" },
+        { removal_id: "13", student_id: "ADM-2", roll_no: "R-2", student_name: "Vacated Two", room_no: "B102", block: "B", reason: "Account removed", removed_by_name: "Warden Two", removed_at: `${reportYear}-12-14T12:00:00.000Z`, status: "Account Removed" },
+        { removal_id: "16", student_id: "ADM-5", roll_no: "R-5", student_name: "Year Boundary", room_no: "A105", block: "A", reason: "Student left hostel", removed_by_name: "Warden One", removed_at: new Date(reportYear, 0, 1, 0, 30).toISOString(), status: "Cancelled" },
+        { removal_id: "14", student_id: "ADM-3", roll_no: "R-3", student_name: "Previous Year", room_no: "A103", block: "A", reason: "Student left hostel", removed_at: `${reportYear - 1}-12-15T12:00:00.000Z`, created_at: `${reportYear}-12-15T12:00:00.000Z`, status: "Cancelled" },
+        { removal_id: "15", student_id: "ADM-4", roll_no: "R-4", student_name: "No Vacating Date", room_no: "A104", block: "A", reason: "Student left hostel", removed_at: "", created_at: `${reportYear}-12-15T12:00:00.000Z`, status: "Cancelled" },
+        { removal_id: "", student_id: "", roll_no: "", student_name: "", room_no: "", block: "", reason: "", removed_by_name: "", removed_at: "", status: "" }
+    ],
+
+    "room_transfers.csv": [
+        {
+            transfer_id: "TRF-1",
+            student_id: "ADM-1",
+            roll_no: "R-1",
+            student_name: "Approved One",
+            previous_room: "A101",
+            new_room: "B201",
+            transferred_at: `${reportYear}-12-15T12:00:00.000Z`,
+            reason: "Room change requested",
+            transferred_by_id: "W001",
+            transferred_by_name: "Warden One"
+        }
+    ]
+};
+
+function loadController() {
+    const originalLoad = Module._load;
+
+    Module._load = function (request, parent, isMain) {
+        if (parent && parent.filename === controllerPath && request === "../services/csvService") {
+            return {
+                readCSV: async filePath => structuredClone(reportRows[path.basename(filePath)] || [])
+            };
+        }
+
+        return originalLoad.call(this, request, parent, isMain);
+    };
+
+    delete require.cache[controllerPath];
+
+    try {
+        return require(controllerPath);
+    } finally {
+        Module._load = originalLoad;
+    }
+}
+
+class MockResponse extends Writable {
+    constructor() {
+        super();
+        this.chunks = [];
+        this.headers = {};
+        this.statusCode = 200;
+        this.headersSent = false;
+        this.body = null;
+    }
+
+    _write(chunk, encoding, callback) {
+        this.headersSent = true;
+        this.chunks.push(Buffer.from(chunk));
+        callback();
+    }
+
+    setHeader(name, value) {
+        this.headers[name.toLowerCase()] = value;
+    }
+
+    status(code) {
+        this.statusCode = code;
+        return this;
+    }
+
+    json(body) {
+        this.body = body;
+        this.end();
+        return this;
+    }
+}
+
+test("approved report filters and vacated-history dates return the correct records", async () => {
+    const controller = loadController();
+    const range = { from: "2026-12-15", to: "2026-12-16" };
+
+    const students = await controller.buildWardenReport("students", range);
+    assert.equal(students.title, "Total Students Report");
+    assert.equal(students.total, 2);
+    assert.deepEqual(students.rows.map(row => row.rollNumber), ["R-1", "R-2"]);
+    assert.equal(students.rows[0].allocatedDate, "2026-12-15");
+    assert.equal(students.rows[0].approvedBy, "Warden");
+
+    const allStudents = await controller.buildWardenReport("students");
+    assert.equal(allStudents.total, 3);
+
+    const outpasses = await controller.buildWardenReport("outpasses", range);
+    assert.equal(outpasses.total, 2);
+    assert.deepEqual(outpasses.rows.map(row => row.rollNumber), ["R-1", "R-2"]);
+    assert.equal(outpasses.rows[0].department, "Engineering");
+    assert.ok(outpasses.rows.every(row => row.status.toLowerCase() === "approved"));
+
+    const leaves = await controller.buildWardenReport("leaves", range);
+    assert.equal(leaves.total, 2);
+    assert.deepEqual(leaves.rows.map(row => row.rollNumber), ["R-1", "R-2"]);
+    assert.equal(leaves.rows[1].department, "Science");
+    assert.ok(leaves.rows.every(row => row.status.toLowerCase() === "approved"));
+
+    const noMatches = await controller.buildWardenReport("outpasses", {
+        from: "2026-12-17",
+        to: "2026-12-17"
+    });
+    assert.equal(noMatches.total, 0);
+
+    await assert.rejects(
+        controller.buildWardenReport("students", { from: "2026-12-20", to: "2026-12-15" }),
+        /From Date cannot be later/
+    );
+
+    const vacatedRange = {
+        from: `${reportYear}-12-15`,
+        to: `${reportYear}-12-16`
+    };
+
+    const vacated = await controller.buildWardenReport("vacated-history", vacatedRange);
+    assert.equal(vacated.title, "Vacated History Report");
+    assert.equal(vacated.total, 1);
+
+    assert.deepEqual(vacated.columns.map(column => column.label), [
+        "Student Name",
+        "Roll Number",
+        "Room Number",
+        "Vacated Date",
+        "Reason for Vacating"
+    ]);
+
+    assert.deepEqual(vacated.rows[0], {
+        studentName: "Vacated One",
+        rollNumber: "R-1",
+        roomNumber: "A101",
+        vacatedAt: `15/12/${reportYear}`,
+        reason: "Student left hostel",
+    });
+
+    const allVacated = await controller.buildWardenReport("vacated-history");
+    assert.equal(allVacated.total, 3);
+
+    const yearBoundary = await controller.buildWardenReport("vacated-history", {
+        from: `${reportYear}-01-01`,
+        to: `${reportYear}-01-01`
+    });
+
+    assert.equal(yearBoundary.total, 1);
+    assert.equal(yearBoundary.rows[0].vacatedAt, `01/01/${reportYear}`);
+
+    // ROOM TRANSFER HISTORY
+    const transferHistory = await controller.buildWardenReport("room-transfer-history");
+
+    assert.equal(transferHistory.title, "Room Transfer History Report");
+    assert.equal(transferHistory.total, 1);
+
+    assert.deepEqual(transferHistory.rows[0], {
+        studentName: "Approved One",
+        rollNumber: "R-1",
+        previousRoom: "A101",
+        newRoom: "B201",
+        transferredAt: `${reportYear}-12-15T12:00:00.000Z`,
+        reason: "Room change requested"
+    });
+
+    const transferResponse = new MockResponse();
+
+    await controller.getWardenReport({
+        params: { reportType: "room-transfer-history" },
+        query: {}
+    }, transferResponse);
+
+    assert.equal(transferResponse.statusCode, 200);
+    assert.equal(transferResponse.body.report.total, 1);
+
+    // PERMANENT REMOVAL HISTORY
+    const removalHistory = await controller.buildWardenReport("room-permanent-removal-history");
+
+    assert.equal(removalHistory.title, "Room Permanent Removal History Report");
+    assert.equal(removalHistory.total, 0);
+
+    const removalResponse = new MockResponse();
+
+    await controller.getWardenReport({
+        params: { reportType: "room-permanent-removal-history" },
+        query: {}
+    }, removalResponse);
+
+    assert.equal(removalResponse.statusCode, 200);
+    assert.equal(removalResponse.body.report.total, 0);
+
+    const removalPdfResponse = new MockResponse();
+
+    await controller.downloadWardenReportPdf({
+        params: { reportType: "room-permanent-removal-history" },
+        query: {}
+    }, removalPdfResponse);
+
+    assert.equal(removalPdfResponse.statusCode, 404);
+    assert.match(removalPdfResponse.body.message, /No records match/);
+    assert.doesNotMatch(removalPdfResponse.body.message, /Unknown Warden report type/);
+});
+
+test("PDF download contains a real multi-page PDF for filtered data and refuses empty reports", async () => {
+    const controller = loadController();
+
+    const manyStudents = Array.from({ length: 60 }, (_, index) => ({
+        admission_no: `ADM-${index}`,
+        roll_no: `R-${index}`,
+        full_name: `PDF Student ${index}`,
+        department: "Engineering",
+        year: "2",
+        room_no: "A101",
+        status: "Approved",
+        approved_by: "Warden",
+        approved_date: "15/12/2026"
+    }));
+
+    reportRows["students.csv"] = manyStudents;
+
+    const response = new MockResponse();
+    const finished = once(response, "finish");
+
+    await controller.downloadWardenReportPdf({
+        params: { reportType: "students" },
+        query: { from: "2026-12-15", to: "2026-12-15" }
+    }, response);
+
+    await finished;
+
+    const pdf = Buffer.concat(response.chunks);
+
+    assert.equal(response.headers["content-type"], "application/pdf");
+    assert.match(pdf.subarray(0, 8).toString("ascii"), /^%PDF-/);
+    assert.ok((pdf.toString("latin1").match(/\/Type \/Page\b/g) || []).length > 1);
+    assert.match(response.headers["content-disposition"], /warden-students-report/);
+
+    const vacatedResponse = new MockResponse();
+    const vacatedFinished = once(vacatedResponse, "finish");
+
+    await controller.downloadWardenReportPdf({
+        params: { reportType: "vacated-history" },
+        query: {}
+    }, vacatedResponse);
+
+    await vacatedFinished;
+
+    const vacatedPdf = Buffer.concat(vacatedResponse.chunks);
+
+    assert.equal(vacatedResponse.headers["content-type"], "application/pdf");
+    assert.match(vacatedPdf.subarray(0, 8).toString("ascii"), /^%PDF-/);
+    assert.match(vacatedResponse.headers["content-disposition"], /warden-vacated-history-report/);
+
+    reportRows["outpass_requests.csv"] = [];
+
+    const emptyResponse = new MockResponse();
+
+    const emptyReport = await controller.downloadWardenReportPdf({
+        params: { reportType: "outpasses" },
+        query: { from: "2026-12-15", to: "2026-12-15" }
+    }, emptyResponse);
+
+    assert.equal(emptyReport.statusCode, 404);
+    assert.match(emptyReport.body.message, /No records match/);
+});
