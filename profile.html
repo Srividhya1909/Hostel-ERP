@@ -106,8 +106,16 @@
           <div class="form-row-2">
             <div class="form-row">
               <label>Phone Number</label>
-              <input type="tel" id="editPhone" required>
-            </div>
+<input
+  type="tel"
+  id="editPhone"
+  maxlength="10"
+  minlength="10"
+  pattern="[0-9]{10}"
+  inputmode="numeric"
+  oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)"
+  required
+>            </div>
             <div class="form-row">
               <label>Shift Timing</label>
               <select id="editShift">

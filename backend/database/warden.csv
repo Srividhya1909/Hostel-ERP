@@ -1,6 +1,6 @@
 employee_id,full_name,department,shift,email,phone_no,address,password,id_proof,created_at,status,approved_by,approved_date,rejection_reason
 WRD101,Arun Kumar,Boys Hostel,Shift 1,arun.warden@amjaincollege.edu,9000000101,"Amjain Campus, Chennai",$2b$10$UMTS8hWsuXIJecNmdiW4wuDzHC6JplFPeSGI//xuFxqb7ZcaBXnoK,,8/9/2026,Active,,,
 WRD102,Bala Murugan,Boys Hostel,General Shift,bala.warden@amjaincollege.edu,9000000102,Chennai,$2b$10$y.nNwsusKhvK3Zlhw6Wibe7WPAWppefOsr22xhpHzQkFLjNlox.qy,,8/9/2026,Active,,,
-,,,,,,,,,,,,,
+,,,Shift 1,,,,,,,Active,,,
 WRD103,Devika,Girls Hostel,Shift 1,Devika@gmail.com,6799854321,chennai,$2b$10$qFAbx4AUaCQl9SUP2k63Ru1urBBRXo7SshPYLi63XqgYt.PeBr1vm,#myfirstshuffle.jpg,13/12/2026,Active,ADM101,2026-12-13T14:18:54.448Z,
-WRD104,Laksmi,Girls Hostel,Shift 2,laksmi@gmail.com,9087534621,chennai,$2b$10$zFuImTw.ySsbFJzvJQ9/r./b7Vy2aBkgOP4My74YK2DXQG18JbP..,download (1).jpg,13/12/2026,Active,ADM101,2026-12-13T14:20:34.689Z,
+WRD104,Laksmi,Girls Hostel,Shift 2,laksmi@gmail.com,9034671248,chennai,$2b$10$zFuImTw.ySsbFJzvJQ9/r./b7Vy2aBkgOP4My74YK2DXQG18JbP..,download (1).jpg,13/12/2026,Active,ADM101,2026-12-13T14:20:34.689Z,
