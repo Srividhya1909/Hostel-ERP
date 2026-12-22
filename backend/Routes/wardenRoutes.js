@@ -58,12 +58,12 @@ router.get("/stats", requireWardenHostel, getDashboardStats);
 // Student status
 router.get(
     "/student-status",
-    requireWardenHostel,
+    requireWardenHostel,   
     getWardenStudentStatuses
 );
 
 // Late entry alerts
-router.get("/late-entry-alerts", requireWarden, getLateEntryAlerts);
+router.get("/late-entry-alerts", requireWardenHostel, getLateEntryAlerts);
 
 // Warden reports
 router.get("/reports/:reportType/pdf", requireWardenHostel, downloadWardenReportPdf);
