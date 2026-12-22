@@ -958,18 +958,16 @@ async function getLiveRooms() {
             status = "Partially Filled";
         }
 
-        const occupantsDetails = matchingStudents.map(
-            (student, index) => ({
-                id: student.admission_no || student.roll_no || "",
-                roll: student.roll_no || student.admission_no || "",
-                admissionNo: student.admission_no || "",
-                name: student.full_name || "",
-                dept: student.department || "",
-                year: student.year || "",
-                phone: student.phone_no || "",
-                bed: index + 1
-            })
-        );
+        const occupantsDetails = matchingStudents.map(student => ({
+    id: student.admission_no || student.roll_no || "",
+    roll: student.roll_no || student.admission_no || "",
+    admissionNo: student.admission_no || "",
+    name: student.full_name || "",
+    dept: student.department || "",
+    year: student.year || "",
+    phone: student.phone_no || "",
+    bed: student.bed || ""
+}));
 
         return {
             id: room.room_id,
@@ -1685,37 +1683,41 @@ const allocateRoom = async (req, res) => {
             });
         }
 
-        if (bed) {
-            const bedNum = parseInt(bed, 10);
+        
+const bedNum = Number.parseInt(bed, 10);
 
-            if (
-                isNaN(bedNum) ||
-                bedNum < 1 ||
-                bedNum > roomObj.capacity
-            ) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Invalid bed number ${bed}. Room ${targetRoom} has beds 1 to ${roomObj.capacity}.`
-                });
-            }
+if (
+    !Number.isInteger(bedNum) ||
+    bedNum < 1 ||
+    bedNum > roomObj.capacity
+) {
+    return res.status(400).json({
+        success: false,
+        message: "Please select a valid bed number."
+    });
+}
 
-            const bedOccupied = (roomObj.occupants || []).some(occupant =>
-                parseInt(occupant.bed, 10) === bedNum &&
-                normalizedIdentity(
-                    occupant.roll || occupant.id
-                ) !== targetId
-            );
+// Check bed occupancy directly from students.csv.
+const occupiedBeds = students
+    .filter(student =>
+        normalizedIdentity(student.status) === "approved" &&
+        String(student.room_no || "").trim().toUpperCase() === targetRoom &&
+        normalizedIdentity(student.admission_no || student.roll_no) !== targetId
+    )
+    .map(student => Number.parseInt(student.bed, 10))
+    .filter(number => Number.isInteger(number));
 
-            if (bedOccupied) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Bed ${bedNum} in Room ${targetRoom} is already occupied.`
-                });
-            }
-        }
+if (occupiedBeds.includes(bedNum)) {
+    return res.status(400).json({
+        success: false,
+        message: `Bed ${bedNum} in Room ${targetRoom} is already occupied.`
+    });
+}
 
-        students[sIdx].room_no = targetRoom;
-        students[sIdx].status = "Approved";
+// Save selected room and bed.
+students[sIdx].room_no = targetRoom;
+students[sIdx].bed = String(bedNum);
+students[sIdx].status = "Approved";
 
         students[sIdx].approved_date =
             students[sIdx].approved_date ||
@@ -1912,6 +1914,7 @@ const vacateRoom = async (req, res) => {
                 // Temporary vacation: retain account and credentials.
                 students[index].status = "Vacated";
                 students[index].room_no = "";
+                students[index].bed = "";
 
                 try {
                     await writeCSV(

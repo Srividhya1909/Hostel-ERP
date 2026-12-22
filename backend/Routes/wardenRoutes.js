@@ -66,9 +66,8 @@ router.get(
 router.get("/late-entry-alerts", requireWarden, getLateEntryAlerts);
 
 // Warden reports
-router.get("/reports/:reportType/pdf", requireWarden, downloadWardenReportPdf);
-router.get("/reports/:reportType", requireWarden, getWardenReport);
-
+router.get("/reports/:reportType/pdf", requireWardenHostel, downloadWardenReportPdf);
+router.get("/reports/:reportType", requireWardenHostel, getWardenReport);
 // Warden profile routes
 router.get("/profile/:employee_id", getWardenProfile);
 router.put("/profile/:employee_id", updateWardenProfile);

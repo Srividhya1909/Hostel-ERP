@@ -7,7 +7,7 @@ const FILES = {
     students: path.join(DB, "students.csv"),
     outpasses: path.join(DB, "outpass_requests.csv"),
     leaves: path.join(DB, "leave_requests.csv"),
-    vacatedHistory: path.join(DB, "room_removals.csv"),
+    vacatedHistory: path.join(DB, "vacated_students.csv"),
     roomTransfers: path.join(DB, "room_transfers.csv"),
     audit: path.join(DB, "audit_logs.csv")
 };
@@ -60,7 +60,7 @@ const REPORTS = {
     },
     "vacated-history": {
         title: "Vacated History Report",
-        dateField: "removed_at",
+        dateField: "vacated_at",
         columns: [
             { key: "studentName", label: "Student Name" },
             { key: "rollNumber", label: "Roll Number" },
@@ -132,17 +132,22 @@ function normalizeDate(value) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+
 function normalizeVacatedDate(value) {
-    const raw = text(value);
+    const raw = text(value).trim();
     if (!raw) return null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw) || /^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(raw)) {
-        return normalizeDate(raw);
-    }
 
     const date = new Date(raw);
+
     if (Number.isNaN(date.getTime())) return null;
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
 }
+
 
 function formatDateDmy(value) {
     const date = normalizeVacatedDate(value);
@@ -189,20 +194,89 @@ function buildStudentLookup(students) {
     }
     return byId;
 }
+function getExpectedRoomBlock(gender) {
+    const value = text(gender).toLowerCase();
+
+    if (value === "male") return "A";
+    if (value === "female") return "B";
+
+    return "";
+}
+
+function getRoomBlock(roomNumber) {
+    const match = text(roomNumber).match(/^([A-Z])/i);
+    return match ? match[1].toUpperCase() : "";
+}
+
+function findReportStudent(record, studentById) {
+    const identifiers = [
+        record.student_id,
+        record.admission_no,
+        record.roll_no
+    ];
+
+    for (const identifier of identifiers) {
+        const key = text(identifier).toLowerCase();
+
+        if (key && studentById.has(key)) {
+            return studentById.get(key);
+        }
+    }
+
+    return null;
+}
+
+function isReportAllowedForWarden(record, type, studentById, allowedGender) {
+    // Main Warden: no gender restriction.
+    if (!allowedGender) return true;
+
+    const expectedBlock = getExpectedRoomBlock(allowedGender);
+
+    // Do not expose records if the Warden's gender is invalid.
+    if (!expectedBlock) return false;
+
+    const student = findReportStudent(record, studentById);
+
+    // Prefer the student's actual gender when available.
+    const gender = text(
+        record.gender || student?.gender
+    ).toLowerCase();
+
+    if (gender) {
+        return gender === text(allowedGender).toLowerCase();
+    }
+
+    // Historical records may no longer have a matching student account.
+    let roomNumber = "";
+
+    if (type === "room-permanent-removal-history") {
+        return text(record.block).toUpperCase() === expectedBlock;
+    }
+
+    if (type === "vacated-history") {
+        roomNumber = record.previous_room_no || record.room_no;
+    } else if (type === "room-transfer-history") {
+        roomNumber = record.previous_room || record.old_room ||
+            record.new_room;
+    } else {
+        roomNumber = record.room_no || record.roomNumber;
+    }
+
+    return getRoomBlock(roomNumber) === expectedBlock;
+}
 
 function makeReportRow(type, record, studentById) {
-    const matchedStudent = studentById.get(text(record.student_id || record.admission_no || record.roll_no).toLowerCase()) ||
-        studentById.get(text(record.roll_no).toLowerCase());
+    const matchedStudent = findReportStudent(record, studentById);
     const rollNumber = text(record.roll_no || matchedStudent?.roll_no || record.student_id);
     const department = text(record.department || matchedStudent?.department);
 
     if (type === "vacated-history") {
         return {
-            studentName: text(record.student_name || matchedStudent?.full_name),
-            rollNumber,
-            roomNumber: text(record.room_no),
-            vacatedAt: formatDateDmy(record.removed_at),
-            reason: text(record.reason)
+            studentName: text(record.full_name || matchedStudent?.full_name) || "—",
+            rollNumber: rollNumber || "—",
+            roomNumber: text(record.previous_room_no || record.room_no) || "—",
+            vacatedAt: text(record.vacated_at) || "—",
+            reason: text(record.vacated_reason) || "—"
         };
     }
     if (type === "room-transfer-history") {
@@ -260,25 +334,38 @@ function makeReportRow(type, record, studentById) {
     };
 }
 
-async function buildWardenReport(type, query = {}) {
+
+async function buildWardenReport(type, query = {}, allowedGender = "") {
     const definition = REPORTS[type];
+
     if (!definition) {
         const error = new Error("Unknown Warden report type.");
         error.statusCode = 404;
         throw error;
     }
+
     const range = getDateRange(query);
-    const currentYear = type === "vacated-history" ? new Date().getFullYear() : null;
-    const currentYearRange = currentYear === null ? null : {
-        from: `${currentYear}-01-01`,
-        to: `${currentYear}-12-31`
-    };
     const students = await readCSV(FILES.students);
-    let sourceRows;
+
+    let sourceRows = [];
+
     if (type === "students") {
         sourceRows = students;
     } else if (type === "vacated-history") {
         sourceRows = await readCSV(FILES.vacatedHistory);
+        console.log("VACATED HISTORY DEBUG:", {
+    file: FILES.vacatedHistory,
+    records: sourceRows,
+    dateField: definition.dateField,
+    range,
+    normalizedDates: sourceRows.map(record => ({
+        name: record.full_name,
+        date: record.vacated_at,
+        normalized: normalizeVacatedDate(record.vacated_at),
+        hasName: Boolean(text(record.full_name)),
+        hasDate: Boolean(text(record.vacated_at))
+    }))
+});
     } else if (type === "room-transfer-history") {
         sourceRows = await readCSV(FILES.roomTransfers);
     } else if (type === "room-permanent-removal-history") {
@@ -289,29 +376,54 @@ async function buildWardenReport(type, query = {}) {
     } else {
         sourceRows = await readCSV(FILES[type]);
     }
+
     const studentById = buildStudentLookup(students);
+sourceRows = sourceRows.filter(record =>
+    isReportAllowedForWarden(
+        record,
+        type,
+        studentById,
+        allowedGender
+    )
+);
     const rows = sourceRows
         .filter(record => {
             if (type === "vacated-history") {
-                const vacatedDate = normalizeVacatedDate(record[definition.dateField]);
-                return Boolean(text(record.removal_id) && text(record.room_no) && text(record.removed_at)) &&
-                    Boolean(vacatedDate) &&
-                    isInRange(vacatedDate, currentYearRange);
+                // Keep every valid vacated student record.
+                return Boolean(
+                    text(record.full_name) &&
+                    text(record.roll_no) &&
+                    text(record.vacated_at)
+                );
             }
-            if (type === "room-transfer-history") return Boolean(text(record.transferred_at));
-            if (type === "room-permanent-removal-history") return Boolean(text(record.entity_id) && text(record.created_at));
+
+            if (type === "room-transfer-history") {
+                return Boolean(text(record.transferred_at));
+            }
+
+            if (type === "room-permanent-removal-history") {
+                return Boolean(text(record.entity_id) && text(record.created_at));
+            }
+
             return text(record.status).toLowerCase() === "approved";
         })
-        .filter(record => type === "vacated-history"
-            ? isInRange(normalizeVacatedDate(record[definition.dateField]), range)
-            : isInRange(record[definition.dateField], range))
+        .filter(record => {
+            if (type === "vacated-history") {
+                return isInRange(
+                    normalizeVacatedDate(record.vacated_at),
+                    range
+                );
+            }
+
+            return isInRange(record[definition.dateField], range);
+        })
         .map(record => makeReportRow(type, record, studentById));
 
     return {
         type,
         title: definition.title,
-        from: type === "vacated-history" ? formatDateDmy(currentYearRange.from) : range.from,
-        to: type === "vacated-history" ? formatDateDmy(currentYearRange.to) : range.to,
+        from: range.from,
+        to: range.to,
         generatedAt: new Date().toISOString(),
         total: rows.length,
         columns: definition.columns,
@@ -319,9 +431,14 @@ async function buildWardenReport(type, query = {}) {
     };
 }
 
+
 async function getWardenReport(req, res) {
     try {
-        const report = await buildWardenReport(text(req.params.reportType).toLowerCase(), req.query);
+        const report = await buildWardenReport(
+    text(req.params.reportType).toLowerCase(),
+    req.query,
+    req.wardenAllowedGender || ""
+);
         return res.status(200).json({ success: true, report });
     } catch (error) {
         if (!error.statusCode || error.statusCode >= 500) {
@@ -371,7 +488,11 @@ function drawTableHeader(doc, report, widths, y) {
 
 async function downloadWardenReportPdf(req, res) {
     try {
-        const report = await buildWardenReport(text(req.params.reportType).toLowerCase(), req.query);
+        const report = await buildWardenReport(
+    text(req.params.reportType).toLowerCase(),
+    req.query,
+    req.wardenAllowedGender || ""
+);
         if (!report.total) {
             return res.status(404).json({
                 success: false,
