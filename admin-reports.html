@@ -52,7 +52,7 @@
       <div class="greeting-banner">
         <div>
           <h2 id="pageTitle">Reports &amp; Analytics</h2>
-          <p>Date-wise approved request details.</p>
+          <p>Approved request details and permanent student vacating history.</p>
         </div>
         <i class="fa-solid fa-clipboard-list greet-icon" id="pageIcon"></i>
       </div>
@@ -69,11 +69,11 @@
           <div class="report-date-fields">
             <div class="report-date-field">
               <label for="outpassFrom">From Date</label>
-              <input type="date" id="outpassFrom" required>
+              <input type="date" id="outpassFrom">
             </div>
             <div class="report-date-field">
               <label for="outpassTo">To Date</label>
-              <input type="date" id="outpassTo" required>
+              <input type="date" id="outpassTo">
             </div>
           </div>
           <div class="report-actions">
@@ -109,11 +109,11 @@
           <div class="report-date-fields">
             <div class="report-date-field">
               <label for="leaveFrom">From Date</label>
-              <input type="date" id="leaveFrom" required>
+              <input type="date" id="leaveFrom">
             </div>
             <div class="report-date-field">
               <label for="leaveTo">To Date</label>
-              <input type="date" id="leaveTo" required>
+              <input type="date" id="leaveTo">
             </div>
           </div>
           <div class="report-actions">
@@ -133,6 +133,29 @@
               </tr>
             </thead>
             <tbody id="leaveBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card panel report-section-card" id="vacatedHistoryPanel" style="display:none">
+        <div class="report-heading">
+          <div class="report-icon-wrap"><i class="fa-solid fa-door-closed"></i></div>
+          <div>
+            <h3>Permanent Vacating History</h3>
+            <p class="report-count" id="vacatedHistoryCount">Loading permanent vacating records...</p>
+          </div>
+        </div>
+        <p class="report-showing" id="vacatedHistoryState" role="status">Loading report data...</p>
+        <div class="report-table-wrap">
+          <table class="manage-table report-table">
+            <thead>
+              <tr>
+                <th>Student Name</th><th>Student ID</th><th>Previous Block</th>
+                <th>Previous Room Number</th><th>Vacating Date</th>
+                <th>Vacating Reason</th><th>Warden ID</th><th>Warden Name</th>
+              </tr>
+            </thead>
+            <tbody id="vacatedHistoryBody"></tbody>
           </table>
         </div>
       </section>

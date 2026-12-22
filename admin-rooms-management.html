@@ -41,7 +41,7 @@
         </div>
         <div class="table-wrap">
           <table class="manage-table">
-            <thead><tr><th>Identifier</th><th>Name</th><th>Description</th><th>Rooms</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Identifier</th><th>Name</th><th>Hostel Type</th><th>Description</th><th>Rooms</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody id="blockTableBody"></tbody>
           </table>
         </div>
@@ -106,6 +106,13 @@
             <div class="form-grid">
               <div><label>Identifier</label><input name="identifier" required maxlength="12"></div>
               <div><label>Name</label><input name="name" required></div>
+              <div><label>Hostel Type</label>
+                <select name="hostel_type" required>
+                  <option value="">Select hostel type</option>
+                  <option value="Boys Hostel">Boys Hostel</option>
+                  <option value="Girls Hostel">Girls Hostel</option>
+                </select>
+              </div>
               <div><label>Description</label><input name="description"></div>
               <div><label>Status</label><select name="status"><option>Active</option><option>Inactive</option></select></div>
             </div>
