@@ -21,12 +21,35 @@ const transporter = nodemailer.createTransport({
     socketTimeout: 15000      // 15s of socket inactivity
 });
 
+function requireEmailConfiguration() {
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+        const error = new Error("Gmail email service is not configured.");
+        error.code = "EMAIL_NOT_CONFIGURED";
+        throw error;
+    }
+}
+
+async function verifyEmailTransport() {
+    requireEmailConfiguration();
+    await transporter.verify();
+    return true;
+}
+
+function getQrPngBuffer(dataUrl) {
+    const match = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(dataUrl || ""));
+    if (!match) {
+        throw new Error("Approval email requires a valid PNG QR code.");
+    }
+    return Buffer.from(match[1], "base64");
+}
+
 
 // ============================================================
 // Send Student Registration Approval Email
 // ============================================================
 
 const sendStudentApprovalEmail = async (student) => {
+    requireEmailConfiguration();
 
     const mailOptions = {
         from: `"Hostel Management ERP" <${process.env.EMAIL_USER}>`,
@@ -104,6 +127,8 @@ const sendOutpassApprovalEmail = async (
     outpass,
     qrDataUrl = null
 ) => {
+    requireEmailConfiguration();
+    const qrImage = getQrPngBuffer(qrDataUrl);
 
     // --------------------------------------------------------
     // QR SECTION
@@ -273,14 +298,11 @@ const sendOutpassApprovalEmail = async (
         // INLINE QR ATTACHMENT
         // ----------------------------------------------------
 
-        attachments: qrDataUrl ? [
+        attachments: [
             {
                 filename: "outpass-qr.png",
 
-                content: Buffer.from(
-                    qrDataUrl.split(",")[1],
-                    "base64"
-                ),
+                content: qrImage,
 
                 contentType: "image/png",
 
@@ -288,7 +310,7 @@ const sendOutpassApprovalEmail = async (
 
                 cid: `outpassqr-${outpass.id}@hostelerp`
             }
-        ] : []
+        ]
     };
 
 
@@ -312,15 +334,8 @@ const sendLeaveApprovalEmail = async (
     leave,
     qrDataUrl = null
 ) => {
-    console.log("QR received:", !!qrDataUrl);
-    console.log(
-        "QR prefix:",
-        qrDataUrl ? qrDataUrl.substring(0, 50) : "NULL"
-    );
-    console.log(
-        "QR length:",
-        qrDataUrl ? qrDataUrl.length : 0
-    );
+    requireEmailConfiguration();
+    const qrImage = getQrPngBuffer(qrDataUrl);
 
 
     // --------------------------------------------------------
@@ -528,14 +543,11 @@ const sendLeaveApprovalEmail = async (
         // ----------------------------------------------------
         // INLINE QR ATTACHMENT
         // ----------------------------------------------------
-        attachments: qrDataUrl ? [
+        attachments: [
             {
                 filename: "leave-qr.png",
 
-                content: Buffer.from(
-                    qrDataUrl.split(",")[1],
-                    "base64"
-                ),
+                content: qrImage,
 
                 contentType: "image/png",
 
@@ -543,7 +555,7 @@ const sendLeaveApprovalEmail = async (
 
                 cid: `leaveqr-${leave.id}@hostelerp`
             }
-        ] : []
+        ]
     };
 
 
@@ -566,6 +578,7 @@ const sendLeaveRejectionEmail = async (
     student,
     leave
 ) => {
+    requireEmailConfiguration();
 
     const mailOptions = {
 
@@ -674,6 +687,7 @@ const sendPasswordResetEmail = async ({
     role = "Student",
     expiresInMinutes = 30
 }) => {
+    requireEmailConfiguration();
     const roleTitle = role.charAt(0).toUpperCase() + role.slice(1);
 
     const mailOptions = {
@@ -741,22 +755,12 @@ const sendPasswordResetEmail = async ({
         `
     };
 
-    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-        console.warn("\n⚠️  [EMAIL SERVICE NOTE] EMAIL_USER / EMAIL_PASS not configured in backend/.env.");
-        console.warn(`📩  Simulated Password Reset Email for ${email}:`);
-        console.warn(`🔗  Reset Link: ${resetLink}\n`);
-        return { messageId: "simulated-dev-id", simulated: true };
-    }
-
     const info = await transporter.sendMail(mailOptions);
-    console.log(`Password reset email sent to ${email}:`, info.messageId);
     return info;
 };
 
 const sendWardenPasswordResetEmail = async ({ email, resetLink }) => {
-    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-        throw new Error("Gmail email service is not configured.");
-    }
+    requireEmailConfiguration();
 
     await transporter.sendMail({
         from: `"Hostel Management System" <${process.env.EMAIL_USER}>`,
@@ -807,6 +811,8 @@ module.exports = {
 
     sendPasswordResetEmail,
 
-    sendWardenPasswordResetEmail
+    sendWardenPasswordResetEmail,
+
+    verifyEmailTransport
 
 };

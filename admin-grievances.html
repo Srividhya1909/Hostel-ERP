@@ -16,15 +16,20 @@
       <main class="page">
         <div class="breadcrumb"><a href="admin-dashboard.html">Dashboard</a><i class="fa-solid fa-chevron-right"></i> Grievance Management</div>
         <div class="greeting-banner">
-          <div><h2>Grievance Management</h2><p>Review room inspection issues and update repair progress.</p></div>
+          <div><h2>Grievance Management</h2><p>Review Student and Warden grievances and update their status.</p></div>
           <i class="fa-solid fa-triangle-exclamation greet-icon"></i>
         </div>
         <section class="card panel">
           <div class="panel-title">
-            <span>Room grievances</span>
+            <span>Student and Warden grievances</span>
             <button type="button" class="btn-primary" id="refreshGrievances"><i class="fa-solid fa-rotate"></i> Refresh</button>
           </div>
           <div class="muted" id="grievanceMessage" role="status" style="margin-bottom:12px;">Loading grievances...</div>
+          <div class="filter-row" id="grievanceFilters" role="group" aria-label="Grievance category">
+            <button type="button" class="btn-primary grievance-filter" data-filter="student" aria-pressed="true">Student Grievances</button>
+            <button type="button" class="btn-small grievance-filter" data-filter="warden" aria-pressed="false">Warden Grievances</button>
+            <button type="button" class="btn-small grievance-filter" data-filter="unclassified" aria-pressed="false" hidden>Unclassified</button>
+          </div>
           <div class="table-wrap">
             <table class="manage-table">
               <thead>

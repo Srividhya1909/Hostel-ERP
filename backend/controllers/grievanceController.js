@@ -8,6 +8,8 @@ const {
     writeCSV
 } = require("../services/csvService");
 
+const { withLock } = require("../services/asyncLock");
+
 const {
     GRIEVANCES_CSV,
     grievanceHeaders,
@@ -15,7 +17,6 @@ const {
     notificationHeaders
 } = require("../services/dbInit");
 
-const roomsCsv = path.join(__dirname, "../database/rooms.csv");
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 
 const allowedStatuses = [
@@ -32,27 +33,126 @@ function createId(prefix) {
     return `${prefix}-${Date.now()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 }
 
-async function createNotification(data) {
-    const notifications = await readCSV(NOTIFICATIONS_CSV);
+// Identify the type of grievance using its generated ID.
+function grievanceRole(grievance) {
+    const grievanceId = clean(grievance.grievance_id).toUpperCase();
 
-    const notification = {
-        id: createId("NOT"),
-        type: "grievance",
-        title: data.title,
-        text: data.text,
-        time: new Date().toISOString(),
-        read: "false",
-        roll: data.roll || "",
-        audience: data.audience
+    if (grievanceId.startsWith("WGR-")) return "warden";
+    if (grievanceId.startsWith("GRV-")) return "student";
+
+    return "unknown";
+}
+
+// Create notifications safely using the existing notification ID format.
+async function createNotification(data) {
+    await withLock(NOTIFICATIONS_CSV, async () => {
+        const notifications = await readCSV(NOTIFICATIONS_CSV);
+
+        notifications.push({
+            id: createId("NOT"),
+            type: "grievance",
+            title: data.title,
+            text: data.text,
+            time: new Date().toISOString(),
+            read: "false",
+            roll: data.roll || "",
+            audience: data.audience
+        });
+
+        await writeCSV(
+            NOTIFICATIONS_CSV,
+            notificationHeaders,
+            notifications
+        );
+    });
+}
+
+// Notify the submitting warden when Admin updates their grievance.
+async function createWardenStatusNotification(grievance, status) {
+    const wardenId = clean(grievance.submitted_by_id);
+
+    if (!wardenId) {
+        throw new Error("Warden grievance has no submitting Warden ID.");
+    }
+
+    const grievanceId = clean(grievance.grievance_id);
+
+    const grievanceTitle =
+        [
+            clean(grievance.issue_category),
+            clean(grievance.amenity)
+        ].filter(Boolean).join(" - ") ||
+        clean(grievance.location_details) ||
+        "Hostel issue";
+
+    const statusMessages = {
+        Pending: {
+            title: "Grievance Status Updated",
+            message: "Your grievance is currently Pending."
+        },
+        "In Progress": {
+            title: "Grievance In Progress",
+            message: "Your grievance has been reviewed by the Admin and is now In Progress."
+        },
+        Resolved: {
+            title: "Grievance Resolved",
+            message: "Your grievance has been marked as Resolved by the Admin."
+        }
     };
 
-    notifications.push(notification);
+    const statusMessage = statusMessages[status];
 
-    await writeCSV(
-    NOTIFICATIONS_CSV,
-    notificationHeaders,
-    notifications
-);
+    if (!statusMessage) {
+        throw new Error("Invalid warden grievance status.");
+    }
+
+    await withLock(NOTIFICATIONS_CSV, async () => {
+        const notifications = await readCSV(NOTIFICATIONS_CSV);
+
+        const statusMarker =
+            `Grievance ID: ${grievanceId}. Grievance title: ${grievanceTitle}.`;
+
+        const relatedNotifications = notifications.filter(notification =>
+            String(notification.audience || "").toLowerCase() === "warden" &&
+            String(notification.roll || "").toLowerCase() === wardenId.toLowerCase() &&
+            String(notification.text || "").includes(statusMarker)
+        );
+
+        const latestNotification = relatedNotifications.reduce(
+            (latest, notification) => {
+                if (!latest) return notification;
+
+                const latestTime = Date.parse(latest.time || "") || 0;
+                const notificationTime = Date.parse(notification.time || "") || 0;
+
+                return notificationTime > latestTime
+                    ? notification
+                    : latest;
+            },
+            null
+        );
+
+        if (latestNotification?.title === statusMessage.title) {
+            return;
+        }
+
+        notifications.unshift({
+            id: createId("NOT"),
+            type: "grievance",
+            title: statusMessage.title,
+            text: `${statusMessage.message} ${statusMarker}`,
+            time: new Date().toISOString(),
+            read: "false",
+            roll: wardenId,
+            audience: "warden"
+        });
+
+        await writeCSV(
+            NOTIFICATIONS_CSV,
+            notificationHeaders,
+            notifications
+        );
+    });
 }
 
 // ======================================================
@@ -123,11 +223,9 @@ async function submitGrievance(req, res) {
             status: "Pending"
         };
 
-        await appendCSV(
-    GRIEVANCES_CSV,
-    grievanceHeaders,
-    grievance
-);
+        await withLock(GRIEVANCES_CSV, () =>
+            appendCSV(GRIEVANCES_CSV, grievanceHeaders, grievance)
+        );
 
         await createNotification({
             title: "New Student Grievance",
@@ -160,40 +258,43 @@ async function getGrievances(req, res) {
     try {
         const grievances = await readCSV(GRIEVANCES_CSV);
 
-        // Student roll numbers should not begin with WRD.
-        // Warden inspection entries are excluded.
-        const studentGrievances = grievances.filter(item => {
-            const submittedById = clean(
-                item.submitted_by_id
-            ).toUpperCase();
+        const studentGrievances = grievances.filter(
+            item => grievanceRole(item) === "student"
+        );
 
-            return (
-                submittedById !== "" &&
-                !submittedById.startsWith("WRD")
-            );
-        });
-
-                studentGrievances.sort((a, b) =>
+        studentGrievances.sort((a, b) =>
             clean(b.submitted_at).localeCompare(
                 clean(a.submitted_at)
             )
         );
 
-        // Restrict Warden to students of their own hostel
+        // Preserve MAIN's warden gender-based access restriction.
         let visibleGrievances = studentGrievances;
+
         if (req.wardenAllowedGender) {
             const students = await readCSV(studentsCsv);
-            const allowed = req.wardenAllowedGender.toLowerCase();
-            const allowedIds = new Set();
-            students.forEach(s => {
-                if (clean(s.gender).toLowerCase() === allowed) {
-                    [s.admission_no, s.roll_no].forEach(v => {
-                        if (clean(v)) allowedIds.add(clean(v).toLowerCase());
-                    });
+            const allowedGender = clean(
+                req.wardenAllowedGender
+            ).toLowerCase();
+
+            const allowedRollNumbers = new Set();
+
+            students.forEach(student => {
+                if (
+                    clean(student.gender).toLowerCase() === allowedGender
+                ) {
+                    const rollNumber = clean(student.roll_no).toLowerCase();
+
+                    if (rollNumber) {
+                        allowedRollNumbers.add(rollNumber);
+                    }
                 }
             });
-            visibleGrievances = studentGrievances.filter(g =>
-                allowedIds.has(clean(g.submitted_by_id).toLowerCase())
+
+            visibleGrievances = studentGrievances.filter(grievance =>
+                allowedRollNumbers.has(
+                    clean(grievance.submitted_by_id).toLowerCase()
+                )
             );
         }
 
@@ -229,58 +330,70 @@ async function updateGrievanceStatus(req, res) {
             });
         }
 
-        const grievances = await readCSV(GRIEVANCES_CSV);
+        return await withLock(GRIEVANCES_CSV, async () => {
+            const grievances = await readCSV(GRIEVANCES_CSV);
 
-        const index = grievances.findIndex(item =>
-            clean(item.grievance_id) === grievanceId
-        );
-
-        if (index === -1) {
-            return res.status(404).json({
-                success: false,
-                message: "Grievance not found."
-            });
-        }
-
-        const grievance = grievances[index];
-
-        const submittedById = clean(
-            grievance.submitted_by_id
-        ).toUpperCase();
-
-                // The student must belong to this Warden's hostel
-        if (req.wardenAllowedGender) {
-            const students = await readCSV(studentsCsv);
-            const student = students.find(s =>
-                clean(s.admission_no).toLowerCase() === submittedById.toLowerCase() ||
-                clean(s.roll_no).toLowerCase() === submittedById.toLowerCase()
+            const index = grievances.findIndex(item =>
+                clean(item.grievance_id) === grievanceId
             );
-            if (!student || clean(student.gender).toLowerCase() !== req.wardenAllowedGender.toLowerCase()) {
-                return res.status(403).json({
+
+            if (index === -1) {
+                return res.status(404).json({
                     success: false,
-                    message: "This grievance does not belong to your hostel."
+                    message: "Grievance not found."
                 });
             }
-        }
 
-        grievances[index].status = newStatus;
+            const grievance = grievances[index];
 
-       await writeCSV(
-    GRIEVANCES_CSV,
-    grievanceHeaders,
-    grievances
-);
-        await createNotification({
-            title: "Grievance Status Updated",
-            text: `Your grievance ${grievanceId} is now ${newStatus}.`,
-            roll: grievance.submitted_by_id,
-            audience: "student"
-        });
+            if (grievanceRole(grievance) !== "student") {
+                return res.status(403).json({
+                    success: false,
+                    message: "This is not a student grievance."
+                });
+            }
 
-        return res.status(200).json({
-            success: true,
-            message: "Grievance status updated successfully.",
-            grievance: grievances[index]
+            // Preserve MAIN's warden gender authorization.
+            if (req.wardenAllowedGender) {
+                const students = await readCSV(studentsCsv);
+
+                const student = students.find(item =>
+                    clean(item.roll_no).toLowerCase() ===
+                    clean(grievance.submitted_by_id).toLowerCase()
+                );
+
+                if (
+                    !student ||
+                    clean(student.gender).toLowerCase() !==
+                    clean(req.wardenAllowedGender).toLowerCase()
+                ) {
+                    return res.status(403).json({
+                        success: false,
+                        message: "This grievance does not belong to your hostel."
+                    });
+                }
+            }
+
+            grievances[index].status = newStatus;
+
+            await writeCSV(
+                GRIEVANCES_CSV,
+                grievanceHeaders,
+                grievances
+            );
+
+            await createNotification({
+                title: "Grievance Status Updated",
+                text: `Your grievance ${grievanceId} is now ${newStatus}.`,
+                roll: grievance.submitted_by_id,
+                audience: "student"
+            });
+
+            return res.status(200).json({
+                success: true,
+                message: "Grievance status updated successfully.",
+                grievance: grievances[index]
+            });
         });
 
     } catch (error) {
@@ -360,11 +473,9 @@ async function submitWardenGrievance(req, res) {
             status: "Pending"
         };
 
-        await appendCSV(
-    GRIEVANCES_CSV,
-    grievanceHeaders,
-    grievance
-);
+        await withLock(GRIEVANCES_CSV, () =>
+            appendCSV(GRIEVANCES_CSV, grievanceHeaders, grievance)
+        );
 
         await createNotification({
             title: "New Warden Inspection Grievance",
@@ -388,8 +499,8 @@ async function submitWardenGrievance(req, res) {
     }
 }
 
-//======================================================
-// ADMIN: VIEW ALL GRIEVANCES (STUDENTS + WARDENS)
+// ======================================================
+// ADMIN: VIEW ALL GRIEVANCES
 // GET /api/admin-management/grievances
 // ======================================================
 
@@ -397,7 +508,6 @@ async function getAdminGrievances(req, res) {
     try {
         const grievances = await readCSV(GRIEVANCES_CSV);
 
-        // Admin must see BOTH student and warden records.
         grievances.sort((a, b) =>
             clean(b.submitted_at).localeCompare(
                 clean(a.submitted_at)
@@ -419,7 +529,6 @@ async function getAdminGrievances(req, res) {
     }
 }
 
-
 // ======================================================
 // ADMIN: UPDATE ANY GRIEVANCE STATUS
 // PATCH /api/admin-management/grievances/:grievance_id
@@ -437,47 +546,60 @@ async function adminUpdateGrievanceStatus(req, res) {
             });
         }
 
-        const grievances = await readCSV(GRIEVANCES_CSV);
+        return await withLock(GRIEVANCES_CSV, async () => {
+            const grievances = await readCSV(GRIEVANCES_CSV);
 
-        const index = grievances.findIndex(item =>
-            clean(item.grievance_id) === grievanceId
-        );
+            const index = grievances.findIndex(item =>
+                clean(item.grievance_id) === grievanceId
+            );
 
-        if (index === -1) {
-            return res.status(404).json({
-                success: false,
-                message: "Grievance not found."
+            if (index === -1) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Grievance not found."
+                });
+            }
+
+            const grievance = grievances[index];
+            const role = grievanceRole(grievance);
+
+            if (
+                role === "warden" &&
+                !clean(grievance.submitted_by_id)
+            ) {
+                return res.status(409).json({
+                    success: false,
+                    message: "The Warden grievance has no submitting Warden ID."
+                });
+            }
+
+            grievances[index].status = newStatus;
+
+            await writeCSV(
+                GRIEVANCES_CSV,
+                grievanceHeaders,
+                grievances
+            );
+
+            if (role === "warden") {
+                await createWardenStatusNotification(
+                    grievance,
+                    newStatus
+                );
+            } else if (role === "student") {
+                await createNotification({
+                    title: "Grievance Status Updated",
+                    text: `Your grievance ${grievanceId} is now ${newStatus}.`,
+                    roll: grievance.submitted_by_id,
+                    audience: "student"
+                });
+            }
+
+            return res.status(200).json({
+                success: true,
+                message: "Grievance status updated successfully.",
+                grievance: grievances[index]
             });
-        }
-
-        grievances[index].status = newStatus;
-
-        await writeCSV(
-            GRIEVANCES_CSV,
-            grievanceHeaders,
-            grievances
-        );
-
-        const grievance = grievances[index];
-
-        // Notify student when a student grievance is updated.
-        const submittedById = clean(
-            grievance.submitted_by_id
-        ).toUpperCase();
-
-        if (submittedById && !submittedById.startsWith("WRD")) {
-            await createNotification({
-                title: "Grievance Status Updated",
-                text: `Your grievance ${grievanceId} is now ${newStatus}.`,
-                roll: grievance.submitted_by_id,
-                audience: "student"
-            });
-        }
-
-        return res.status(200).json({
-            success: true,
-            message: "Grievance status updated successfully.",
-            grievance
         });
 
     } catch (error) {
@@ -489,7 +611,6 @@ async function adminUpdateGrievanceStatus(req, res) {
         });
     }
 }
-
 
 // ======================================================
 // EXPORTS

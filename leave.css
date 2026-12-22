@@ -1,0 +1,171 @@
+.leave-page {
+    background: #dbeafe;
+    color: #172554;
+}
+
+.leave-page .main-content {
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 18px 14px 30px;
+    background: #dbeafe;
+}
+
+.leave-page .welcome {
+    padding: 18px;
+    margin-bottom: 14px;
+    border: 1px solid #dbe7fb;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(30, 58, 138, 0.08);
+}
+
+.leave-page .welcome h2 {
+    margin: 2px 0 4px;
+    color: #1e3a8a;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.leave-page .welcome p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.leave-page .leave-card {
+    width: 100%;
+    margin: 0 0 18px;
+    padding: 18px;
+    text-align: left;
+    border: 1px solid #dbe7fb;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(30, 58, 138, 0.1);
+    cursor: default;
+    transition: none;
+}
+
+.leave-page .leave-card:hover {
+    transform: none;
+    box-shadow: 0 12px 32px rgba(30, 58, 138, 0.1);
+}
+
+.leave-page .leave-card > .welcome {
+    padding: 0 0 14px;
+    margin-bottom: 16px;
+    border: 0;
+    border-bottom: 1px solid #e8eef8;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.leave-page .leave-card > .welcome h2 {
+    font-size: 19px;
+    font-weight: 600;
+}
+
+.leave-page .leave-card > label,
+.leave-page .form-group > label {
+    display: block;
+    margin-bottom: 6px;
+    color: #111827;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.leave-page .textbox {
+    height: 46px;
+    margin: 0 0 14px;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #fff;
+    color: #172554;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.leave-page textarea.textbox {
+    height: auto;
+    min-height: 112px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.leave-page .textbox:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.leave-page .textbox:disabled {
+    background: #f1f5f9;
+    color: #64748b;
+    cursor: not-allowed;
+}
+
+.leave-page .form-group {
+    margin-bottom: 4px;
+}
+
+.leave-page .form-group input[type="file"] {
+    width: 100%;
+    padding: 10px;
+    border: 1px dashed #93b4f3;
+    border-radius: 9px;
+    background: #f8fbff;
+    color: #334155;
+    font-size: 14px;
+}
+
+.leave-page button {
+    min-height: 46px;
+    padding: 0 20px;
+    border-radius: 9px;
+    background: #2563eb;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.leave-page button:hover {
+    background: #1d4ed8;
+}
+
+.leave-page button:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.leave-page .form-help {
+    margin: 12px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.leave-page .back-to-dashboard {
+    display: block;
+    margin: 0;
+    text-align: center;
+    font-size: 14px;
+}
+
+@media (max-width: 600px) {
+    .leave-page .main-content {
+        padding: 10px 8px 22px;
+    }
+
+    .leave-page .welcome,
+    .leave-page .leave-card {
+        padding: 15px;
+    }
+
+    .leave-page .leave-card {
+        margin-bottom: 12px;
+    }
+
+    .leave-page button {
+        width: 100%;
+    }
+}

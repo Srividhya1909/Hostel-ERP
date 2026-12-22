@@ -1,4 +1,5 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1797886491590,admin,LOGIN,admin,admin,Admin login,2026-12-21T20:54:51.590Z
 AUD-1797864194488,admin,LOGIN,admin,admin,Admin login,2026-12-21T14:43:14.488Z
 AUD-1797863411655,admin,LOGIN,admin,admin,Admin login,2026-12-21T14:30:11.655Z
 AUD-1797861495533,admin,LOGIN,admin,admin,Admin login,2026-12-21T13:58:15.533Z

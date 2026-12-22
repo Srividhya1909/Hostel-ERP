@@ -1,90 +1,955 @@
+const crypto = require("crypto");
+const fs = require("fs");
 const path = require("path");
+
 const { readCSV, writeCSV } = require("../services/csvService");
+
 const {
     roomHeaders,
     studentHeaders,
     notificationHeaders,
-   roomRemovalHeaders,
-   ROOM_REMOVALS_CSV,
-   vacatedStudentHeaders,
-   VACATED_STUDENTS_CSV
+    leaveHeaders,
+    outpassHeaders,
+    movementHeaders,
+    qrTokenHeaders,
+    roomRemovalHeaders,
+    roomTransferHeaders,
+    vacatedStudentHeaders,
+    STUDENTS_CSV,
+    REGISTRATIONS_CSV,
+    LEAVE_CSV,
+    OUTPASS_CSV,
+    ROOMS_CSV,
+    NOTIFICATIONS_CSV,
+    MOVEMENTS_CSV,
+    QR_TOKENS_CSV,
+    ROOM_REMOVALS_CSV,
+    ROOM_TRANSFERS_CSV,
+    VACATED_STUDENTS_CSV
 } = require("../services/dbInit");
+
 const { sendStudentApprovalEmail } = require("../services/emailService");
 const { withLock } = require("../services/asyncLock");
 
-const roomsCsv = path.join(__dirname, "../database/rooms.csv");
-const studentsCsv = path.join(__dirname, "../database/students.csv");
-const registrationsCsv = path.join(__dirname, "../database/registrations.csv");
-const notificationsCsv = path.join(__dirname, "../database/notifications.csv");
+// --------------------------------------------------
+// DATABASE PATHS
+// --------------------------------------------------
+
+const roomsCsv = ROOMS_CSV;
+const studentsCsv = STUDENTS_CSV;
+const registrationsCsv = REGISTRATIONS_CSV;
+const notificationsCsv = NOTIFICATIONS_CSV;
+const leaveCsv = LEAVE_CSV;
+const outpassCsv = OUTPASS_CSV;
+const movementsCsv = MOVEMENTS_CSV;
+const qrTokensCsv = QR_TOKENS_CSV;
 const vacatedStudentsCsv = VACATED_STUDENTS_CSV;
+const roomTransfersCsv = ROOM_TRANSFERS_CSV;
+const databaseDir = path.dirname(STUDENTS_CSV);
+
+const studentPasswordResetsJson = path.join(
+    databaseDir,
+    "student_password_resets.json"
+);
+
+const studentUploadsDir = path.resolve(
+    databaseDir,
+    "..",
+    "uploads",
+    "students"
+);
+
+const proofUploadsDir = path.resolve(
+    databaseDir,
+    "..",
+    "uploads",
+    "proofs"
+);
+
+// --------------------------------------------------
+// COMMON HELPERS
+// --------------------------------------------------
+
+function normalizedIdentity(value) {
+    return String(value || "").trim().toLowerCase();
+}
+
+function csvHeadersFor(records, fallbackHeaders) {
+    const fields = new Set(
+        fallbackHeaders.map(header => header.id)
+    );
+
+    records.forEach(record => {
+        Object.keys(record).forEach(field => fields.add(field));
+    });
+
+    return [...fields].map(field => ({
+        id: field,
+        title: field
+    }));
+}
+
+function matchesStudentIdentity(record, identities, fields) {
+    return fields.some(field => {
+        const value = normalizedIdentity(record[field]);
+        return value && identities.has(value);
+    });
+}
 
 function getExpectedRoomBlock(gender) {
-    const normalizedGender = String(gender || "").trim().toLowerCase();
+    const normalizedGender = String(gender || "")
+        .trim()
+        .toLowerCase();
+
     if (normalizedGender === "male") return "A";
     if (normalizedGender === "female") return "B";
+
     return "";
 }
 
-function validateStudentRoomBlock(student, room, operation = "allocated") {
-    const gender = String(student.gender || "").trim().toLowerCase();
+function validateStudentRoomBlock(
+    student,
+    room,
+    operation = "allocated"
+) {
+    const gender = String(student.gender || "")
+        .trim()
+        .toLowerCase();
+
     const expectedBlock = getExpectedRoomBlock(gender);
+
     if (!expectedBlock) {
         return "Student gender is missing or invalid; room allocation requires Male or Female.";
     }
 
-    const roomBlock = String(room.block || "").trim().toUpperCase();
+    const roomBlock = String(room.block || "")
+        .trim()
+        .toUpperCase();
+
     if (!roomBlock) {
         return "The selected room does not have a valid block in the room database.";
     }
+
     if (roomBlock !== expectedBlock) {
         const genderLabel = gender === "male" ? "Male" : "Female";
+
         if (operation === "transferred") {
             return `${genderLabel} students can only be transferred within Block ${expectedBlock}.`;
         }
+
         return `${genderLabel} students can only be allocated to Block ${expectedBlock} rooms.`;
     }
+
     return "";
 }
 
-// Atomic student sync helper
+function checkWardenStudentAccess(req, student) {
+    if (!req.wardenAllowedGender) {
+        return true;
+    }
+
+    return (
+        String(student.gender || "").trim().toLowerCase() ===
+        String(req.wardenAllowedGender).trim().toLowerCase()
+    );
+}
+
+// --------------------------------------------------
+// STUDENT AND REGISTRATION SYNC
+// --------------------------------------------------
+
 async function updateStudentsAtomically(studentsList) {
-    await writeCSV(studentsCsv, studentHeaders, studentsList);
+    await writeCSV(
+        studentsCsv,
+        studentHeaders,
+        studentsList
+    );
+
     try {
-        await writeCSV(registrationsCsv, studentHeaders, studentsList);
-    } catch (e) {
-        console.warn("Could not sync registrations.csv:", e.message);
+        await writeCSV(
+            registrationsCsv,
+            studentHeaders,
+            studentsList
+        );
+    } catch (error) {
+        console.warn(
+            "Could not sync registrations.csv:",
+            error.message
+        );
     }
 }
 
-// Helper to compute live room details from students and rooms CSV
-async function getLiveRooms() {
-    let rooms = await readCSV(roomsCsv);
-    const students = await readCSV(studentsCsv);
+// --------------------------------------------------
+// ROOM RECORD BUILDER
+// --------------------------------------------------
 
-    // An empty rooms CSV is a valid state after an Admin deletes the final room/block.
-    // Never recreate the default room inventory automatically.
-    if (!rooms || rooms.length === 0) {
-        return { liveRooms: [], students, rooms: [] };
+function buildRoomRecords(rooms, students) {
+    return rooms.map(room => {
+        const occupants = students.filter(student =>
+            String(student.status || "").trim().toLowerCase() === "approved" &&
+            String(student.room_no || "").trim().toUpperCase() ===
+                String(room.room_id || "").trim().toUpperCase()
+        );
+
+        const capacity = parseInt(room.capacity || "4", 10);
+        const occupied = occupants.length;
+
+        const maintenance =
+            String(room.maintenance || "").toLowerCase() === "true";
+
+        const status = maintenance
+            ? "Maintenance"
+            : occupied >= capacity
+                ? "Full"
+                : occupied > 0
+                    ? "Partially Filled"
+                    : "Available";
+
+        return {
+            ...room,
+            capacity: String(capacity),
+            occupied: String(occupied),
+            status,
+            maintenance: String(maintenance),
+            occupants: occupants
+                .map(student => student.roll_no || student.admission_no)
+                .join(";")
+        };
+    });
+}
+
+// --------------------------------------------------
+// SAFE UPLOAD FILE HELPERS
+// --------------------------------------------------
+
+function getSafeUploadPath(value, directory) {
+    const filename = String(value || "").trim();
+
+    if (
+        !filename ||
+        filename === "." ||
+        filename === ".." ||
+        path.basename(filename) !== filename
+    ) {
+        return null;
     }
 
-    // Only students who are Approved with a valid room count as actively occupying a bed
-    const approvedWithRoom = students.filter(s =>
-        String(s.status || "").trim().toLowerCase() === "approved" &&
-        s.room_no &&
-        String(s.room_no).trim() !== "" &&
-        String(s.room_no).trim().toLowerCase() !== "not allocated"
+    return path.join(directory, filename);
+}
+
+function fileChange(filePath, writeTemp) {
+    return {
+        filePath,
+        writeTemp
+    };
+}
+
+// --------------------------------------------------
+// PERMANENT STUDENT REMOVAL TRANSACTION
+// --------------------------------------------------
+
+async function applyStudentRemovalTransaction(changes, uploadPaths) {
+    const transactionId =
+        `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+    const staged = [];
+    const committed = [];
+    const deletedUploads = [];
+    const rollbackErrors = [];
+
+    try {
+        // Prepare all replacement files before changing original files.
+        for (const change of changes) {
+            const temporaryPath =
+                `${change.filePath}.${transactionId}.tmp`;
+
+            const exists = fs.existsSync(change.filePath);
+
+            const original = exists
+                ? await fs.promises.readFile(change.filePath)
+                : null;
+
+            staged.push({
+                ...change,
+                temporaryPath,
+                exists,
+                original
+            });
+
+            await change.writeTemp(temporaryPath);
+        }
+
+        // Commit database changes.
+        for (const item of staged) {
+            await fs.promises.rename(
+                item.temporaryPath,
+                item.filePath
+            );
+
+            committed.push(item);
+        }
+
+        // Delete uploaded files only after database changes succeed.
+        for (const uploadPath of uploadPaths) {
+            try {
+                const original = await fs.promises.readFile(uploadPath);
+
+                await fs.promises.unlink(uploadPath);
+
+                deletedUploads.push({
+                    uploadPath,
+                    original
+                });
+            } catch (error) {
+                if (error.code !== "ENOENT") {
+                    throw error;
+                }
+            }
+        }
+    } catch (error) {
+        // Restore uploads already deleted.
+        for (const deleted of deletedUploads.reverse()) {
+            try {
+                await fs.promises.writeFile(
+                    deleted.uploadPath,
+                    deleted.original
+                );
+            } catch (rollbackError) {
+                rollbackErrors.push(rollbackError);
+            }
+        }
+
+        // Restore database files already committed.
+        for (const item of committed.reverse()) {
+            try {
+                if (item.exists) {
+                    await fs.promises.writeFile(
+                        item.filePath,
+                        item.original
+                    );
+                } else {
+                    await fs.promises.unlink(item.filePath).catch(
+                        unlinkError => {
+                            if (unlinkError.code !== "ENOENT") {
+                                throw unlinkError;
+                            }
+                        }
+                    );
+                }
+            } catch (rollbackError) {
+                rollbackErrors.push(rollbackError);
+            }
+        }
+
+        if (rollbackErrors.length) {
+            error.rollbackErrors = rollbackErrors;
+
+            console.error(
+                "Student removal rollback errors:",
+                rollbackErrors
+            );
+        }
+
+        throw error;
+    } finally {
+        // Remove temporary files.
+        for (const item of staged) {
+            await fs.promises.unlink(item.temporaryPath).catch(
+                cleanupError => {
+                    if (cleanupError.code !== "ENOENT") {
+                        console.error(
+                            "Could not remove temporary file:",
+                            cleanupError
+                        );
+                    }
+                }
+            );
+        }
+    }
+}
+
+// --------------------------------------------------
+// PERMANENT REMOVE STUDENT ACCOUNT
+// --------------------------------------------------
+
+async function removeStudentAccount(
+    studentIdentifier,
+    roomIdentifier,
+    removedBy,
+    reason,
+    removedById,
+    allowedGender = ""
+) {
+    return withLock("room-allocation-cancel", () =>
+        withLock("student-password-reset-store", async () => {
+            const studentId = normalizedIdentity(studentIdentifier);
+
+            const targetRoom = String(roomIdentifier || "")
+                .trim()
+                .toUpperCase();
+
+            const removalReason = String(reason || "").trim();
+
+            if (!studentId || !targetRoom) {
+                const error = new Error(
+                    "Student ID and Room Number are required."
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            if (!removalReason) {
+                const error = new Error(
+                    "A reason for permanent removal is required."
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const [
+                students,
+                registrations,
+                rooms,
+                leaves,
+                outpasses,
+                notifications,
+                movements,
+                qrTokens,
+                removalHistory
+            ] = await Promise.all([
+                readCSV(studentsCsv),
+                readCSV(registrationsCsv),
+                readCSV(roomsCsv),
+                readCSV(leaveCsv),
+                readCSV(outpassCsv),
+                readCSV(notificationsCsv),
+                readCSV(movementsCsv),
+                readCSV(qrTokensCsv),
+                readCSV(ROOM_REMOVALS_CSV)
+            ]);
+
+            // Find the student.
+            const matchingStudents = students.filter(student =>
+                normalizedIdentity(student.admission_no) === studentId ||
+                normalizedIdentity(student.roll_no) === studentId
+            );
+
+            if (matchingStudents.length === 0) {
+                const error = new Error("Student not found.");
+                error.statusCode = 404;
+                throw error;
+            }
+
+            if (matchingStudents.length !== 1) {
+                const error = new Error(
+                    "Student ID matches multiple records; no data was removed."
+                );
+                error.statusCode = 409;
+                throw error;
+            }
+
+            const student = matchingStudents[0];
+
+            // Prevent removal of another hostel's student.
+            if (
+                allowedGender &&
+                normalizedIdentity(student.gender) !== normalizedIdentity(allowedGender)
+            ) {
+                const error = new Error(
+                    "You can only manage students assigned to your hostel."
+                );
+                error.statusCode = 403;
+                throw error;
+            }
+
+            // Check identity uniqueness.
+            const identities = new Set(
+                [
+                    student.admission_no,
+                    student.roll_no,
+                    student.email
+                ]
+                    .map(normalizedIdentity)
+                    .filter(Boolean)
+            );
+
+            const conflictingStudent = students.find(record =>
+                record !== student &&
+                matchesStudentIdentity(
+                    record,
+                    identities,
+                    ["admission_no", "roll_no", "email"]
+                )
+            );
+
+            if (conflictingStudent) {
+                const error = new Error(
+                    "Student identifiers are not unique; no data was removed."
+                );
+                error.statusCode = 409;
+                throw error;
+            }
+
+            const currentRoom = String(student.room_no || "")
+                .trim()
+                .toUpperCase();
+
+            if (
+                String(student.status || "").trim().toLowerCase() !== "approved" ||
+                !currentRoom ||
+                currentRoom === "NOT ALLOCATED" ||
+                currentRoom !== targetRoom
+            ) {
+                const error = new Error(
+                    "Student is not currently allocated to this room."
+                );
+                error.statusCode = 409;
+                throw error;
+            }
+
+            if (
+                !rooms.some(room =>
+                    String(room.room_id || "").trim().toUpperCase() === targetRoom
+                )
+            ) {
+                const error = new Error("Room not found.");
+                error.statusCode = 404;
+                throw error;
+            }
+
+            // Match all student-related application records.
+            const requestIdentityFields = [
+                "student_id",
+                "admission_no",
+                "roll_no",
+                "email"
+            ];
+
+            const deletedLeaves = leaves.filter(record =>
+                matchesStudentIdentity(
+                    record,
+                    identities,
+                    requestIdentityFields
+                )
+            );
+
+            const deletedOutpasses = outpasses.filter(record =>
+                matchesStudentIdentity(
+                    record,
+                    identities,
+                    requestIdentityFields
+                )
+            );
+
+            const deletedRequestIds = new Set(
+                [...deletedLeaves, ...deletedOutpasses]
+                    .map(record => normalizedIdentity(record.id))
+                    .filter(Boolean)
+            );
+
+            // Remove this student's movement history.
+            const nextMovements = movements.filter(record =>
+                !matchesStudentIdentity(
+                    record,
+                    identities,
+                    [
+                        "student_id",
+                        "roll_no",
+                        "admission_no",
+                        "email"
+                    ]
+                )
+            );
+
+            const studentMovements = movements.filter(record =>
+                matchesStudentIdentity(
+                    record,
+                    identities,
+                    [
+                        "student_id",
+                        "roll_no",
+                        "admission_no",
+                        "email"
+                    ]
+                )
+            );
+
+            const movementIds = new Set(
+                studentMovements
+                    .map(record => normalizedIdentity(record.movement_id))
+                    .filter(Boolean)
+            );
+
+            // Remove student-specific notifications.
+            const nextNotifications = notifications.filter(record =>
+                !matchesStudentIdentity(
+                    record,
+                    identities,
+                    [
+                        "roll",
+                        "student_id",
+                        "admission_no",
+                        "email"
+                    ]
+                )
+            );
+
+            // Remove student QR tokens and tokens linked to deleted applications.
+            const nextQrTokens = qrTokens.filter(record =>
+                !matchesStudentIdentity(
+                    record,
+                    identities,
+                    [
+                        "student_id",
+                        "roll_no",
+                        "admission_no",
+                        "email"
+                    ]
+                ) &&
+                !deletedRequestIds.has(
+                    normalizedIdentity(record.request_id)
+                ) &&
+                !movementIds.has(
+                    normalizedIdentity(record.movement_id)
+                )
+            );
+
+            // Remove the student from both account databases.
+            const nextStudents = students.filter(record =>
+                record !== student
+            );
+
+            const nextRegistrations = registrations.filter(record =>
+                !matchesStudentIdentity(
+                    record,
+                    identities,
+                    [
+                        "admission_no",
+                        "roll_no",
+                        "email"
+                    ]
+                )
+            );
+
+            // Recalculate room occupancy without recreating empty inventory.
+            const nextRooms = buildRoomRecords(
+                rooms,
+                nextStudents
+            );
+
+            const removedAt = new Date().toISOString();
+            // Keep a minimal audit record of the permanent removal.
+// Do not retain the removed student's personal identifiers.
+const removalMovement = {
+    movement_id: `REM-${crypto.randomUUID()}`,
+    student_id: "",
+    roll_no: "",
+    name: "",
+    room_no: targetRoom,
+    request_id: "",
+    request_type: "REMOVAL",
+    token_no: "",
+    status: "Removed",
+    expected_return: "",
+    out_date: "",
+    out_time: "",
+    in_time: "",
+    gatekeeper_out_id: "",
+    gatekeeper_out_name: "",
+    gatekeeper_in_id: "",
+    gatekeeper_in_name: "",
+    created_at: removedAt,
+    updated_at: removedAt
+};
+
+            // Keep a minimal permanent-removal audit record.
+            // Do not retain the student's personal name or identifiers here.
+            const nextRemovalId = removalHistory.reduce(
+                (max, record) =>
+                    Math.max(
+                        max,
+                        parseInt(record.removal_id || "0", 10) || 0
+                    ),
+                0
+            ) + 1;
+
+            const nextRemovalHistory = [
+                {
+                    removal_id: String(nextRemovalId),
+                    student_id: "",
+                    roll_no: "",
+                    student_name: "",
+                    room_no: targetRoom,
+                    block: targetRoom[0] || "",
+                    reason: removalReason,
+                    removed_by_id: removedById,
+                    removed_by_name: removedBy,
+                    removed_at: removedAt,
+                    status: "Account Removed"
+                },
+                ...removalHistory
+            ];
+
+            // Read password reset records.
+            const passwordResetRecords =
+                fs.existsSync(studentPasswordResetsJson)
+                    ? JSON.parse(
+                        await fs.promises.readFile(
+                            studentPasswordResetsJson,
+                            "utf8"
+                        )
+                    )
+                    : [];
+
+            if (!Array.isArray(passwordResetRecords)) {
+                throw new Error(
+                    "Student password reset store must contain an array."
+                );
+            }
+
+            const nextPasswordResetRecords =
+                passwordResetRecords.filter(record =>
+                    normalizedIdentity(record.email) !==
+                    normalizedIdentity(student.email)
+                );
+
+            // Determine which uploads are still referenced by other records.
+            const remainingStudentUploads = [
+                ...nextStudents.flatMap(record => [
+                    record.id_proof,
+                    record.passport_photo
+                ]),
+                ...nextRegistrations.flatMap(record => [
+                    record.id_proof,
+                    record.passport_photo
+                ])
+            ];
+
+            const remainingRequestProofs = [
+                ...leaves.filter(record => !deletedLeaves.includes(record)),
+                ...outpasses.filter(record => !deletedOutpasses.includes(record))
+            ].map(record => record.proof);
+
+            const retainedStudentUploads = new Set(
+                remainingStudentUploads
+                    .map(value => String(value || "").trim())
+                    .filter(Boolean)
+            );
+
+            const retainedRequestProofs = new Set(
+                remainingRequestProofs
+                    .map(value => String(value || "").trim())
+                    .filter(Boolean)
+            );
+
+            const uploadPaths = new Set();
+
+            for (const value of [
+                student.id_proof,
+                student.passport_photo
+            ]) {
+                if (
+                    !retainedStudentUploads.has(
+                        String(value || "").trim()
+                    )
+                ) {
+                    const uploadPath = getSafeUploadPath(
+                        value,
+                        studentUploadsDir
+                    );
+
+                    if (uploadPath) {
+                        uploadPaths.add(uploadPath);
+                    }
+                }
+            }
+
+            for (const record of [
+                ...deletedLeaves,
+                ...deletedOutpasses
+            ]) {
+                if (
+                    !retainedRequestProofs.has(
+                        String(record.proof || "").trim()
+                    )
+                ) {
+                    const uploadPath = getSafeUploadPath(
+                        record.proof,
+                        proofUploadsDir
+                    );
+
+                    if (uploadPath) {
+                        uploadPaths.add(uploadPath);
+                    }
+                }
+            }
+
+            // Prepare database changes.
+            const changes = [
+                fileChange(studentsCsv, temporaryPath =>
+                    writeCSV(
+                        temporaryPath,
+                        csvHeadersFor(students, studentHeaders),
+                        nextStudents
+                    )
+                ),
+
+                fileChange(registrationsCsv, temporaryPath =>
+                    writeCSV(
+                        temporaryPath,
+                        csvHeadersFor(registrations, studentHeaders),
+                        nextRegistrations
+                    )
+                ),
+
+                fileChange(roomsCsv, temporaryPath =>
+                    writeCSV(
+                        temporaryPath,
+                        csvHeadersFor(rooms, roomHeaders),
+                        nextRooms
+                    )
+                )
+            ];
+
+            if (fs.existsSync(leaveCsv)) {
+                changes.push(
+                    fileChange(leaveCsv, temporaryPath =>
+                        writeCSV(
+                            temporaryPath,
+                            csvHeadersFor(leaves, leaveHeaders),
+                            leaves.filter(record => !deletedLeaves.includes(record))
+                        )
+                    )
+                );
+            }
+
+            if (fs.existsSync(outpassCsv)) {
+                changes.push(
+                    fileChange(outpassCsv, temporaryPath =>
+                        writeCSV(
+                            temporaryPath,
+                            csvHeadersFor(outpasses, outpassHeaders),
+                            outpasses.filter(record => !deletedOutpasses.includes(record))
+                        )
+                    )
+                );
+            }
+
+            if (fs.existsSync(movementsCsv)) {
+                changes.push(
+                    fileChange(movementsCsv, temporaryPath =>
+                        writeCSV(
+                            temporaryPath,
+                            csvHeadersFor(movements, movementHeaders),
+                            [removalMovement, ...nextMovements]
+                        )
+                    )
+                );
+            }
+
+            if (fs.existsSync(notificationsCsv)) {
+                changes.push(
+                    fileChange(notificationsCsv, temporaryPath =>
+                        writeCSV(
+                            temporaryPath,
+                            csvHeadersFor(notifications, notificationHeaders),
+                            nextNotifications
+                        )
+                    )
+                );
+            }
+
+            if (fs.existsSync(qrTokensCsv)) {
+                changes.push(
+                    fileChange(qrTokensCsv, temporaryPath =>
+                        writeCSV(
+                            temporaryPath,
+                            csvHeadersFor(qrTokens, qrTokenHeaders),
+                            nextQrTokens
+                        )
+                    )
+                );
+            }
+
+            changes.push(
+                fileChange(ROOM_REMOVALS_CSV, temporaryPath =>
+                    writeCSV(
+                        temporaryPath,
+                        csvHeadersFor(removalHistory, roomRemovalHeaders),
+                        nextRemovalHistory
+                    )
+                )
+            );
+
+            if (fs.existsSync(studentPasswordResetsJson)) {
+                changes.push(
+                    fileChange(studentPasswordResetsJson, temporaryPath =>
+                        fs.promises.writeFile(
+                            temporaryPath,
+                            JSON.stringify(
+                                nextPasswordResetRecords,
+                                null,
+                                2
+                            ),
+                            "utf8"
+                        )
+                    )
+                );
+            }
+
+            // Apply all changes with rollback support.
+            await applyStudentRemovalTransaction(
+                changes,
+                [...uploadPaths]
+            );
+
+            return {
+                room: targetRoom,
+                removedAt
+            };
+        })
+    );
+}
+
+// --------------------------------------------------
+// LIVE ROOM DETAILS
+// --------------------------------------------------
+
+async function getLiveRooms() {
+    const rooms = await readCSV(roomsCsv);
+    const students = await readCSV(studentsCsv);
+
+    // An empty rooms CSV is valid.
+    // Never recreate default room inventory automatically.
+    if (!rooms || rooms.length === 0) {
+        return {
+            liveRooms: [],
+            students,
+            rooms: []
+        };
+    }
+
+    const approvedWithRoom = students.filter(student =>
+        String(student.status || "").trim().toLowerCase() === "approved" &&
+        student.room_no &&
+        String(student.room_no).trim() !== "" &&
+        String(student.room_no).trim().toLowerCase() !== "not allocated"
     );
 
     const liveRooms = rooms.map(room => {
-        const matchingStudents = approvedWithRoom.filter(s =>
-            String(s.room_no || "").trim().toUpperCase() === String(room.room_id || "").trim().toUpperCase()
+        const matchingStudents = approvedWithRoom.filter(student =>
+            String(student.room_no || "").trim().toUpperCase() ===
+            String(room.room_id || "").trim().toUpperCase()
         );
 
         const occupiedCount = matchingStudents.length;
-        const capacity = parseInt(room.capacity || 4, 10);
-        const isMaintenance = String(room.maintenance || "").toLowerCase() === "true";
+        const capacity = parseInt(room.capacity || "4", 10);
+
+        const isMaintenance =
+            String(room.maintenance || "").toLowerCase() === "true";
 
         let status = "Available";
+
         if (isMaintenance) {
             status = "Maintenance";
         } else if (occupiedCount >= capacity) {
@@ -93,32 +958,44 @@ async function getLiveRooms() {
             status = "Partially Filled";
         }
 
-        const occupantsDetails = matchingStudents.map((s, idx) => ({
-            id: s.roll_no || "" ,
-            roll: s.roll_no || "",
-            name: s.full_name || "",
-            dept: s.department || "",
-            year: s.year || "",
-            phone: s.phone_no || "",
-            bed: idx + 1
-        }));
+        const occupantsDetails = matchingStudents.map(
+            (student, index) => ({
+                id: student.admission_no || student.roll_no || "",
+                roll: student.roll_no || student.admission_no || "",
+                admissionNo: student.admission_no || "",
+                name: student.full_name || "",
+                dept: student.department || "",
+                year: student.year || "",
+                phone: student.phone_no || "",
+                bed: index + 1
+            })
+        );
 
         return {
             id: room.room_id,
             room_id: room.room_id,
             block: room.block || "",
             floor: room.floor || "",
-            capacity: capacity,
+            capacity,
             occupied: occupiedCount,
             available: Math.max(0, capacity - occupiedCount),
-            status: status,
+            status,
             maintenance: isMaintenance,
             occupants: occupantsDetails
         };
     });
 
-    return { liveRooms, students, rooms };
+    return {
+        liveRooms,
+        students,
+        rooms
+    };
 }
+
+// --------------------------------------------------
+// ALLOCATION-ONLY CANCELLATION HELPER
+// This does NOT delete the student's account.
+// --------------------------------------------------
 
 async function cancelStudentRoomAllocation(
     studentIdentifier,
@@ -128,51 +1005,81 @@ async function cancelStudentRoomAllocation(
     removedById = ""
 ) {
     return withLock("room-allocation-cancel", async () => {
-        const studentId = String(studentIdentifier || "").trim().toLowerCase();
-        const targetRoom = String(roomIdentifier || "").trim().toUpperCase();
+        const studentId = normalizedIdentity(studentIdentifier);
+
+        const targetRoom = String(roomIdentifier || "")
+            .trim()
+            .toUpperCase();
+
         const removalReason = String(reason || "").trim();
+
         if (!studentId || !targetRoom) {
-            const error = new Error("Student ID and Room Number are required.");
-            error.statusCode = 400;
-            throw error;
-        }
-        if (!removalReason) {
-            const error = new Error("A reason for removal is required.");
+            const error = new Error(
+                "Student ID and Room Number are required."
+            );
             error.statusCode = 400;
             throw error;
         }
 
-        const { liveRooms, students, rooms } = await getLiveRooms();
-        const matchingStudents = students.map((student, index) => ({ student, index })).filter(({ student }) =>
-            String(student.admission_no || "").trim().toLowerCase() === studentId ||
-            String(student.roll_no || "").trim().toLowerCase() === studentId
-        );
+        if (!removalReason) {
+            const error = new Error(
+                "A reason for removal is required."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const {
+            liveRooms,
+            students,
+            rooms
+        } = await getLiveRooms();
+
+        const matchingStudents = students
+            .map((student, index) => ({ student, index }))
+            .filter(({ student }) =>
+                normalizedIdentity(student.admission_no) === studentId ||
+                normalizedIdentity(student.roll_no) === studentId
+            );
 
         if (matchingStudents.length === 0) {
             const error = new Error("Student not found.");
             error.statusCode = 404;
             throw error;
         }
+
         if (matchingStudents.length !== 1) {
-            const error = new Error("Student identifier matches multiple records; no allocation was changed.");
+            const error = new Error(
+                "Student identifier matches multiple records; no allocation was changed."
+            );
             error.statusCode = 409;
             throw error;
         }
 
         const { student, index } = matchingStudents[0];
-        const currentRoom = String(student.room_no || "").trim().toUpperCase();
+
+        const currentRoom = String(student.room_no || "")
+            .trim()
+            .toUpperCase();
+
         if (
             String(student.status || "").trim().toLowerCase() !== "approved" ||
             !currentRoom ||
             currentRoom === "NOT ALLOCATED" ||
             currentRoom !== targetRoom
         ) {
-            const error = new Error("Student is not currently allocated to this room.");
+            const error = new Error(
+                "Student is not currently allocated to this room."
+            );
             error.statusCode = 409;
             throw error;
         }
 
-        if (!liveRooms.some(room => String(room.room_id || "").trim().toUpperCase() === targetRoom)) {
+        if (
+            !liveRooms.some(room =>
+                String(room.room_id || "").trim().toUpperCase() === targetRoom
+            )
+        ) {
             const error = new Error("Room not found.");
             error.statusCode = 404;
             throw error;
@@ -181,13 +1088,24 @@ async function cancelStudentRoomAllocation(
         const previousStudents = students.map(record => ({ ...record }));
         const previousRegistrations = await readCSV(registrationsCsv);
         const previousRooms = rooms.map(record => ({ ...record }));
+
         students[index].room_no = "";
+
         const removedAt = new Date().toISOString();
         const block = targetRoom[0] || "";
 
         try {
-            await writeCSV(studentsCsv, studentHeaders, students);
-            await writeCSV(registrationsCsv, studentHeaders, students);
+            await writeCSV(
+                studentsCsv,
+                studentHeaders,
+                students
+            );
+
+            await writeCSV(
+                registrationsCsv,
+                studentHeaders,
+                students
+            );
 
             const updatedRooms = (await getLiveRooms()).liveRooms.map(room => ({
                 room_id: room.room_id,
@@ -197,34 +1115,88 @@ async function cancelStudentRoomAllocation(
                 occupied: String(room.occupied),
                 status: room.status,
                 maintenance: String(room.maintenance),
-                occupants: room.occupants.map(occupant => occupant.roll || occupant.admissionNo).join(";")
+                occupants: room.occupants
+                    .map(occupant => occupant.roll || occupant.admissionNo)
+                    .join(";")
             }));
-            await writeCSV(roomsCsv, roomHeaders, updatedRooms);
+
+            await writeCSV(
+                roomsCsv,
+                roomHeaders,
+                updatedRooms
+            );
         } catch (writeError) {
             const rollbackErrors = [];
-            try { await writeCSV(studentsCsv, studentHeaders, previousStudents); } catch (error) { rollbackErrors.push(error); }
-            try { await writeCSV(registrationsCsv, studentHeaders, previousRegistrations); } catch (error) { rollbackErrors.push(error); }
-            try { await writeCSV(roomsCsv, roomHeaders, previousRooms); } catch (error) { rollbackErrors.push(error); }
-            if (rollbackErrors.length) {
-                console.error("Room allocation cancellation rollback errors:", rollbackErrors);
+
+            try {
+                await writeCSV(
+                    studentsCsv,
+                    studentHeaders,
+                    previousStudents
+                );
+            } catch (error) {
+                rollbackErrors.push(error);
             }
-            const error = new Error("Room allocation could not be cancelled.");
+
+            try {
+                await writeCSV(
+                    registrationsCsv,
+                    studentHeaders,
+                    previousRegistrations
+                );
+            } catch (error) {
+                rollbackErrors.push(error);
+            }
+
+            try {
+                await writeCSV(
+                    roomsCsv,
+                    roomHeaders,
+                    previousRooms
+                );
+            } catch (error) {
+                rollbackErrors.push(error);
+            }
+
+            if (rollbackErrors.length) {
+                console.error(
+                    "Room allocation cancellation rollback errors:",
+                    rollbackErrors
+                );
+            }
+
+            const error = new Error(
+                "Room allocation could not be cancelled."
+            );
+
             error.statusCode = 500;
             error.writeError = writeError;
+
             throw error;
         }
 
         let notificationSent = true;
+
         try {
             const removalHistory = await readCSV(ROOM_REMOVALS_CSV);
+
             const nextRemovalId = removalHistory.reduce(
-                (max, record) => Math.max(max, parseInt(record.removal_id || "0", 10) || 0),
+                (max, record) =>
+                    Math.max(
+                        max,
+                        parseInt(record.removal_id || "0", 10) || 0
+                    ),
                 0
             ) + 1;
+
             removalHistory.unshift({
                 removal_id: String(nextRemovalId),
-                student_id: String(student.admission_no || student.roll_no || "").trim(),
-                roll_no: String(student.roll_no || student.admission_no || "").trim(),
+                student_id: String(
+                    student.admission_no || student.roll_no || ""
+                ).trim(),
+                roll_no: String(
+                    student.roll_no || student.admission_no || ""
+                ).trim(),
                 student_name: String(student.full_name || "").trim(),
                 room_no: targetRoom,
                 block,
@@ -234,14 +1206,28 @@ async function cancelStudentRoomAllocation(
                 removed_at: removedAt,
                 status: "Cancelled"
             });
-            await writeCSV(ROOM_REMOVALS_CSV, roomRemovalHeaders, removalHistory);
+
+            await writeCSV(
+                ROOM_REMOVALS_CSV,
+                roomRemovalHeaders,
+                removalHistory
+            );
 
             const previousNotifications = await readCSV(notificationsCsv);
+
             const nextNotificationId = previousNotifications.reduce(
-                (max, notification) => Math.max(max, parseInt(notification.id || "0", 10) || 0),
+                (max, notification) =>
+                    Math.max(
+                        max,
+                        parseInt(notification.id || "0", 10) || 0
+                    ),
                 0
             ) + 1;
-            const recipientRoll = String(student.roll_no || student.admission_no || "").trim();
+
+            const recipientRoll = String(
+                student.roll_no || student.admission_no || ""
+            ).trim();
+
             const studentNotification = {
                 id: String(nextNotificationId),
                 type: "warning",
@@ -252,6 +1238,7 @@ async function cancelStudentRoomAllocation(
                 roll: recipientRoll,
                 audience: "student"
             };
+
             const adminNotification = {
                 id: String(nextNotificationId + 1),
                 type: "warning",
@@ -262,119 +1249,210 @@ async function cancelStudentRoomAllocation(
                 roll: "",
                 audience: "admin"
             };
-            await writeCSV(notificationsCsv, notificationHeaders, [
-                studentNotification,
-                adminNotification,
-                ...previousNotifications
-            ]);
+
+            await writeCSV(
+                notificationsCsv,
+                notificationHeaders,
+                [
+                    studentNotification,
+                    adminNotification,
+                    ...previousNotifications
+                ]
+            );
         } catch (notificationError) {
             notificationSent = false;
-            console.error("Room removal succeeded but notification/history integration failed:", notificationError.message);
+
+            console.error(
+                "Room allocation succeeded but notification/history integration failed:",
+                notificationError.message
+            );
         }
 
         const { password, ...safeStudent } = students[index];
+
         return {
             student: safeStudent,
             room: targetRoom,
             reason: removalReason,
             removedAt,
-            removedBy: removedBy,
+            removedBy,
             notificationSent
         };
     });
 }
 
-// GET /api/rooms
+// --------------------------------------------------
+// GET ALL ROOMS
+// --------------------------------------------------
+
 const getAllRooms = async (req, res) => {
     try {
         const { block, floor, status, q } = req.query;
+
         const { liveRooms, students } = await getLiveRooms();
+
         let rooms = liveRooms;
 
+        // Preserve MAIN warden hostel access restrictions.
         if (req.wardenAllowedGender) {
-            const allowedBlock = getExpectedRoomBlock(req.wardenAllowedGender);
-            rooms = rooms.filter(room => String(room.block || "").trim().toUpperCase() === allowedBlock);
+            const allowedBlock = getExpectedRoomBlock(
+                req.wardenAllowedGender
+            );
+
+            rooms = rooms.filter(room =>
+                String(room.block || "").trim().toUpperCase() === allowedBlock
+            );
+
             const allowedStudentIds = new Set();
+
             students.forEach(student => {
-                if (String(student.gender || "").trim().toLowerCase() === req.wardenAllowedGender.toLowerCase()) {
-                    [student.admission_no, student.roll_no].forEach(identifier => {
-                        const normalizedId = String(identifier || "").trim().toLowerCase();
-                        if (normalizedId) allowedStudentIds.add(normalizedId);
+                if (
+                    normalizedIdentity(student.gender) ===
+                    normalizedIdentity(req.wardenAllowedGender)
+                ) {
+                    [
+                        student.admission_no,
+                        student.roll_no
+                    ].forEach(identifier => {
+                        const normalizedId = normalizedIdentity(identifier);
+
+                        if (normalizedId) {
+                            allowedStudentIds.add(normalizedId);
+                        }
                     });
                 }
             });
+
             rooms = rooms.map(room => ({
                 ...room,
                 occupants: room.occupants.filter(occupant =>
-                    allowedStudentIds.has(String(occupant.id || "").trim().toLowerCase()) ||
-                    allowedStudentIds.has(String(occupant.roll || "").trim().toLowerCase())
+                    allowedStudentIds.has(
+                        normalizedIdentity(occupant.id)
+                    ) ||
+                    allowedStudentIds.has(
+                        normalizedIdentity(occupant.roll)
+                    )
                 )
             }));
         }
 
         if (block) {
-            rooms = rooms.filter(r => String(r.block).toUpperCase() === block.toUpperCase());
+            rooms = rooms.filter(room =>
+                String(room.block).toUpperCase() === block.toUpperCase()
+            );
         }
+
         if (floor) {
-            rooms = rooms.filter(r => String(r.floor) === String(floor));
+            rooms = rooms.filter(room =>
+                String(room.floor) === String(floor)
+            );
         }
+
         if (status) {
-            rooms = rooms.filter(r => String(r.status).toLowerCase() === status.toLowerCase());
+            rooms = rooms.filter(room =>
+                String(room.status).toLowerCase() === status.toLowerCase()
+            );
         }
+
         if (q) {
             const query = q.toLowerCase();
-            rooms = rooms.filter(r =>
-                r.room_id.toLowerCase().includes(query) ||
-                r.occupants.some(o => o.name.toLowerCase().includes(query) || (o.roll && o.roll.toLowerCase().includes(query)))
+
+            rooms = rooms.filter(room =>
+                String(room.room_id || "").toLowerCase().includes(query) ||
+                room.occupants.some(occupant =>
+                    String(occupant.name || "").toLowerCase().includes(query) ||
+                    String(occupant.roll || "").toLowerCase().includes(query)
+                )
             );
         }
 
         return res.status(200).json({
             success: true,
             total: rooms.length,
-            rooms: rooms
+            rooms
         });
     } catch (error) {
         console.error("Get rooms error:", error);
-        return res.status(500).json({ success: false, message: "Server Error" });
+
+        return res.status(500).json({
+            success: false,
+            message: "Server Error"
+        });
     }
 };
 
-// GET /api/rooms/stats
+// --------------------------------------------------
+// GET ROOM STATISTICS
+// --------------------------------------------------
+
 const getRoomStats = async (req, res) => {
     try {
         const { liveRooms, students } = await getLiveRooms();
+
         const allowedBlock = req.wardenAllowedGender
             ? getExpectedRoomBlock(req.wardenAllowedGender)
             : "";
+
         const scopedRooms = allowedBlock
-            ? liveRooms.filter(room => String(room.block || "").trim().toUpperCase() === allowedBlock)
+            ? liveRooms.filter(room =>
+                String(room.block || "").trim().toUpperCase() === allowedBlock
+            )
             : liveRooms;
+
         const scopedStudents = req.wardenAllowedGender
             ? students.filter(student =>
-                String(student.gender || "").trim().toLowerCase() === req.wardenAllowedGender.toLowerCase()
+                normalizedIdentity(student.gender) ===
+                normalizedIdentity(req.wardenAllowedGender)
             )
             : students;
 
-        // Dynamically compute total room capacity from the room records in database
         const totalRooms = scopedRooms.length;
-        const totalBeds = scopedRooms.reduce((sum, r) => sum + (parseInt(r.capacity, 10) || 0), 0);
 
-        const occupiedBeds = scopedRooms.reduce((sum, room) => sum + room.occupied, 0);
+        const totalBeds = scopedRooms.reduce(
+            (sum, room) =>
+                sum + (parseInt(room.capacity, 10) || 0),
+            0
+        );
 
-        const availableBeds = Math.max(0, totalBeds - occupiedBeds);
+        const occupiedBeds = scopedRooms.reduce(
+            (sum, room) => sum + room.occupied,
+            0
+        );
 
-        const occupiedRooms = scopedRooms.filter(r => r.occupied > 0).length;
-        const availableRooms = scopedRooms.filter(r => r.status === "Available").length;
-        const partiallyFilledRooms = scopedRooms.filter(r => r.status === "Partially Filled").length;
-        const fullRooms = scopedRooms.filter(r => r.status === "Full").length;
-        const maintenanceRooms = scopedRooms.filter(r => r.status === "Maintenance").length;
+        const availableBeds = Math.max(
+            0,
+            totalBeds - occupiedBeds
+        );
 
-        // Waiting for allocation: students whose room is empty or unallocated and not rejected/inactive
-        const waitingStudents = scopedStudents.filter(s =>
-            String(s.status || "").trim().toLowerCase() !== "rejected" &&
-            String(s.status || "").trim().toLowerCase() !== "inactive" &&
-            (!s.room_no || String(s.room_no).trim() === "" || String(s.room_no).trim().toLowerCase() === "not allocated")
+        const occupiedRooms = scopedRooms.filter(
+            room => room.occupied > 0
+        ).length;
+
+        const availableRooms = scopedRooms.filter(
+            room => room.status === "Available"
+        ).length;
+
+        const partiallyFilledRooms = scopedRooms.filter(
+            room => room.status === "Partially Filled"
+        ).length;
+
+        const fullRooms = scopedRooms.filter(
+            room => room.status === "Full"
+        ).length;
+
+        const maintenanceRooms = scopedRooms.filter(
+            room => room.status === "Maintenance"
+        ).length;
+
+        const waitingStudents = scopedStudents.filter(student =>
+            !["rejected", "inactive"].includes(
+                normalizedIdentity(student.status)
+            ) &&
+            (
+                !student.room_no ||
+                String(student.room_no).trim() === "" ||
+                normalizedIdentity(student.room_no) === "not allocated"
+            )
         ).length;
 
         const stats = {
@@ -394,42 +1472,60 @@ const getRoomStats = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            stats: stats
+            stats
         });
     } catch (error) {
         console.error("Get room stats error:", error);
-        return res.status(500).json({ success: false, message: "Server Error" });
+
+        return res.status(500).json({
+            success: false,
+            message: "Server Error"
+        });
     }
 };
 
-// GET /api/rooms/waiting-students
+// --------------------------------------------------
+// GET STUDENTS WAITING FOR ROOM ALLOCATION
+// --------------------------------------------------
+
 const getStudentsWaitingForAllocation = async (req, res) => {
     try {
         const students = await readCSV(studentsCsv);
-        // A waiting student is any student whose room is empty or "Not Allocated" and status is not rejected or inactive
-        const waiting = students.filter(s =>
-            (!req.wardenAllowedGender ||
-                String(s.gender || "").trim().toLowerCase() === req.wardenAllowedGender.toLowerCase()) &&
-            String(s.status || "").trim().toLowerCase() !== "rejected" &&
-            String(s.status || "").trim().toLowerCase() !== "inactive" &&
-            (!s.room_no || String(s.room_no).trim() === "" || String(s.room_no).trim().toLowerCase() === "not allocated")
-        ).map((s, idx) => {
-            const { password, ...safeStudent } = s;
+
+        const waiting = students.filter(student =>
+            (
+                !req.wardenAllowedGender ||
+                normalizedIdentity(student.gender) ===
+                    normalizedIdentity(req.wardenAllowedGender)
+            ) &&
+            !["rejected", "inactive"].includes(
+                normalizedIdentity(student.status)
+            ) &&
+            (
+                !student.room_no ||
+                String(student.room_no).trim() === "" ||
+                normalizedIdentity(student.room_no) === "not allocated"
+            )
+        ).map((student, index) => {
+            const { password, ...safeStudent } = student;
+
             return {
-                id: idx + 1,
-                admissionNo: s.admission_no || "",
-                roll: s.roll_no || s.admission_no || "",
-                name: s.full_name || "",
-                email: s.email || "",
-                phone: s.phone_no || "",
-                dept: s.department || "",
-                year: s.year || "",
-                parentPhone: s.parents_phone || "",
-                address: s.address || "",
-                room: s.room_no || "",
-                status: s.status || "Pending",
-                hostellerType: s.roll_no?.trim() ? "Senior" : "Fresher",
-                registeredAt: s.created_at || ""
+                id: index + 1,
+                admissionNo: student.admission_no || "",
+                roll: student.roll_no || student.admission_no || "",
+                name: student.full_name || "",
+                email: student.email || "",
+                phone: student.phone_no || "",
+                dept: student.department || "",
+                year: student.year || "",
+                parentPhone: student.parents_phone || "",
+                address: student.address || "",
+                room: student.room_no || "",
+                status: student.status || "Pending",
+                hostellerType: String(student.roll_no || "").trim()
+                    ? "Senior"
+                    : "Fresher",
+                registeredAt: student.created_at || ""
             };
         });
 
@@ -440,67 +1536,114 @@ const getStudentsWaitingForAllocation = async (req, res) => {
         });
     } catch (error) {
         console.error("Get waiting students error:", error);
-        return res.status(500).json({ success: false, message: "Server Error", students: [] });
+
+        return res.status(500).json({
+            success: false,
+            message: "Server Error",
+            students: []
+        });
     }
 };
 
-// POST /api/rooms/allocate
+// --------------------------------------------------
+// ALLOCATE ROOM
+// --------------------------------------------------
+
 const allocateRoom = async (req, res) => {
     try {
-        const { student_id, admission_no, roll_no, room_no, bed, block, floor, approved_by, registration_status } = req.body;
-        const targetId = String(student_id || roll_no || admission_no || "").trim().toLowerCase();
-        const targetRoom = String(room_no || "").trim().toUpperCase();
+        const {
+            student_id,
+            admission_no,
+            roll_no,
+            room_no,
+            bed,
+            block,
+            floor,
+            approved_by,
+            registration_status
+        } = req.body;
+
+        const targetId = normalizedIdentity(
+            student_id || roll_no || admission_no
+        );
+
+        const targetRoom = String(room_no || "")
+            .trim()
+            .toUpperCase();
 
         if (!targetId || !targetRoom) {
-            return res.status(400).json({ success: false, message: "Student ID and Room Number are required." });
+            return res.status(400).json({
+                success: false,
+                message: "Student ID and Room Number are required."
+            });
         }
 
         const { liveRooms, students } = await getLiveRooms();
 
-        const sIdx = students.findIndex(s =>
-            String(s.admission_no || "").trim().toLowerCase() === targetId ||
-            String(s.roll_no || "").trim().toLowerCase() === targetId
-        );
+        const matchingStudents = students
+            .map((student, index) => ({ student, index }))
+            .filter(({ student }) =>
+                normalizedIdentity(student.admission_no) === targetId ||
+                normalizedIdentity(student.roll_no) === targetId
+            );
 
-        if (sIdx === -1) {
-            return res.status(404).json({ success: false, message: "Student not found in database." });
+        if (matchingStudents.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Student not found in database."
+            });
         }
 
-        const currentStudent = students[sIdx];
-        if (
-            req.wardenAllowedGender &&
-            String(currentStudent.gender || "").trim().toLowerCase() !== req.wardenAllowedGender.toLowerCase()
-        ) {
+        if (matchingStudents.length !== 1) {
+            return res.status(409).json({
+                success: false,
+                message: "Student identifier matches multiple records."
+            });
+        }
+
+        const { student: currentStudent, index: sIdx } =
+            matchingStudents[0];
+
+        if (!checkWardenStudentAccess(req, currentStudent)) {
             return res.status(403).json({
                 success: false,
                 message: "You can only manage students assigned to your hostel."
             });
         }
-        const existingRoom = String(currentStudent.room_no || "").trim().toUpperCase();
 
-        // A room is an ACTIVE allocation only when the student is already Approved.
-        // During a pending registration, room_no may contain stale/old data from a
-        // previous attempt. Warden approval must be allowed to replace that value
-        // with the newly selected Block/Floor/Room/Bed.
-        const studentStatus = String(currentStudent.status || "").trim().toLowerCase();
-        const requestStatus = String(registration_status || "").trim().toLowerCase();
+        const existingRoom = String(currentStudent.room_no || "")
+            .trim()
+            .toUpperCase();
 
-        // A pending registration is a NEW allocation request. If an old/stale
-        // room number exists on that pending row, it must not block allocation.
-        // The frontend sends registration_status explicitly, so this remains true
-        // even if the student record contains stale room data.
-        const isPendingRegistration = requestStatus === "pending" || studentStatus === "pending";
-        const roomObj = liveRooms.find(r => String(r.room_id || "").toUpperCase() === targetRoom);
+        const studentStatus = normalizedIdentity(currentStudent.status);
+        const requestStatus = normalizedIdentity(registration_status);
+
+        const isPendingRegistration =
+            requestStatus === "pending" ||
+            studentStatus === "pending";
+
+        const roomObj = liveRooms.find(room =>
+            String(room.room_id || "").trim().toUpperCase() === targetRoom
+        );
+
         if (roomObj) {
-            const blockValidationError = validateStudentRoomBlock(currentStudent, roomObj);
+            const blockValidationError = validateStudentRoomBlock(
+                currentStudent,
+                roomObj
+            );
+
             if (blockValidationError) {
-                return res.status(400).json({ success: false, message: blockValidationError });
+                return res.status(400).json({
+                    success: false,
+                    message: blockValidationError
+                });
             }
         }
 
         const existingRoomIsAvailable = liveRooms.some(room =>
             String(room.room_id || "").trim().toUpperCase() === existingRoom
         );
+
         const hasActiveApprovedRoom =
             !isPendingRegistration &&
             studentStatus === "approved" &&
@@ -508,7 +1651,10 @@ const allocateRoom = async (req, res) => {
             existingRoom !== "NOT ALLOCATED" &&
             existingRoomIsAvailable;
 
-        if (hasActiveApprovedRoom && existingRoom !== targetRoom) {
+        if (
+            hasActiveApprovedRoom &&
+            existingRoom !== targetRoom
+        ) {
             return res.status(400).json({
                 success: false,
                 message: `Student already has an active room allocation (Room ${existingRoom}). Please use Transfer Room instead.`
@@ -516,34 +1662,50 @@ const allocateRoom = async (req, res) => {
         }
 
         if (!roomObj) {
-            return res.status(404).json({ success: false, message: `Room ${targetRoom} not found in database.` });
+            return res.status(404).json({
+                success: false,
+                message: `Room ${targetRoom} not found in database.`
+            });
         }
 
         if (roomObj.maintenance) {
-            return res.status(400).json({ success: false, message: `Room ${targetRoom} is currently under maintenance.` });
+            return res.status(400).json({
+                success: false,
+                message: `Room ${targetRoom} is currently under maintenance.`
+            });
         }
 
-        // Prevent allocation into full room
-        if (existingRoom !== targetRoom && roomObj.occupied >= roomObj.capacity) {
+        if (
+            existingRoom !== targetRoom &&
+            roomObj.occupied >= roomObj.capacity
+        ) {
             return res.status(400).json({
                 success: false,
                 message: `Room ${targetRoom} is full (${roomObj.occupied}/${roomObj.capacity} capacity).`
             });
         }
 
-        // Prevent double bed occupancy if bed number is specified
         if (bed) {
             const bedNum = parseInt(bed, 10);
-            if (isNaN(bedNum) || bedNum < 1 || bedNum > roomObj.capacity) {
+
+            if (
+                isNaN(bedNum) ||
+                bedNum < 1 ||
+                bedNum > roomObj.capacity
+            ) {
                 return res.status(400).json({
                     success: false,
                     message: `Invalid bed number ${bed}. Room ${targetRoom} has beds 1 to ${roomObj.capacity}.`
                 });
             }
-            const bedOccupied = (roomObj.occupants || []).some(o =>
-                parseInt(o.bed, 10) === bedNum &&
-                String(o.roll || o.id || "").toLowerCase() !== targetId
+
+            const bedOccupied = (roomObj.occupants || []).some(occupant =>
+                parseInt(occupant.bed, 10) === bedNum &&
+                normalizedIdentity(
+                    occupant.roll || occupant.id
+                ) !== targetId
             );
+
             if (bedOccupied) {
                 return res.status(400).json({
                     success: false,
@@ -552,34 +1714,47 @@ const allocateRoom = async (req, res) => {
             }
         }
 
-        // Update student record
         students[sIdx].room_no = targetRoom;
         students[sIdx].status = "Approved";
-        students[sIdx].approved_date = students[sIdx].approved_date || new Date().toLocaleDateString("en-IN");
-        students[sIdx].approved_by = approved_by || students[sIdx].approved_by || "Warden";
 
-        // Save atomically to students.csv and registrations.csv
+        students[sIdx].approved_date =
+            students[sIdx].approved_date ||
+            new Date().toLocaleDateString("en-IN");
+
+        students[sIdx].approved_by =
+            approved_by ||
+            students[sIdx].approved_by ||
+            "Warden";
+
         await updateStudentsAtomically(students);
 
-        // Sync rooms.csv occupancy records
         const freshRooms = (await getLiveRooms()).liveRooms;
-        const updatedRawRooms = freshRooms.map(r => ({
-            room_id: r.room_id,
-            block: r.block,
-            floor: r.floor,
-            capacity: String(r.capacity),
-            occupied: String(r.occupied),
-            status: r.status,
-            maintenance: String(r.maintenance),
-            occupants: r.occupants.map(o => o.roll || o.admissionNo).join(";")
+
+        const updatedRawRooms = freshRooms.map(room => ({
+            room_id: room.room_id,
+            block: room.block,
+            floor: room.floor,
+            capacity: String(room.capacity),
+            occupied: String(room.occupied),
+            status: room.status,
+            maintenance: String(room.maintenance),
+            occupants: room.occupants
+                .map(occupant => occupant.roll || occupant.admissionNo)
+                .join(";")
         }));
-        await writeCSV(roomsCsv, roomHeaders, updatedRawRooms);
+
+        await writeCSV(
+            roomsCsv,
+            roomHeaders,
+            updatedRawRooms
+        );
 
         const { password, ...safeStudent } = students[sIdx];
-        const allocatedRoom = freshRooms.find(r => String(r.room_id).toUpperCase() === targetRoom);
 
-        // Approval email is sent only after the room has been successfully allocated.
-        // This keeps registration approval and room allocation as one Warden action.
+        const allocatedRoom = freshRooms.find(room =>
+            String(room.room_id).toUpperCase() === targetRoom
+        );
+
         sendStudentApprovalEmail({
             ...students[sIdx],
             room_no: targetRoom,
@@ -587,33 +1762,45 @@ const allocateRoom = async (req, res) => {
             room_floor: allocatedRoom?.floor || floor || "",
             room_bed: bed || ""
         }).catch(emailError => {
-            console.error("Could not send student approval email:", emailError.message);
+            console.error(
+                "Could not send student approval email:",
+                emailError.message
+            );
         });
 
         return res.status(200).json({
             success: true,
             message: `Room ${targetRoom} allocated successfully to ${students[sIdx].full_name}.`,
             student: safeStudent,
-            room: freshRooms.find(r => r.room_id === targetRoom)
+            room: allocatedRoom
         });
-
     } catch (error) {
         console.error("Allocate room error:", error);
-        return res.status(500).json({ success: false, message: "Server Error" });
+
+        return res.status(500).json({
+            success: false,
+            message: "Server Error"
+        });
     }
 };
 
-// POST /api/rooms/vacate
+// --------------------------------------------------
+// VACATE ROOM
+// TEMPORARY VACATION - ACCOUNT AND LOGIN PRESERVED
+// --------------------------------------------------
 
-// POST /api/rooms/vacate
-// Permanently vacate a student from the hostel.
 const vacateRoom = async (req, res) => {
     try {
-        const { student_id, admission_no, roll_no, reason } = req.body;
+        const {
+            student_id,
+            admission_no,
+            roll_no,
+            reason
+        } = req.body;
 
-        const targetId = String(
-            student_id || roll_no || admission_no || ""
-        ).trim().toLowerCase();
+        const targetId = normalizedIdentity(
+            student_id || roll_no || admission_no
+        );
 
         const vacationReason = String(reason || "").trim();
 
@@ -627,278 +1814,492 @@ const vacateRoom = async (req, res) => {
         if (!vacationReason) {
             return res.status(400).json({
                 success: false,
-                message: "A reason for hostel vacation is required."
+                message: "A reason for temporary vacation is required."
             });
         }
 
-        return await withLock("permanent-hostel-vacation", async () => {
-            const students = await readCSV(studentsCsv);
+        return await withLock(
+            "permanent-hostel-vacation",
+            async () => {
+                const students = await readCSV(studentsCsv);
 
-            const matches = students
-                .map((student, index) => ({ student, index }))
-                .filter(({ student }) =>
-                    String(student.admission_no || "").trim().toLowerCase() === targetId ||
-                    String(student.roll_no || "").trim().toLowerCase() === targetId
-                );
+                const matches = students
+                    .map((student, index) => ({ student, index }))
+                    .filter(({ student }) =>
+                        normalizedIdentity(student.admission_no) === targetId ||
+                        normalizedIdentity(student.roll_no) === targetId
+                    );
 
-            if (matches.length === 0) {
-                return res.status(404).json({
-                    success: false,
-                    message: "Student not found."
+                if (matches.length === 0) {
+                    return res.status(404).json({
+                        success: false,
+                        message: "Student not found."
+                    });
+                }
+
+                if (matches.length !== 1) {
+                    return res.status(409).json({
+                        success: false,
+                        message: "Student identifier matches multiple records."
+                    });
+                }
+
+                const { student, index } = matches[0];
+
+                if (!checkWardenStudentAccess(req, student)) {
+                    return res.status(403).json({
+                        success: false,
+                        message: "You can only manage students assigned to your hostel."
+                    });
+                }
+
+                if (
+                    normalizedIdentity(student.status) !== "approved" ||
+                    !String(student.room_no || "").trim() ||
+                    normalizedIdentity(student.room_no) === "not allocated"
+                ) {
+                    return res.status(409).json({
+                        success: false,
+                        message: "Only an approved student with an active room allocation can temporarily vacate."
+                    });
+                }
+
+                const previousRoom = String(student.room_no || "")
+                    .trim()
+                    .toUpperCase();
+
+                const currentRooms = await readCSV(roomsCsv);
+
+                if (!currentRooms.some(room =>
+                    String(room.room_id || "").trim().toUpperCase() === previousRoom
+                )) {
+                    return res.status(409).json({
+                        success: false,
+                        message: "The student's current room was not found."
+                    });
+                }
+
+                const vacatedAt = new Date().toISOString();
+
+                const wardenName = String(
+                    req.warden?.full_name ||
+                    req.warden?.employee_id ||
+                    "Hostel Warden"
+                ).trim();
+
+                const wardenId = String(
+                    req.warden?.employee_id || ""
+                ).trim();
+
+                const previousStudents = students.map(record => ({ ...record }));
+                const previousRegistrations = await readCSV(registrationsCsv);
+                const previousRooms = currentRooms.map(record => ({ ...record }));
+                const previousVacatedRecords = await readCSV(vacatedStudentsCsv);
+
+                const vacatedRecord = {
+                    admission_no: student.admission_no || "",
+                    roll_no: student.roll_no || "",
+                    full_name: student.full_name || "",
+                    email: student.email || "",
+                    department: student.department || "",
+                    previous_room_no: previousRoom,
+                    vacated_reason: vacationReason,
+                    vacated_at: vacatedAt,
+                    vacated_by_id: wardenId,
+                    vacated_by_name: wardenName
+                };
+
+                // Temporary vacation: retain account and credentials.
+                students[index].status = "Vacated";
+                students[index].room_no = "";
+
+                try {
+                    await writeCSV(
+                        studentsCsv,
+                        studentHeaders,
+                        students
+                    );
+
+                    await writeCSV(
+                        registrationsCsv,
+                        studentHeaders,
+                        students
+                    );
+
+                    await writeCSV(
+                        vacatedStudentsCsv,
+                        vacatedStudentHeaders,
+                        [
+                            vacatedRecord,
+                            ...previousVacatedRecords
+                        ]
+                    );
+
+                    const updatedRooms = (await getLiveRooms()).liveRooms.map(room => ({
+                        room_id: room.room_id,
+                        block: room.block,
+                        floor: room.floor,
+                        capacity: String(room.capacity),
+                        occupied: String(room.occupied),
+                        status: room.status,
+                        maintenance: String(room.maintenance),
+                        occupants: room.occupants
+                            .map(occupant => occupant.roll || occupant.admissionNo)
+                            .join(";")
+                    }));
+
+                    await writeCSV(
+                        roomsCsv,
+                        roomHeaders,
+                        updatedRooms
+                    );
+                } catch (writeError) {
+                    const rollbackErrors = [];
+
+                    try {
+                        await writeCSV(
+                            studentsCsv,
+                            studentHeaders,
+                            previousStudents
+                        );
+                    } catch (error) {
+                        rollbackErrors.push(error);
+                    }
+
+                    try {
+                        await writeCSV(
+                            registrationsCsv,
+                            studentHeaders,
+                            previousRegistrations
+                        );
+                    } catch (error) {
+                        rollbackErrors.push(error);
+                    }
+
+                    try {
+                        await writeCSV(
+                            roomsCsv,
+                            roomHeaders,
+                            previousRooms
+                        );
+                    } catch (error) {
+                        rollbackErrors.push(error);
+                    }
+
+                    try {
+                        await writeCSV(
+                            vacatedStudentsCsv,
+                            vacatedStudentHeaders,
+                            previousVacatedRecords
+                        );
+                    } catch (error) {
+                        rollbackErrors.push(error);
+                    }
+
+                    if (rollbackErrors.length) {
+                        console.error(
+                            "Temporary vacation rollback errors:",
+                            rollbackErrors
+                        );
+                    }
+
+                    const error = new Error(
+                        "Temporary room vacation could not be completed."
+                    );
+
+                    error.statusCode = 500;
+                    error.rollbackErrors = rollbackErrors;
+
+                    throw error;
+                }
+
+                const { password, ...safeStudent } = students[index];
+
+                return res.status(200).json({
+                    success: true,
+                    message: `${student.full_name} has been temporarily vacated from the hostel. Their account remains active.`,
+                    student: safeStudent,
+                    previousRoom,
+                    reason: vacationReason,
+                    vacatedAt
                 });
             }
-
-            if (matches.length !== 1) {
-                return res.status(409).json({
-                    success: false,
-                    message: "Student identifier matches multiple records."
-                });
-            }
-
-            const { student, index } = matches[0];
-
-            if (String(student.status || "").trim().toLowerCase() === "vacated") {
-                return res.status(409).json({
-                    success: false,
-                    message: "This student has already vacated the hostel."
-                });
-            }
-
-            const previousRoom = String(student.room_no || "").trim();
-            const vacatedAt = new Date().toISOString();
-
-            const wardenName = String(
-                req.warden?.full_name ||
-                req.warden?.employee_id ||
-                "Hostel Warden"
-            ).trim();
-
-            const wardenId = String(
-                req.warden?.employee_id || ""
-            ).trim();
-
-            const previousStudents = students.map(record => ({ ...record }));
-            const previousRegistrations = await readCSV(registrationsCsv);
-            const previousRooms = (await readCSV(roomsCsv)).map(record => ({ ...record }));
-            const previousVacatedRecords = await readCSV(vacatedStudentsCsv);
-
-            const vacatedRecord = {
-                admission_no: student.admission_no || "",
-                roll_no: student.roll_no || "",
-                full_name: student.full_name || "",
-                email: student.email || "",
-                department: student.department || "",
-                previous_room_no: previousRoom,
-                vacated_reason: vacationReason,
-                vacated_at: vacatedAt,
-                vacated_by_id: wardenId,
-                vacated_by_name: wardenName
-            };
-
-            students[index].status = "Vacated";
-            students[index].room_no = "";
-
-            try {
-                await writeCSV(studentsCsv, studentHeaders, students);
-                await writeCSV(registrationsCsv, studentHeaders, students);
-                await writeCSV(vacatedStudentsCsv, vacatedStudentHeaders, [
-                    vacatedRecord,
-                    ...previousVacatedRecords
-                ]);
-
-                const updatedRooms = (await getLiveRooms()).liveRooms.map(room => ({
-                    room_id: room.room_id,
-                    block: room.block,
-                    floor: room.floor,
-                    capacity: String(room.capacity),
-                    occupied: String(room.occupied),
-                    status: room.status,
-                    maintenance: String(room.maintenance),
-                    occupants: room.occupants
-                        .map(occupant => occupant.roll || occupant.admissionNo)
-                        .join(";")
-                }));
-
-                await writeCSV(roomsCsv, roomHeaders, updatedRooms);
-
-            } catch (writeError) {
-                const rollbackErrors = [];
-
-                try {
-                    await writeCSV(studentsCsv, studentHeaders, previousStudents);
-                } catch (error) {
-                    rollbackErrors.push(error);
-                }
-
-                try {
-                    await writeCSV(registrationsCsv, studentHeaders, previousRegistrations);
-                } catch (error) {
-                    rollbackErrors.push(error);
-                }
-
-                try {
-                    await writeCSV(roomsCsv, roomHeaders, previousRooms);
-                } catch (error) {
-                    rollbackErrors.push(error);
-                }
-
-                try {
-                    await writeCSV(vacatedStudentsCsv, vacatedStudentHeaders, previousVacatedRecords);
-                } catch (error) {
-                    rollbackErrors.push(error);
-                }
-
-                if (rollbackErrors.length) {
-                    console.error("Hostel vacation rollback errors:", rollbackErrors);
-                }
-
-                throw new Error("Permanent hostel vacation could not be completed.");
-            }
-
-            const { password, ...safeStudent } = students[index];
-
-            return res.status(200).json({
-                success: true,
-                message: `${student.full_name} has permanently vacated the hostel.`,
-                student: safeStudent,
-                previousRoom,
-                vacatedAt
-            });
-        });
-
+        );
     } catch (error) {
-        console.error("Permanent hostel vacation error:", error);
+        console.error("Temporary room vacation error:", error);
 
-        return res.status(500).json({
+        return res.status(error.statusCode || 500).json({
             success: false,
             message: error.message || "Server Error"
         });
     }
 };
 
+// --------------------------------------------------
+// PERMANENT REMOVE STUDENT
+// ACCOUNT AND ASSOCIATED RECORDS REMOVED
+// --------------------------------------------------
 
 const cancelStudentRoomAllocationByWarden = async (req, res) => {
     try {
         const reason = String(req.body?.reason || "").trim();
+
         if (!reason) {
             return res.status(400).json({
                 success: false,
-                message: "A reason for removal is required."
+                message: "A reason for permanent student removal is required."
             });
         }
+
         const removedByName = String(
-            req.warden.full_name ||
-            req.warden.employee_id ||
+            req.warden?.full_name ||
+            req.warden?.employee_id ||
             "Hostel Warden"
         ).trim();
-        const result = await cancelStudentRoomAllocation(
+
+        const result = await removeStudentAccount(
             req.params.studentId,
             req.params.roomId,
             removedByName,
             reason,
-            String(req.warden.employee_id || "").trim()
+            String(req.warden?.employee_id || "").trim(),
+            req.wardenAllowedGender || ""
         );
+
         return res.status(200).json({
             success: true,
-            message: "Room allocation cancelled successfully. The student was notified.",
+            message: "Student account and associated records were permanently removed. The room is available.",
             ...result
         });
     } catch (error) {
         if (!error.statusCode || error.statusCode >= 500) {
-            console.error("Warden room allocation cancellation error:", error);
+            console.error(
+                "Permanent student removal error:",
+                error
+            );
         }
+
         return res.status(error.statusCode || 500).json({
             success: false,
-            message: error.statusCode ? error.message : "Room allocation could not be cancelled."
+            message: error.statusCode
+                ? error.message
+                : error.rollbackErrors?.length
+                    ? "Student removal failed and rollback was incomplete. Please verify the records."
+                    : "Student removal failed. All changes were rolled back."
         });
-    }
+    } 
 };
 
-// POST /api/rooms/transfer
+// --------------------------------------------------
+// TRANSFER ROOM
+// --------------------------------------------------
+
 const transferRoom = async (req, res) => {
     let rollbackFailed = false;
+
     try {
-        const { student_id, admission_no, roll_no, new_room_no } = req.body;
-        const targetId = String(student_id || roll_no || admission_no || "").trim().toLowerCase();
-        const targetRoom = String(new_room_no || "").trim().toUpperCase();
+        const {
+            student_id,
+            admission_no,
+            roll_no,
+            new_room_no,
+            reason
+        } = req.body;
 
-        if (!targetId || !targetRoom) {
-            return res.status(400).json({ success: false, message: "Student ID and New Room Number are required." });
-        }
-
-        const { liveRooms, students, rooms } = await getLiveRooms();
-        const matchingStudents = students.map((student, index) => ({ student, index })).filter(({ student }) =>
-            String(student.admission_no || "").trim().toLowerCase() === targetId ||
-            String(student.roll_no || "").trim().toLowerCase() === targetId
+        const targetId = normalizedIdentity(
+            student_id || roll_no || admission_no
         );
 
+        const targetRoom = String(new_room_no || "")
+            .trim()
+            .toUpperCase();
+
+        if (!targetId || !targetRoom) {
+            return res.status(400).json({
+                success: false,
+                message: "Student ID and New Room Number are required."
+            });
+        }
+
+        const {
+            liveRooms,
+            students,
+            rooms
+        } = await getLiveRooms();
+
+        const matchingStudents = students
+            .map((student, index) => ({ student, index }))
+            .filter(({ student }) =>
+                normalizedIdentity(student.admission_no) === targetId ||
+                normalizedIdentity(student.roll_no) === targetId
+            );
+
         if (matchingStudents.length === 0) {
-            return res.status(404).json({ success: false, message: "Student not found." });
+            return res.status(404).json({
+                success: false,
+                message: "Student not found."
+            });
         }
 
         if (matchingStudents.length !== 1) {
-            return res.status(409).json({ success: false, message: "Student identifier matches multiple records; no room was changed." });
+            return res.status(409).json({
+                success: false,
+                message: "Student identifier matches multiple records; no room was changed."
+            });
         }
 
         const sIdx = matchingStudents[0].index;
         const currentStudent = students[sIdx];
-        if (
-            req.wardenAllowedGender &&
-            String(currentStudent.gender || "").trim().toLowerCase() !== req.wardenAllowedGender.toLowerCase()
-        ) {
+
+        if (!checkWardenStudentAccess(req, currentStudent)) {
             return res.status(403).json({
                 success: false,
                 message: "You can only manage students assigned to your hostel."
             });
         }
-        const oldRoom = String(currentStudent.room_no || "").trim().toUpperCase();
-        if (String(currentStudent.status || "").trim().toLowerCase() !== "approved" || !oldRoom || oldRoom === "NOT ALLOCATED") {
-            return res.status(400).json({ success: false, message: "Only an approved student with an existing room allocation can be transferred." });
+
+        const oldRoom = String(currentStudent.room_no || "")
+            .trim()
+            .toUpperCase();
+
+        if (
+            normalizedIdentity(currentStudent.status) !== "approved" ||
+            !oldRoom ||
+            oldRoom === "NOT ALLOCATED"
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Only an approved student with an existing room allocation can be transferred."
+            });
         }
+
         if (oldRoom === targetRoom) {
-            return res.status(400).json({ success: false, message: "The student is already allocated to that room." });
+            return res.status(400).json({
+                success: false,
+                message: "The student is already allocated to that room."
+            });
         }
 
         const oldRoomRecord = rooms.find(room =>
             String(room.room_id || "").trim().toUpperCase() === oldRoom
         );
+
         if (!oldRoomRecord) {
-            return res.status(409).json({ success: false, message: `Current room ${oldRoom} was not found in the room database.` });
+            return res.status(409).json({
+                success: false,
+                message: `Current room ${oldRoom} was not found in the room database.`
+            });
         }
 
-        const sourceBlockValidationError = validateStudentRoomBlock(currentStudent, oldRoomRecord, "transferred");
+        const sourceBlockValidationError = validateStudentRoomBlock(
+            currentStudent,
+            oldRoomRecord,
+            "transferred"
+        );
+
         if (sourceBlockValidationError) {
-            return res.status(400).json({ success: false, message: sourceBlockValidationError });
+            return res.status(400).json({
+                success: false,
+                message: sourceBlockValidationError
+            });
         }
 
-        const roomObj = liveRooms.find(r => String(r.room_id || "").toUpperCase() === targetRoom);
+        const roomObj = liveRooms.find(room =>
+            String(room.room_id || "").trim().toUpperCase() === targetRoom
+        );
+
         if (!roomObj) {
-            return res.status(404).json({ success: false, message: `Room ${targetRoom} not found.` });
+            return res.status(404).json({
+                success: false,
+                message: `Room ${targetRoom} not found.`
+            });
         }
 
-        const destinationBlockValidationError = validateStudentRoomBlock(currentStudent, roomObj, "transferred");
+        const destinationBlockValidationError = validateStudentRoomBlock(
+            currentStudent,
+            roomObj,
+            "transferred"
+        );
+
         if (destinationBlockValidationError) {
-            return res.status(400).json({ success: false, message: destinationBlockValidationError });
+            return res.status(400).json({
+                success: false,
+                message: destinationBlockValidationError
+            });
         }
 
         if (roomObj.maintenance) {
-            return res.status(400).json({ success: false, message: `Room ${targetRoom} is under maintenance.` });
+            return res.status(400).json({
+                success: false,
+                message: `Room ${targetRoom} is under maintenance.`
+            });
         }
 
-        if (!Number.isFinite(roomObj.capacity) || roomObj.capacity < 1 || roomObj.occupied >= roomObj.capacity) {
-            return res.status(400).json({ success: false, message: `Room ${targetRoom} is full.` });
+        if (
+            !Number.isFinite(roomObj.capacity) ||
+            roomObj.capacity < 1 ||
+            roomObj.occupied >= roomObj.capacity
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: `Room ${targetRoom} is full.`
+            });
         }
 
         const previousStudents = students.map(student => ({ ...student }));
         const previousRegistrations = await readCSV(registrationsCsv);
         const previousRooms = rooms.map(room => ({ ...room }));
+        const previousRoomTransfers = await readCSV(roomTransfersCsv);
+
+const transferRecord = {
+    transfer_id: `TRF-${crypto.randomUUID()}`,
+    student_id: String(
+        currentStudent.admission_no ||
+        currentStudent.student_id ||
+        currentStudent.roll_no ||
+        ""
+    ).trim(),
+    roll_no: String(
+        currentStudent.roll_no ||
+        currentStudent.admission_no ||
+        ""
+    ).trim(),
+    student_name: String(
+        currentStudent.full_name ||
+        currentStudent.name ||
+        ""
+    ).trim(),
+    previous_room: oldRoom,
+    new_room: targetRoom,
+    transferred_at: new Date().toISOString(),
+    reason: String(reason || "Room transfer by warden").trim(),
+    transferred_by_id: String(
+        req.warden?.employee_id || ""
+    ).trim(),
+    transferred_by_name: String(
+        req.warden?.full_name ||
+        req.warden?.employee_id ||
+        "Hostel Warden"
+    ).trim()
+};
+
         students[sIdx].room_no = targetRoom;
 
         try {
-            await writeCSV(studentsCsv, studentHeaders, students);
-            await writeCSV(registrationsCsv, studentHeaders, students);
+            await writeCSV(
+                studentsCsv,
+                studentHeaders,
+                students
+            );
+
+            await writeCSV(
+                registrationsCsv,
+                studentHeaders,
+                students
+            );
 
             const refreshedRooms = (await getLiveRooms()).liveRooms;
+
             const roomRecords = refreshedRooms.map(room => ({
                 room_id: room.room_id,
                 block: room.block,
@@ -907,18 +2308,72 @@ const transferRoom = async (req, res) => {
                 occupied: String(room.occupied),
                 status: room.status,
                 maintenance: String(room.maintenance),
-                occupants: room.occupants.map(occupant => occupant.roll || occupant.admissionNo).join(";")
+                occupants: room.occupants
+                    .map(occupant => occupant.roll || occupant.admissionNo)
+                    .join(";")
             }));
-            await writeCSV(roomsCsv, roomHeaders, roomRecords);
+
+            await writeCSV(
+                roomsCsv,
+                roomHeaders,
+                roomRecords
+            );
+            await writeCSV(
+                roomTransfersCsv,
+                roomTransferHeaders,
+                [...previousRoomTransfers, transferRecord]
+            );
         } catch (writeError) {
             const rollbackErrors = [];
-            try { await writeCSV(studentsCsv, studentHeaders, previousStudents); } catch (error) { rollbackErrors.push(error); }
-            try { await writeCSV(registrationsCsv, studentHeaders, previousRegistrations); } catch (error) { rollbackErrors.push(error); }
-            try { await writeCSV(roomsCsv, roomHeaders, previousRooms); } catch (error) { rollbackErrors.push(error); }
+
+            try {
+                await writeCSV(
+                    studentsCsv,
+                    studentHeaders,
+                    previousStudents
+                );
+            } catch (error) {
+                rollbackErrors.push(error);
+            }
+
+            try {
+                await writeCSV(
+                    registrationsCsv,
+                    studentHeaders,
+                    previousRegistrations
+                );
+            } catch (error) {
+                rollbackErrors.push(error);
+            }
+
+            try {
+                await writeCSV(
+                    roomsCsv,
+                    roomHeaders,
+                    previousRooms
+                );
+            } catch (error) {
+                rollbackErrors.push(error);
+            }
+            try {
+              await writeCSV(
+                 roomTransfersCsv,
+                 roomTransferHeaders,
+                 previousRoomTransfers
+              );
+            } catch (error) {
+                 rollbackErrors.push(error);
+            }
+
             if (rollbackErrors.length) {
                 rollbackFailed = true;
-                console.error("Room transfer rollback errors:", rollbackErrors);
+
+                console.error(
+                    "Room transfer rollback errors:",
+                    rollbackErrors
+                );
             }
+
             throw writeError;
         }
 
@@ -930,6 +2385,7 @@ const transferRoom = async (req, res) => {
         });
     } catch (error) {
         console.error("Transfer room error:", error);
+
         return res.status(500).json({
             success: false,
             message: rollbackFailed
@@ -939,21 +2395,46 @@ const transferRoom = async (req, res) => {
     }
 };
 
-// POST /api/rooms/maintenance
+// --------------------------------------------------
+// ROOM MAINTENANCE
+// --------------------------------------------------
+
 const toggleMaintenance = async (req, res) => {
     try {
         const { room_id, maintenance } = req.body;
+
         if (!room_id) {
-            return res.status(400).json({ success: false, message: "Room ID is required." });
+            return res.status(400).json({
+                success: false,
+                message: "Room ID is required."
+            });
         }
 
         const rooms = await readCSV(roomsCsv);
-        const idx = rooms.findIndex(r => String(r.room_id || "").trim().toUpperCase() === String(room_id).trim().toUpperCase());
 
-        if (idx !== -1) {
-            rooms[idx].maintenance = String(maintenance === undefined ? (rooms[idx].maintenance !== "true") : maintenance);
-            await writeCSV(roomsCsv, roomHeaders, rooms);
+        const idx = rooms.findIndex(room =>
+            String(room.room_id || "").trim().toUpperCase() ===
+            String(room_id).trim().toUpperCase()
+        );
+
+        if (idx === -1) {
+            return res.status(404).json({
+                success: false,
+                message: `Room ${room_id} was not found.`
+            });
         }
+
+        rooms[idx].maintenance = String(
+            maintenance === undefined
+                ? rooms[idx].maintenance !== "true"
+                : maintenance
+        );
+
+        await writeCSV(
+            roomsCsv,
+            roomHeaders,
+            rooms
+        );
 
         return res.status(200).json({
             success: true,
@@ -961,21 +2442,37 @@ const toggleMaintenance = async (req, res) => {
         });
     } catch (error) {
         console.error("Toggle maintenance error:", error);
-        return res.status(500).json({ success: false, message: "Server Error" });
+
+        return res.status(500).json({
+            success: false,
+            message: "Server Error"
+        });
     }
 };
+
+// --------------------------------------------------
+// EXPORTS
+// --------------------------------------------------
 
 module.exports = {
     getAllRooms,
     getRoomStats,
     getStudentsWaitingForAllocation,
     allocateRoom,
+
+    // Temporary vacation.
     vacateRoom,
+
+    // Permanent student account removal.
     cancelStudentRoomAllocationByWarden,
+    removeStudentAccount,
+
+    // Allocation-only helper retained separately.
     cancelStudentRoomAllocation,
+
     transferRoom,
     toggleMaintenance,
+
     getExpectedRoomBlock,
     validateStudentRoomBlock
 };
-

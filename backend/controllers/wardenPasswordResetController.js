@@ -144,7 +144,8 @@ async function findValidResetRecord(token) {
     const tokenHash = hashResetToken(token);
     const records = await withLock("warden-password-reset-store", readResetRecords);
     const record = records.find(item => item.token_hash === tokenHash);
-    if (!record || record.used || !Number.isFinite(Date.parse(record.expires_at)) ||
+    if (!record || record.used || record.delivery_status === "pending" ||
+        !Number.isFinite(Date.parse(record.expires_at)) ||
         Date.parse(record.expires_at) <= Date.now()) {
         return null;
     }
@@ -188,15 +189,16 @@ async function requestWardenPasswordReset(req, res) {
                 if (!lastRequest) {
                     const retainedRecords = records.filter(record =>
                         Number.isFinite(Date.parse(record.expires_at)) &&
-                        Date.parse(record.expires_at) > now &&
-                        record.email !== email
+                        Date.parse(record.expires_at) > now
                     );
                     retainedRecords.push({
                         token_hash: tokenHash,
                         email,
                         expires_at: expiresAt,
                         used: false,
-                        created_at: new Date(now).toISOString()
+                        created_at: new Date(now).toISOString(),
+                        delivery_status: "sent",
+                        sent_at: new Date(now).toISOString()
                     });
                     saveResetRecords(retainedRecords);
                     shouldSendEmail = true;
@@ -204,10 +206,29 @@ async function requestWardenPasswordReset(req, res) {
             });
 
             if (shouldSendEmail) {
-                sendWardenPasswordResetEmail({ email, resetLink: resetLinkUrl.toString() })
-                    .catch(error => {
-                        console.error("Could not send Warden password reset email:", error.message);
+                try {
+                    await sendWardenPasswordResetEmail({ email, resetLink: resetLinkUrl.toString() });
+                } catch (emailError) {
+                    await withLock("warden-password-reset-store", () => {
+                        const records = readResetRecords();
+                        saveResetRecords(records.filter(item => item.token_hash !== tokenHash));
                     });
+                    console.error("Could not send Warden password reset email:", {
+                        code: emailError.code || null,
+                        command: emailError.command || null,
+                        responseCode: emailError.responseCode || null
+                    });
+                    return res.status(503).json({
+                        success: false,
+                        message: "Unable to send the password reset email. Please try again later or contact the Hostel Administration Office."
+                    });
+                }
+                await withLock("warden-password-reset-store", () => {
+                    const records = readResetRecords();
+                    saveResetRecords(records.filter(item =>
+                        item.email !== email || item.token_hash === tokenHash
+                    ));
+                });
             }
         }
 
@@ -267,7 +288,8 @@ async function completeWardenPasswordReset(req, res) {
             const records = readResetRecords();
             const recordIndex = records.findIndex(item => item.token_hash === tokenHash);
             const record = records[recordIndex];
-            if (!record || record.used || !Number.isFinite(Date.parse(record.expires_at)) ||
+            if (!record || record.used || record.delivery_status === "pending" ||
+                !Number.isFinite(Date.parse(record.expires_at)) ||
                 Date.parse(record.expires_at) <= Date.now()) {
                 const error = new Error(INVALID_TOKEN_MESSAGE);
                 error.statusCode = 400;

@@ -231,6 +231,9 @@
     let currentPage = 1;
 
     let allOutpassRequests = [];
+    const requestedApplicationId =
+      new URLSearchParams(window.location.search).get("applicationId");
+    let requestedApplicationScrolled = false;
 
 
     const statusFilter =
@@ -244,6 +247,10 @@
 
     const pagination =
       document.getElementById("pagination");
+
+    if (requestedApplicationId) {
+      statusFilter.value = "";
+    }
 
 
     /* ============================================================
@@ -391,12 +398,19 @@
 
     function getFiltered() {
 
-      const selectedStatus =
-        statusFilter.value;
+      const selectedStatus = requestedApplicationId
+        ? ""
+        : statusFilter.value;
 
 
       return allOutpassRequests.filter(
         request => {
+          if (
+            requestedApplicationId &&
+            String(request.id) !== requestedApplicationId
+          ) {
+            return false;
+          }
 
           const status =
             String(
@@ -709,7 +723,7 @@
 
             return `
 
-              <div class="request-card">
+              <div class="request-card" data-outpass-request-card>
 
                 <div class="rc-head">
 
@@ -884,6 +898,18 @@
         filtered.length,
         totalPages
       );
+
+      if (requestedApplicationId && !requestedApplicationScrolled) {
+        const requestedCard =
+          requestGrid.querySelector("[data-outpass-request-card]");
+        if (requestedCard) {
+          requestedApplicationScrolled = true;
+          requestedCard.scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+          });
+        }
+      }
 
     }
 
@@ -1149,13 +1175,13 @@
         }
 
 
+        const emailDeliveryFailed = data.emailSent === false;
         showToast(
-          "success",
-          "Outpass approved",
-          `${data.outpass?.name ||
-          request.name ||
-          "Student"
-          }'s outpass has been approved.`
+          emailDeliveryFailed ? "warning" : "success",
+          emailDeliveryFailed ? "Outpass approved; email not sent" : "Outpass approved",
+          emailDeliveryFailed
+            ? data.message
+            : `${data.outpass?.name || request.name || "Student"}'s outpass has been approved.`
         );
 
 

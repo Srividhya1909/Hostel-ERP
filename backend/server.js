@@ -8,6 +8,7 @@ const express = require("express");
 const cors = require("cors");
 
 const { initDB } = require("./services/dbInit");
+const { verifyEmailTransport } = require("./services/emailService");
 
 // Automatic late outpass alert checker
 const {
@@ -158,11 +159,6 @@ app.use(
 
 const PORT = process.env.PORT || 3000;
 
-const { STATIC_ADMIN } = require("./config/adminCredentials");
-
-const adminUsername = STATIC_ADMIN.admin_id;
-const adminPassword = STATIC_ADMIN.password;
-
 // ============================================================
 // AUTOMATIC OUTPASS ALERT SCHEDULER
 // ============================================================
@@ -245,11 +241,7 @@ async function startServer() {
                 );
 
                 console.log(
-                    ` Admin Portal login -> username: ${adminUsername} | password: ${adminPassword}`
-                );
-
-                console.log(
-                    "   (set in backend/.env as ADMIN_USERNAME / ADMIN_PASSWORD)"
+                    " Admin Portal credentials are configured; they are not displayed in logs."
                 );
 
                 console.log(
@@ -259,6 +251,16 @@ async function startServer() {
                 console.log(
                     "Server is actively listening. Keep this terminal open."
                 );
+
+                verifyEmailTransport().then(() => {
+                    console.log("Email SMTP transport verified; this does not confirm recipient delivery.");
+                }).catch(error => {
+                    console.error("Email SMTP verification failed:", {
+                        code: error.code || null,
+                        command: error.command || null,
+                        responseCode: error.responseCode || null
+                    });
+                });
 
             }
         );

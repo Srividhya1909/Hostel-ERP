@@ -425,7 +425,7 @@ function handleGatekeeperLogin() {
   if (!form) return;
   const alertBox = document.getElementById("loginAlert");
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     hideAlert(alertBox);
 
@@ -437,17 +437,40 @@ function handleGatekeeperLogin() {
       return;
     }
 
-    if (typeof gkLogin !== "function") {
+    if (typeof gkStartSessionFromAccount !== "function") {
       showAlert(alertBox, "Gatekeeper module failed to load. Please contact the administrator.", "error");
       return;
     }
 
-    const result = gkLogin(idVal, passVal);
-    if (result.ok) {
+    /* Authenticate against the backend (database/gatekeeper.csv) so that
+       Admin changes - new accounts, password changes, Deactivate, Delete -
+       are enforced at login. The browser never decides on its own. */
+    try {
+      const apiBase = (window.location.port === "3000") ? "" : "http://localhost:3000";
+      const response = await fetch(`${apiBase}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gatekeeper_id: idVal, password: passVal, role: "gatekeeper" })
+      });
+
+      let body = {};
+      try { body = await response.json(); } catch (err) { body = {}; }
+
+      if (!response.ok || !body.success) {
+        showAlert(alertBox, body.message || "Invalid ID or password.", "error");
+        return;
+      }
+
+      const result = gkStartSessionFromAccount(body.gatekeeper || body.user);
+      if (!result.ok) {
+        showAlert(alertBox, result.error, "error");
+        return;
+      }
       showAlert(alertBox, `Login successful. Welcome, ${result.session.name}! Redirecting…`, "success");
       setTimeout(() => goTo("gatekeeper/dashboard.html"), 800);
-    } else {
-      showAlert(alertBox, result.error, "error");
+    } catch (err) {
+      console.error("Gatekeeper login error:", err);
+      showAlert(alertBox, "Unable to connect to the backend server.", "error");
     }
   });
 }
@@ -458,7 +481,9 @@ function handleGatekeeperLogin() {
 function initForgotPassword() {
   document.querySelectorAll(".forgot-pass-link").forEach((link) => {
     const href = link.getAttribute("href");
-    if (href === "student-forget-password.html" || href === "warden-forgot-password.html") return;
+    if (href === "student-forget-password.html" ||
+        href === "warden-forgot-password.html" ||
+        href === "forget_password.html?role=admin") return;
     link.addEventListener("click", (e) => {
       e.preventDefault();
       alert("Please contact the Hostel Administration Office to reset your password. (Demo — self-service reset is not available.)");

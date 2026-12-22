@@ -1,0 +1,358 @@
+.outpass-page {
+    background: #dbeafe;
+    color: #172554;
+}
+
+.outpass-page .main-content {
+    width: 100%;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 18px 14px 30px;
+    background: #dbeafe;
+}
+
+.outpass-page .welcome {
+    padding: 18px;
+    margin-bottom: 14px;
+    border: 1px solid #dbe7fb;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(30, 58, 138, 0.08);
+}
+
+.outpass-page .welcome h2 {
+    margin: 2px 0 4px;
+    color: #1e3a8a;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.outpass-page .welcome p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.outpass-page .page-eyebrow {
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.outpass-page .outpass-card {
+    width: 100%;
+    margin: 0 auto;
+    padding: 18px;
+    text-align: left;
+    border: 1px solid #dbe7fb;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(30, 58, 138, 0.1);
+    cursor: default;
+    transition: none;
+}
+
+.outpass-page .outpass-card:hover {
+    transform: none;
+    box-shadow: 0 12px 32px rgba(30, 58, 138, 0.1);
+}
+
+.outpass-page .form-section {
+    padding-bottom: 18px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid #e8eef8;
+}
+
+.outpass-page .form-section:last-of-type {
+    margin-bottom: 0;
+}
+
+.outpass-page .form-section h3 {
+    margin: 0 0 16px;
+    color: #1e3a8a;
+    font-size: 19px;
+    font-weight: 600;
+}
+
+.outpass-page .student-fields,
+.outpass-page .schedule-fields {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+}
+
+.outpass-page .form-field {
+    min-width: 0;
+}
+
+.outpass-page .form-field label {
+    display: block;
+    margin-bottom: 6px;
+    color: #111827;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.outpass-page .textbox {
+    height: 46px;
+    margin: 0;
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #fff;
+    color: #172554;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.outpass-page textarea.textbox {
+    height: auto;
+    min-height: 112px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.outpass-page .textbox:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.outpass-page .textbox[readonly] {
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.outpass-page .time-field h4 {
+    margin: 2px 0 12px;
+    color: #111827;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.outpass-page .time-choice {
+    margin-top: 10px;
+}
+
+.outpass-page .time-choice select {
+    width: 100%;
+}
+
+.outpass-page .field-help {
+    display: block;
+    margin-top: 8px;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.outpass-page .field-help.invalid {
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+.outpass-page .proof-field {
+    margin-top: 18px;
+}
+
+.outpass-page .upload-box {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 86px;
+    padding: 14px 16px;
+    border: 1.5px dashed #93b4f3;
+    border-radius: 12px;
+    background: #f8fbff;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.outpass-page .upload-box.dragging {
+    border-color: #2563eb;
+    background: #edf4ff;
+}
+
+.outpass-page .upload-box input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+.outpass-page .upload-icon {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border-radius: 10px;
+    background: #dbeafe;
+    color: #2563eb;
+}
+
+.outpass-page .upload-icon svg {
+    width: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.outpass-page .upload-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.outpass-page .upload-copy strong {
+    color: #1e3a8a;
+    font-size: 15px;
+}
+
+.outpass-page .upload-copy span {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.outpass-page .choose-file-btn {
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid #2563eb;
+    border-radius: 8px;
+    background: #fff;
+    color: #2563eb;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.outpass-page .choose-file-btn:hover {
+    background: #eff6ff;
+}
+
+.outpass-page .selected-file {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #334155;
+    font-size: 13px;
+}
+
+.outpass-page .selected-file[hidden] {
+    display: none;
+}
+
+.outpass-page .selected-file span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.outpass-page .selected-file button {
+    flex: 0 0 auto;
+    padding: 3px 6px;
+    background: transparent;
+    color: #dc2626;
+    font-size: 13px;
+}
+
+.outpass-page .selected-file button:hover {
+    background: transparent;
+    color: #991b1b;
+}
+
+.outpass-page .selected-file button:disabled,
+.outpass-page .choose-file-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.outpass-page .form-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 22px;
+}
+
+.outpass-page #outpassSubmitBtn {
+    min-width: 164px;
+    height: 46px;
+    padding: 0 20px;
+    border-radius: 9px;
+    background: #2563eb;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.outpass-page #outpassSubmitBtn:hover {
+    background: #1d4ed8;
+}
+
+.outpass-page #outpassSubmitBtn:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.outpass-page .back-to-dashboard {
+    margin: 0;
+    font-size: 14px;
+}
+
+.outpass-page .form-alert {
+    margin-bottom: 16px;
+}
+
+@media (max-width: 600px) {
+    .outpass-page .main-content {
+        padding: 10px 8px 22px;
+    }
+
+    .outpass-page .welcome {
+        padding: 15px;
+        margin-bottom: 12px;
+    }
+
+    .outpass-page .outpass-card {
+        padding: 15px;
+    }
+
+    .outpass-page .form-section {
+        padding-bottom: 16px;
+        margin-bottom: 16px;
+    }
+
+    .outpass-page .upload-box {
+        grid-template-columns: auto 1fr;
+        padding: 12px;
+    }
+
+    .outpass-page .choose-file-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .outpass-page .form-actions {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .outpass-page #outpassSubmitBtn {
+        width: 100%;
+    }
+
+    .outpass-page .back-to-dashboard {
+        text-align: center;
+    }
+}

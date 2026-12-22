@@ -15,6 +15,7 @@ const MOVEMENTS_CSV = path.join(dbDir, "movements.csv");
 const QR_TOKENS_CSV = path.join(dbDir, "qr_tokens.csv");
 const GRIEVANCES_CSV = path.join(dbDir, "grievances.csv");
 const ROOM_REMOVALS_CSV = path.join(dbDir, "room_removals.csv");
+const ROOM_TRANSFERS_CSV = path.join(dbDir, "room_transfers.csv");
 const VACATED_STUDENTS_CSV = path.join(dbDir, "vacated_students.csv");
 
 const BLOCKS_CSV = path.join(dbDir, "blocks.csv");
@@ -186,6 +187,18 @@ const roomRemovalHeaders = [
     { id: "removed_by_name", title: "removed_by_name" },
     { id: "removed_at", title: "removed_at" },
     { id: "status", title: "status" }
+];
+const roomTransferHeaders = [
+    { id: "transfer_id", title: "transfer_id" },
+    { id: "student_id", title: "student_id" },
+    { id: "roll_no", title: "roll_no" },
+    { id: "student_name", title: "student_name" },
+    { id: "previous_room", title: "previous_room" },
+    { id: "new_room", title: "new_room" },
+    { id: "transferred_at", title: "transferred_at" },
+    { id: "reason", title: "reason" },
+    { id: "transferred_by_id", title: "transferred_by_id" },
+    { id: "transferred_by_name", title: "transferred_by_name" }
 ];
 const vacatedStudentHeaders = [
     { id: "roll_no", title: "roll_no" },
@@ -663,7 +676,11 @@ async function initDB() {
     if (!fs.existsSync(ROOM_REMOVALS_CSV)) {
         await writeCSV(ROOM_REMOVALS_CSV, roomRemovalHeaders, []);
     }
-    // 7c. Initialize permanent hostel vacation records
+    // 7c. Initialize room transfer history if missing
+    if (!fs.existsSync(ROOM_TRANSFERS_CSV)) {
+        await writeCSV(ROOM_TRANSFERS_CSV, roomTransferHeaders, []);
+    }
+    // 7d. Initialize permanent hostel vacation records
     if (!fs.existsSync(VACATED_STUDENTS_CSV)) {
         await writeCSV(VACATED_STUDENTS_CSV, vacatedStudentHeaders, []);
     }
@@ -827,6 +844,8 @@ module.exports = {
     grievanceHeaders,
     ROOM_REMOVALS_CSV,
     roomRemovalHeaders,
+    ROOM_TRANSFERS_CSV,
+    roomTransferHeaders,
     VACATED_STUDENTS_CSV,
     vacatedStudentHeaders,
     BLOCKS_CSV,

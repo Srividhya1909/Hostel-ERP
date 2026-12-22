@@ -27,6 +27,7 @@ function readResetRecords() {
 }
 
 function saveResetRecords(records) {
+    fs.mkdirSync(path.dirname(resetStore), { recursive: true });
     const temporaryFile = `${resetStore}.${process.pid}.tmp`;
     fs.writeFileSync(temporaryFile, JSON.stringify(records, null, 2), "utf8");
     fs.renameSync(temporaryFile, resetStore);
@@ -97,15 +98,17 @@ const requestStudentPasswordReset = async (req, res) => {
 
                 if (!lastRequest) {
                     const retainedRecords = records.filter(record =>
-                        Date.parse(record.expires_at) > now &&
-                        record.email !== email
+                        Number.isFinite(Date.parse(record.expires_at)) &&
+                        Date.parse(record.expires_at) > now
                     );
                     retainedRecords.push({
                         token_hash: tokenHash,
                         email,
                         expires_at: expiresAt,
                         used: false,
-                        created_at: new Date(now).toISOString()
+                        created_at: new Date(now).toISOString(),
+                        delivery_status: "sent",
+                        sent_at: new Date(now).toISOString()
                     });
                     saveResetRecords(retainedRecords);
                     shouldSendEmail = true;
@@ -113,14 +116,34 @@ const requestStudentPasswordReset = async (req, res) => {
             });
 
             if (shouldSendEmail) {
-                sendPasswordResetEmail({
-                    name: student.full_name || "Student",
-                    email,
-                    resetLink: resetLinkUrl.toString(),
-                    role: "student",
-                    expiresInMinutes: 15
-                }).catch(error => {
-                    console.error("Could not send Student password reset email:", error.message);
+                try {
+                    await sendPasswordResetEmail({
+                        name: student.full_name || "Student",
+                        email,
+                        resetLink: resetLinkUrl.toString(),
+                        role: "student",
+                        expiresInMinutes: 15
+                    });
+                } catch (emailError) {
+                    await withLock("student-password-reset-store", async () => {
+                        const records = readResetRecords();
+                        saveResetRecords(records.filter(item => item.token_hash !== tokenHash));
+                    });
+                    console.error("Could not send Student password reset email:", {
+                        code: emailError.code || null,
+                        command: emailError.command || null,
+                        responseCode: emailError.responseCode || null
+                    });
+                    return res.status(503).json({
+                        success: false,
+                        message: "Unable to send the password reset email. Please try again later or contact the Hostel Administration Office."
+                    });
+                }
+                await withLock("student-password-reset-store", async () => {
+                    const records = readResetRecords();
+                    saveResetRecords(records.filter(item =>
+                        item.email !== email || item.token_hash === tokenHash
+                    ));
                 });
             }
         }
@@ -148,7 +171,8 @@ const verifyStudentPasswordReset = async (req, res) => {
         const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
         const records = readResetRecords();
         const record = records.find(item => item.token_hash === tokenHash);
-        if (!record || record.used || Date.parse(record.expires_at) <= Date.now()) {
+        if (!record || record.used || record.delivery_status === "pending" ||
+            Date.parse(record.expires_at) <= Date.now()) {
             return res.status(400).json({
                 success: false,
                 message: "This reset link is invalid or has expired. Request a new link."
@@ -195,7 +219,8 @@ const completeStudentPasswordReset = async (req, res) => {
             const records = readResetRecords();
             const recordIndex = records.findIndex(item => item.token_hash === tokenHash);
             const record = records[recordIndex];
-            if (!record || record.used || Date.parse(record.expires_at) <= Date.now()) {
+            if (!record || record.used || record.delivery_status === "pending" ||
+                Date.parse(record.expires_at) <= Date.now()) {
                 const error = new Error("This reset link is invalid or has expired. Request a new link.");
                 error.statusCode = 400;
                 throw error;

@@ -8,6 +8,7 @@ backend/node_modules/
 backend/.env
 .env
 backend/database/student_password_resets.json
+backend/database/admin_password_override.json
 
 # Uploaded files at runtime
 backend/uploads/*

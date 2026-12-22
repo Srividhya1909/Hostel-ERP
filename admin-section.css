@@ -64,3 +64,4 @@
   .modal-panel{width:100%;padding:16px}
   .modal-panel>#modalBody{font-size:14px}
 }
+.form-grid select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d1d5db;border-radius:8px;background:var(--card-bg,#fff);color:inherit}
