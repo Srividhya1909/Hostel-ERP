@@ -1,4 +1,5 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1797961301190,admin,LOGIN,admin,admin,Admin login,2026-12-22T17:41:41.191Z
 AUD-1797960042884,admin,CREATE,rooms,C101,Room C101 saved with capacity 4,2026-12-22T17:20:42.884Z
 AUD-1797959994477,admin,CREATE,blocks,BLK-C,Block C saved,2026-12-22T17:19:54.477Z
 AUD-1797959974656,admin,DELETE,blocks,BLK-C,Block deleted; 1 rooms and 0 student allocations affected,2026-12-22T17:19:34.656Z

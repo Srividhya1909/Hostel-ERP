@@ -79,6 +79,20 @@ const reportRows = {
         }
     ],
 
+    "blocks.csv": [
+        { block_id: "BLK-A", identifier: "A", name: "Block A", hostel_type: "Boys Hostel" },
+        { block_id: "BLK-B", identifier: "B", name: "Block B", hostel_type: "Girls Hostel" }
+    ],
+
+    "rooms.csv": [
+        { room_id: "A101", block: "A" },
+        { room_id: "A105", block: "A" },
+        { room_id: "A106", block: "A" },
+        { room_id: "A107", block: "A" },
+        { room_id: "B102", block: "B" },
+        { room_id: "B201", block: "B" }
+    ],
+
     "room_removals.csv": [
         { removal_id: "12", student_id: "ADM-1", roll_no: "R-1", student_name: "Vacated One", room_no: "A101", block: "A", reason: "Student left hostel", removed_by_name: "Warden One", removed_at: `${reportYear}-12-15T12:00:00.000Z`, status: "Cancelled" },
         { removal_id: "13", student_id: "ADM-2", roll_no: "R-2", student_name: "Vacated Two", room_no: "B102", block: "B", reason: "Account removed", removed_by_name: "Warden Two", removed_at: `${reportYear}-12-14T12:00:00.000Z`, status: "Account Removed" },
@@ -300,6 +314,100 @@ test("approved report filters and vacated-history dates return the correct recor
     assert.equal(removalPdfResponse.statusCode, 404);
     assert.match(removalPdfResponse.body.message, /No records match/);
     assert.doesNotMatch(removalPdfResponse.body.message, /Unknown Warden report type/);
+});
+
+test("vacated history is scoped by saved block type and tolerates incomplete optional fields", async () => {
+    const previousVacatedRows = reportRows["vacated_students.csv"];
+    const previousBlocks = reportRows["blocks.csv"];
+    const previousRooms = reportRows["rooms.csv"];
+    reportRows["vacated_students.csv"] = [
+        {
+            roll_no: "R-C",
+            full_name: "Boys Block Record",
+            gender: "Female",
+            previous_block: "C",
+            previous_room_no: "C101",
+            vacated_at: `${reportYear}-12-15T12:00:00.000Z`
+        },
+        {
+            roll_no: "R-D",
+            full_name: "Girls Block Record",
+            gender: "Male",
+            previous_block: "D",
+            previous_room_no: "D101",
+            vacated_at: `${reportYear}-12-16T12:00:00.000Z`
+        },
+        {
+            admission_no: "ADM-C2",
+            full_name: "Missing Block Record",
+            previous_room_no: "C102",
+            vacated_at: `15/12/${reportYear}`
+        },
+        {
+            roll_no: "R-UNKNOWN",
+            full_name: "Unclassified Record",
+            gender: "Male",
+            vacated_at: `${reportYear}-12-15T12:00:00.000Z`
+        }
+    ];
+    reportRows["blocks.csv"] = [
+        { block_id: "BLK-C", identifier: "C", hostel_type: "Boys Hostel" },
+        { block_id: "BLK-D", identifier: "D", hostel_type: "Girls Hostel" }
+    ];
+    reportRows["rooms.csv"] = [
+        { room_id: "C101", block: "C" },
+        { room_id: "C102", block: "C" },
+        { room_id: "D101", block: "D" }
+    ];
+
+    try {
+        const controller = loadController();
+        const range = {
+            from: `${reportYear}-12-15`,
+            to: `${reportYear}-12-15`
+        };
+        const boysReport = await controller.buildWardenReport(
+            "vacated-history",
+            range,
+            "Male"
+        );
+        const girlsReport = await controller.buildWardenReport(
+            "vacated-history",
+            range,
+            "Female"
+        );
+
+        assert.deepEqual(
+            boysReport.rows.map(row => row.studentId),
+            ["R-C", "ADM-C2"]
+        );
+        assert.equal(boysReport.rows[1].previousBlock, "—");
+        assert.equal(boysReport.rows[1].vacatedAt, `15/12/${reportYear}`);
+        assert.equal(girlsReport.total, 0);
+
+        const girlsFullRange = await controller.buildWardenReport(
+            "vacated-history",
+            {},
+            "Female"
+        );
+        assert.deepEqual(
+            girlsFullRange.rows.map(row => row.studentId),
+            ["R-D"]
+        );
+
+        const response = new MockResponse();
+        await controller.getWardenReport({
+            params: { reportType: "vacated-history" },
+            query: { from: `${reportYear}-12-18`, to: `${reportYear}-12-18` },
+            wardenAllowedGender: "Male"
+        }, response);
+        assert.equal(response.statusCode, 200);
+        assert.equal(response.body.report.total, 0);
+    } finally {
+        reportRows["vacated_students.csv"] = previousVacatedRows;
+        reportRows["blocks.csv"] = previousBlocks;
+        reportRows["rooms.csv"] = previousRooms;
+    }
 });
 
 test("PDF download contains a real multi-page PDF for filtered data and refuses empty reports", async () => {

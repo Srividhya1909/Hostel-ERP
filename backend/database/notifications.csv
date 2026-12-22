@@ -1,4 +1,21 @@
 id,type,title,text,time,read,roll,audience
+252,success,Student Returned to Hostel,"zara (24AI010, Room B201) has returned. In: 11:27 pm · Out was: 23:25",2026-12-22T17:57:55.292Z,false,24AI010,warden
+251,success,Student Returned to Hostel,zara has returned to the hostel. In Time: 11:27 pm · Outpass · Out Time: 23:25,2026-12-22T17:57:55.279Z,true,24AI010,student
+250,info,Student Exited Hostel,"zara (24AI010, Room B201) has exited the hostel. Outpass · Out: 23:25 · Expected Return: 23:30",2026-12-22T17:55:25.966Z,false,24AI010,warden
+249,info,Student Exited Hostel,zara has exited the hostel. Out Time: 23:25 · Outpass · Expected Return: 23:30,2026-12-22T17:55:25.958Z,true,24AI010,student
+248,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261222-703,2026-12-22T17:54:19.915Z,true,24AI010,student
+247,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-22T17:53:49.213Z,true,24AI010,student
+246,info,New Outpass Application,"Application ID: 34
+Student Name: zara
+Roll Number: 24AI010
+Department: BBA
+Year: 2nd Year
+Room Number: B201
+Outpass Date: 22/12/2026
+Expected Departure Time: 11:25 PM
+Expected Return Date and Time: 22/12/2026 11:30 PM
+Reason for Outpass: Shop
+Application Submission Date and Time: 22/12/2026, 11:23:49 pm",2026-12-22T17:53:49.203Z,false,24AI010,warden
 245,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261222-548,2026-12-22T01:12:40.359Z,false,AMJ203,student
 244,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-22T01:11:40.114Z,false,AMJ203,student
 243,info,New Outpass Request Received,Radha (AMJ203) requested outpass until 06:43. Purpose: movie,2026-12-22T01:11:40.106Z,false,AMJ203,warden
@@ -48,8 +65,8 @@ Department: Not available
 Year: Not available
 Room Number: A118
 Expected Return Date and Time: 10/12/2026, 10:16:00 pm
-Current Date and Time: 22/12/2026, 10:57:52 pm
-Late Duration: 12 day(s) 41 minute(s)
+Current Date and Time: 22/12/2026, 11:31:24 pm
+Late Duration: 12 day(s) 1 hour(s) 15 minute(s)
 Current Status: Late Outpass Return
 Outpass ID: 20
 Movement ID: 7",2026-12-11T14:31:57.636Z,false,24AI009,warden

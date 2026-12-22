@@ -139,18 +139,18 @@ function normalizeDate(value) {
 
 
 function normalizeVacatedDate(value) {
-    const raw = text(value).trim();
-    if (!raw) return null;
+    const raw = text(value);
+    if (/^\d{4}-\d{2}-\d{2}T/i.test(raw)) {
+        const date = new Date(raw);
+        if (Number.isNaN(date.getTime())) return null;
 
-    const date = new Date(raw);
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+    }
 
-    if (Number.isNaN(date.getTime())) return null;
-
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
+    return normalizeDate(raw);
 }
 
 
@@ -242,6 +242,24 @@ function isReportAllowedForWarden(
     // Do not expose records if the Warden's gender is invalid.
     if (!expectedHostelType) return false;
 
+    if (type === "vacated-history") {
+        const previousBlock = text(record.previous_block);
+        const roomNumber = text(record.previous_room_no || record.room_no);
+        let recordedHostelType = text(
+            hostelTypeByBlock.get(previousBlock.toLowerCase())
+        );
+
+        if (!recordedHostelType && roomNumber) {
+            const blockIdentifier = blockByRoom.get(roomNumber.toLowerCase()) || "";
+            recordedHostelType = text(
+                hostelTypeByBlock.get(blockIdentifier.toLowerCase())
+            );
+        }
+
+        return recordedHostelType.toLowerCase() ===
+            expectedHostelType.toLowerCase();
+    }
+
     const student = findReportStudent(record, studentById);
 
     // Prefer the student's actual gender when available.
@@ -261,12 +279,8 @@ function isReportAllowedForWarden(
         const previousRoom = text(record.previous_room || record.old_room);
         blockIdentifier = blockByRoom.get(previousRoom.toLowerCase()) || "";
     } else {
-        const roomNumber = type === "vacated-history"
-            ? text(record.previous_room_no || record.room_no)
-            : text(record.room_no || record.roomNumber);
-        blockIdentifier = type === "vacated-history"
-            ? text(record.previous_block)
-            : "";
+        const roomNumber = text(record.room_no || record.roomNumber);
+        blockIdentifier = "";
         if (!blockIdentifier && roomNumber) {
             blockIdentifier = blockByRoom.get(roomNumber.toLowerCase()) || "";
         }
@@ -285,7 +299,7 @@ function makeReportRow(type, record, studentById) {
         return {
             studentName: text(record.full_name || matchedStudent?.full_name) || "—",
             studentId: text(record.roll_no || record.admission_no || matchedStudent?.roll_no || record.student_id) || "—",
-            previousBlock: text(record.previous_block || getRoomBlock(record.previous_room_no || record.room_no)) || "—",
+            previousBlock: text(record.previous_block) || "—",
             previousRoom: text(record.previous_room_no || record.room_no) || "—",
             vacatedAt: formatDateDmy(record.vacated_at) || "—",
             reason: text(record.vacated_reason) || "—",
@@ -413,7 +427,7 @@ sourceRows = sourceRows.filter(record =>
                 // Keep every valid vacated student record.
                 return Boolean(
                     text(record.full_name) &&
-                    text(record.roll_no) &&
+                    text(record.roll_no || record.admission_no) &&
                     text(record.vacated_at)
                 );
             }
