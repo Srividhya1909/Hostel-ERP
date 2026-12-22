@@ -44,15 +44,18 @@
         <p class="auth-sub">Enter your admission number and password to continue.</p>
 
         <div class="alert" id="loginAlert"></div>
-
-        <form id="studentLoginForm" novalidate>
-          <div class="field">
-            <label for="sAdmissionNo">Admission Number</label>
-            <div class="input-wrap">
-              <input type="text" id="sAdmissionNo" name="admissionNo" placeholder="e.g. AMJ2024001"
-                autocomplete="username" required>
-            </div>
-          </div>
+<form id="studentLoginForm" novalidate>
+  <div class="field">
+    <label for="sRollNo">Roll Number</label>
+    <input
+      type="text"
+      id="sRollNo"
+      name="roll_no"
+      placeholder="e.g. 24AI010"
+      autocomplete="username"
+      required
+    >
+  </div>
 
           <div class="field has-icon">
             <label for="sPassword">Password</label>
