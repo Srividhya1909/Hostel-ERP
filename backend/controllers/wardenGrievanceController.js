@@ -6,6 +6,7 @@ const {
     readCSV,
     appendCSV
 } = require("../services/csvService");
+const { withLock } = require("../services/asyncLock");
 
 const {
     GRIEVANCES_CSV,
@@ -36,39 +37,75 @@ function validDate(value) {
 // Notify Admin about Warden inspection grievance
 async function notifyAdmin(grievance) {
     try {
-        const notifications = await readCSV(NOTIFICATIONS_CSV);
+        await withLock(NOTIFICATIONS_CSV, async () => {
+            const notifications = await readCSV(NOTIFICATIONS_CSV);
 
-        const nextId = String(
-            notifications.reduce(
-                (max, item) => Math.max(max, parseInt(item.id, 10) || 0),
-                0
-            ) + 1
-        );
+            const nextId = String(
+                notifications.reduce(
+                    (max, item) => Math.max(max, parseInt(item.id, 10) || 0),
+                    0
+                ) + 1
+            );
 
-        notifications.unshift({
-            id: nextId,
-            type: "warning",
-            title: "New Warden Inspection Grievance",
-            text:
-                `${grievance.submitted_by_name} (${grievance.submitted_by_id}) ` +
-                `reported ${grievance.amenity} in Room ${grievance.room_no}. ` +
-                `Issue: ${grievance.issue_category}.`,
-            time: new Date().toISOString(),
-            read: "false",
-            roll: "",
-            audience: "admin"
+            notifications.unshift({
+                id: nextId,
+                type: "warning",
+                title: "New Warden Inspection Grievance",
+                text:
+                    `${grievance.submitted_by_name} (${grievance.submitted_by_id}) ` +
+                    `reported ${grievance.amenity} in Room ${grievance.room_no}. ` +
+                    `Issue: ${grievance.issue_category}.`,
+                time: new Date().toISOString(),
+                read: "false",
+                roll: "",
+                audience: "admin"
+            });
+
+            const { writeCSV } = require("../services/csvService");
+
+            await writeCSV(
+                NOTIFICATIONS_CSV,
+                notificationHeaders,
+                notifications
+            );
         });
-
-        const { writeCSV } = require("../services/csvService");
-
-        await writeCSV(
-            NOTIFICATIONS_CSV,
-            notificationHeaders,
-            notifications
-        );
 
     } catch (error) {
         console.error("Admin grievance notification error:", error);
+    }
+}
+
+// GET /api/warden/grievances
+async function getWardenGrievances(req, res) {
+    try {
+        const wardenId = clean(req.warden?.employee_id).toLowerCase();
+        if (!wardenId) {
+            return res.status(401).json({
+                success: false,
+                message: "Warden authentication required."
+            });
+        }
+
+        const grievances = await readCSV(GRIEVANCES_CSV);
+        const submittedGrievances = grievances
+            .filter(grievance =>
+                clean(grievance.grievance_id).toUpperCase().startsWith("WGR-") &&
+                clean(grievance.submitted_by_id).toLowerCase() === wardenId
+            )
+            .sort((a, b) =>
+                clean(b.submitted_at).localeCompare(clean(a.submitted_at))
+            );
+
+        return res.status(200).json({
+            success: true,
+            grievances: submittedGrievances
+        });
+    } catch (error) {
+        console.error("Get Warden grievances error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to load Warden grievance history."
+        });
     }
 }
 
@@ -76,6 +113,7 @@ async function notifyAdmin(grievance) {
 async function submitWardenGrievance(req, res) {
     try {
         const body = req.body || {};
+        const authenticatedWarden = req.warden || {};
 
         const roomNo = clean(body.room_no).toUpperCase();
         const block = clean(body.block);
@@ -83,8 +121,8 @@ async function submitWardenGrievance(req, res) {
         const amenity = clean(body.amenity);
         const issueCategory = clean(body.issue_category);
         const description = clean(body.description);
-        const submittedByName = clean(body.submitted_by_name);
-        const submittedById = clean(body.submitted_by_id);
+        const submittedByName = clean(authenticatedWarden.full_name || authenticatedWarden.name);
+        const submittedById = clean(authenticatedWarden.employee_id);
         const inspectionDate = clean(body.inspection_date);
 
         const severity = allowedSeverities.find(
@@ -153,10 +191,8 @@ async function submitWardenGrievance(req, res) {
             status: "Pending"
         };
 
-        await appendCSV(
-            GRIEVANCES_CSV,
-            grievanceHeaders,
-            grievance
+        await withLock(GRIEVANCES_CSV, () =>
+            appendCSV(GRIEVANCES_CSV, grievanceHeaders, grievance)
         );
 
         await notifyAdmin(grievance);
@@ -178,5 +214,6 @@ async function submitWardenGrievance(req, res) {
 }
 
 module.exports = {
+    getWardenGrievances,
     submitWardenGrievance
 };

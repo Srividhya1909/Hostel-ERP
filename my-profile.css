@@ -1,0 +1,195 @@
+.student-profile-page {
+    min-height: 100vh;
+    background: #dbeafe;
+    color: #172554;
+}
+
+.student-profile-page .main-content {
+    width: 100%;
+    max-width: 760px;
+    min-height: 100vh;
+    margin: 0 auto;
+    padding: 18px 14px 30px;
+    background: #dbeafe;
+}
+
+.student-profile-page .welcome {
+    padding: 18px;
+    margin-bottom: 14px;
+    border: 1px solid #dbe7fb;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(30, 58, 138, 0.08);
+}
+
+.student-profile-page .welcome h2 {
+    margin: 2px 0 4px;
+    color: #1e3a8a;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.student-profile-page .welcome p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.student-profile-page .card.profile-card {
+    width: 100%;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 22px;
+    text-align: left;
+    border: 1px solid #dbe7fb;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(30, 58, 138, 0.1);
+    cursor: default;
+    transition: none;
+}
+
+.student-profile-page .card.profile-card:hover {
+    transform: none;
+    box-shadow: 0 12px 32px rgba(30, 58, 138, 0.1);
+}
+
+.student-profile-page .profile-image {
+    display: grid;
+    width: 132px;
+    height: 132px;
+    place-items: center;
+    margin: 0 auto 20px;
+    overflow: hidden;
+    border: 4px solid #1e3a8a;
+    border-radius: 50%;
+    background: #eff6ff;
+}
+
+.student-profile-page .profile-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.student-profile-page .profile-image[data-photo-state="unavailable"]::after {
+    padding: 10px;
+    color: #64748b;
+    content: "Photo unavailable";
+    font-size: 12px;
+    font-weight: 500;
+    text-align: center;
+}
+
+.student-profile-page .profile-image img[hidden] {
+    display: none;
+}
+
+.student-profile-page .profile-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.student-profile-page .profile-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    color: #172554;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+}
+
+.student-profile-page .profile-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.student-profile-page .profile-table td:first-child {
+    width: 36%;
+    color: #111827;
+    font-weight: 600;
+}
+
+.student-profile-page .profile-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #e8eef8;
+}
+
+.student-profile-page .back-to-dashboard {
+    margin: 0;
+    color: #1e3a8a;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.student-profile-page .logout-btn {
+    width: auto;
+    min-height: 42px;
+    padding: 9px 20px;
+    border-radius: 9px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+@media (max-width: 600px) {
+    .student-profile-page .main-content {
+        padding: 10px 8px 22px;
+    }
+
+    .student-profile-page .welcome {
+        padding: 15px;
+        margin-bottom: 12px;
+    }
+
+    .student-profile-page .card.profile-card {
+        padding: 16px 14px;
+    }
+
+    .student-profile-page .profile-table,
+    .student-profile-page .profile-table tbody,
+    .student-profile-page .profile-table tr,
+    .student-profile-page .profile-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .student-profile-page .profile-table tr {
+        padding: 9px 0;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .student-profile-page .profile-table tr:last-child {
+        border-bottom: 0;
+    }
+
+    .student-profile-page .profile-table td {
+        padding: 2px 4px;
+        border: 0;
+    }
+
+    .student-profile-page .profile-table td:first-child {
+        width: 100%;
+        padding-bottom: 1px;
+    }
+
+    .student-profile-page .profile-actions {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .student-profile-page .back-to-dashboard {
+        text-align: center;
+    }
+
+    .student-profile-page .logout-btn {
+        width: 100%;
+    }
+}

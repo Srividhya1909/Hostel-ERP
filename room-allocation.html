@@ -649,9 +649,9 @@
         }
         overlay.classList.remove("open");
         openConfirmModal({
-          title: "Confirm Room Allocation Removal",
-          message: `Student: ${button.dataset.studentName} (${button.dataset.studentId})\nRoom: ${button.dataset.roomId} · Block: ${button.dataset.roomId[0]}\nPurpose: ${reason}\n\nRemove this student from the room?`,
-          confirmLabel: "Confirm Removal",
+          title: "Permanently Remove Student Account?",
+          message: `Student: ${button.dataset.studentName} (${button.dataset.studentId})\nRoom: ${button.dataset.roomId} · Block: ${button.dataset.roomId[0]}\nPurpose: ${reason}\n\nThis permanently removes the student's account, registration details, room allocation, login credentials, operational student records, and uploaded documents. This cannot be undone. Required institutional movement, grievance, and removal audit history will be retained. The student must register again and receive Warden approval before accessing the Student Dashboard.\n\nProceed with permanent removal?`,
+          confirmLabel: "Permanently Remove",
           confirmClass: "btn-danger",
           onConfirm: () => {
   console.log("CONFIRM BUTTON CLICKED:", reason);
@@ -668,10 +668,8 @@
         const result = await removeStudentFromRoom(button.dataset.roomId, button.dataset.studentId, reason);
         showToast(
           "success",
-          "Room allocation cancelled",
-          result.notificationSent
-            ? `${button.dataset.studentName} was removed and notified.`
-            : `${button.dataset.studentName} was removed. Notifications could not be delivered.`
+          "Student account removed",
+          result.message || `${button.dataset.studentName} was removed and the room is available.`
         );
         await Promise.all([fetchRoomsFromBackend(), fetchRegistrationsFromBackend()]);
         render();

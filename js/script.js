@@ -286,8 +286,8 @@ function handleStudentRegistration() {
   hideAlert(alertBox);
 
   // Get form values
-  const idVal = document.getElementById("regAdmissionNo").value.trim();
-  const name = document.getElementById("regName").value.trim();
+const idVal = document.getElementById("regRollNo").value.trim();  
+const name = document.getElementById("regName").value.trim();
   const dept = document.getElementById("regDept").value;
   const year = document.getElementById("regYear").value;
   const gender = document.getElementById("regGender").value;
@@ -362,31 +362,27 @@ if (!isValidMobileNumber(parentPhone)) {
   try {
 
     // Send registration to Node.js backend
-    const result = await submitRegistration({
-      name: name,
+    
+const result = await submitRegistration({
+  name: name,
+  roll: idVal,
+  dept: dept,
+  year: year,
+  gender: gender,
+  phone: phone,
+  email: email,
+  parentPhone: parentPhone,
+  address: address,
 
-      // Admission number is available when the student registers
-      admissionNo: idVal,
+  // Room allocation is handled later by the hostel/warden workflow.
+  room: "",
 
-      // Roll number will be added later
-      roll: "",
+  password: passVal,
 
-      dept: dept,
-      year: year,
-      gender: gender,
-      phone: phone,
-      email: email,
-      parentPhone: parentPhone,
-      address: address,
+  idProof: fileInput.files[0],
+  passportPhoto: passportPhotoInput.files[0]
+});
 
-      // Room allocation is handled later by the hostel/warden workflow.
-      room: "",
-
-      password: passVal,
-
-      idProof: fileInput.files[0],
-      passportPhoto: passportPhotoInput.files[0]
-    });
 
     // Registration successful
     showAlert(
@@ -425,7 +421,7 @@ function handleGatekeeperLogin() {
   if (!form) return;
   const alertBox = document.getElementById("loginAlert");
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     hideAlert(alertBox);
 
@@ -437,17 +433,40 @@ function handleGatekeeperLogin() {
       return;
     }
 
-    if (typeof gkLogin !== "function") {
+    if (typeof gkStartSessionFromAccount !== "function") {
       showAlert(alertBox, "Gatekeeper module failed to load. Please contact the administrator.", "error");
       return;
     }
 
-    const result = gkLogin(idVal, passVal);
-    if (result.ok) {
+    /* Authenticate against the backend (database/gatekeeper.csv) so that
+       Admin changes - new accounts, password changes, Deactivate, Delete -
+       are enforced at login. The browser never decides on its own. */
+    try {
+      const apiBase = (window.location.port === "3000") ? "" : "http://localhost:3000";
+      const response = await fetch(`${apiBase}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gatekeeper_id: idVal, password: passVal, role: "gatekeeper" })
+      });
+
+      let body = {};
+      try { body = await response.json(); } catch (err) { body = {}; }
+
+      if (!response.ok || !body.success) {
+        showAlert(alertBox, body.message || "Invalid ID or password.", "error");
+        return;
+      }
+
+      const result = gkStartSessionFromAccount(body.gatekeeper || body.user);
+      if (!result.ok) {
+        showAlert(alertBox, result.error, "error");
+        return;
+      }
       showAlert(alertBox, `Login successful. Welcome, ${result.session.name}! Redirecting…`, "success");
       setTimeout(() => goTo("gatekeeper/dashboard.html"), 800);
-    } else {
-      showAlert(alertBox, result.error, "error");
+    } catch (err) {
+      console.error("Gatekeeper login error:", err);
+      showAlert(alertBox, "Unable to connect to the backend server.", "error");
     }
   });
 }
@@ -458,7 +477,9 @@ function handleGatekeeperLogin() {
 function initForgotPassword() {
   document.querySelectorAll(".forgot-pass-link").forEach((link) => {
     const href = link.getAttribute("href");
-    if (href === "student-forget-password.html" || href === "warden-forgot-password.html") return;
+    if (href === "student-forget-password.html" ||
+        href === "warden-forgot-password.html" ||
+        href === "forget_password.html?role=admin") return;
     link.addEventListener("click", (e) => {
       e.preventDefault();
       alert("Please contact the Hostel Administration Office to reset your password. (Demo — self-service reset is not available.)");
@@ -593,8 +614,8 @@ function initStudentCsvAutocomplete() {
       <div class="autocomplete-item" role="option" data-index="${index}">
         <div class="autocomplete-name">${escapeHtml(student.full_name || student.name || student.Student_Name || "Unnamed student")}</div>
         <div class="autocomplete-meta">
-          ${escapeHtml(student.admission_no || "No admission number")}
-          ${student.department ? " • " + escapeHtml(student.department) : ""}
+${escapeHtml(student.roll_no || "No Roll Number")}          
+${student.department ? " • " + escapeHtml(student.department) : ""}
         </div>
       </div>
     `).join("");
@@ -619,7 +640,7 @@ function initStudentCsvAutocomplete() {
     if (!student) return;
 
     setValue("regName", student.full_name || student.name || student.Student_Name || "");
-    setValue("regAdmissionNo", student.admission_no);
+    setValue("regRollNo", student.roll_no);
     setValue("regStudentContact", student.phone_no);
     setValue("regEmail", student.email);
     setValue("regParentContact", student.parents_phone);
@@ -955,20 +976,24 @@ function handleStudentBackendLogin() {
     e.preventDefault();
     hideAlert(alertBox);
 
-    const loginId = document.getElementById("sAdmissionNo").value.trim();
+    const rollNo = document.getElementById("sRollNo").value.trim();
     const password = document.getElementById("sPassword").value;
 
-    if (!loginId || !password) {
-      showAlert(alertBox, "Please enter your admission/roll number and password.", "error");
+    if (!rollNo || !password) {
+      showAlert(alertBox, "Please enter your Roll Number and password.", "error");
       return;
     }
 
     try {
-      const apiBase = (window.location.port === "3000") ? "" : "http://localhost:3000";
+      const apiBase = window.location.port === "3000" ? "" : "http://localhost:3000";
+
       const response = await fetch(`${apiBase}/api/students/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ login_id: loginId, password })
+        body: JSON.stringify({
+          login_id: rollNo,
+          password: password
+        })
       });
 
       const result = await response.json();
@@ -978,7 +1003,10 @@ function handleStudentBackendLogin() {
         return;
       }
 
-      localStorage.setItem("hostelERP_studentSession", result.student.admission_no || loginId);
+      localStorage.setItem(
+        "hostelERP_studentSession",
+        result.student.roll_no || rollNo
+      );
 
       showAlert(alertBox, "Login successful. Redirecting…", "success");
 
@@ -988,7 +1016,11 @@ function handleStudentBackendLogin() {
 
     } catch (error) {
       console.error("Student backend login error:", error);
-      showAlert(alertBox, "Unable to connect to the backend. Make sure node server.js is running.", "error");
+      showAlert(
+        alertBox,
+        "Unable to connect to the backend. Make sure node server.js is running.",
+        "error"
+      );
     }
   });
 }

@@ -93,12 +93,38 @@ button{ font-family: var(--font-body); cursor: pointer; }
    ========================================================= */
 .site-header{
   display: flex;
-  align-items: center;
-  gap: 22px;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 40px 24px 20px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--white);
 }
+
+#logoSlot{
+  display: block;
+  flex: 1 1 100%;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+  padding: 0;
+}
+
+#logoSlot .college-logo{
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+.mobile-college-details{ display: none; }
 
 .logo-slot{
   flex-shrink: 0;
@@ -125,8 +151,6 @@ button{ font-family: var(--font-body); cursor: pointer; }
     display: block;
 }
 
-.header-text{ display: flex; flex-direction: column; gap: 3px; }
-
 .college-name{
   font-size: clamp(20px, 3vw, 28px);
   font-weight: 700;
@@ -142,6 +166,15 @@ button{ font-family: var(--font-body); cursor: pointer; }
 
 .badge-row{ display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
 
+.accreditation-row{
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px clamp(16px, 2.4vw, 36px) 0;
+}
+
 .badge{
   display: inline-flex;
   align-items: center;
@@ -155,13 +188,26 @@ button{ font-family: var(--font-body); cursor: pointer; }
 }
 
 .erp-tag{
-  margin-top: 10px;
-  display: inline-block;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto 20px;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(15px, 2vw, 18px);
-  color: var(--royal-blue);
-  letter-spacing: 0.02em;
+  font-size: clamp(15px, 1.6vw, 18px);
+  color: var(--royal-blue-deeper);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.erp-tag::after{
+  content: "";
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin-top: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--royal-blue);
 }
 
 /* =========================================================
@@ -170,7 +216,7 @@ button{ font-family: var(--font-body); cursor: pointer; }
 .hero{
   max-width: 1180px;
   margin: 0 auto;
-  padding: 28px 24px 80px;
+  padding: 18px 24px 36px;
   text-align: center;
 }
 
@@ -184,27 +230,22 @@ button{ font-family: var(--font-body); cursor: pointer; }
   background: var(--royal-blue-light);
   padding: 6px 16px;
   border-radius: var(--radius-pill);
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .hero h1{
-  font-size: clamp(26px, 4vw, 38px);
+  font-size: clamp(26px, 3.5vw, 38px);
   font-weight: 700;
-  margin-bottom: 10px;
-}
-
-.hero p.lead{
-  color: var(--muted);
-  font-size: 15.5px;
-  max-width: 520px;
-  margin: 0 auto 44px;
+  line-height: 1.25;
+  margin-bottom: 22px;
 }
 
 .role-grid{
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 22px;
-  max-width: 720px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 18px;
+  max-width: 880px;
   margin: 0 auto;
 }
 
@@ -212,8 +253,8 @@ button{ font-family: var(--font-body); cursor: pointer; }
   position: relative;
   background: var(--white);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 30px 24px;
+  border-radius: var(--radius-md);
+  padding: 22px 24px;
   text-align: left;
   box-shadow: var(--shadow-sm);
   cursor: pointer;
@@ -221,7 +262,8 @@ button{ font-family: var(--font-body); cursor: pointer; }
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+  min-height: 184px;
 }
 
 .role-card::before{
@@ -241,13 +283,19 @@ button{ font-family: var(--font-body); cursor: pointer; }
   border-color: #C7D9FB;
 }
 
+.role-card:focus-visible{
+  border-color: var(--royal-blue);
+  box-shadow: 0 0 0 4px var(--royal-blue-light), var(--shadow-md);
+}
+
 .role-card:hover::before{ transform: scaleX(1); }
 
 .role-card:active{ transform: translateY(-2px); }
 
 .role-icon{
-  width: 54px;
-  height: 54px;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
   border-radius: var(--radius-sm);
   background: var(--royal-blue-light);
   display: flex;
@@ -265,12 +313,12 @@ button{ font-family: var(--font-body); cursor: pointer; }
 .role-title{
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 18px;
+  font-size: 17px;
   color: var(--ink);
 }
 
 .role-desc{
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--muted);
   line-height: 1.5;
 }
@@ -642,7 +690,7 @@ button{ font-family: var(--font-body); cursor: pointer; }
 /* Footer (index) */
 .site-footer{
   text-align: center;
-  padding: 24px;
+  padding: 16px 24px;
   color: var(--muted-soft);
   font-size: 12.5px;
 }
@@ -656,13 +704,41 @@ button{ font-family: var(--font-body); cursor: pointer; }
   .auth-form-side{ padding: 32px 18px; }
 }
 
+@media (max-width: 760px){
+  .accreditation-row{ padding: 9px 20px 0; }
+  .hero{ padding: 16px 20px 32px; }
+}
+
 @media (max-width: 640px){
   .role-grid{ grid-template-columns: 1fr; }
-  .site-header{ flex-direction: column; align-items: flex-start; padding-top: 32px; }
+  .mobile-college-details{
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 8px 16px 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .mobile-college-details strong{
+    color: var(--ink);
+    font-size: 14px;
+  }
+  .accreditation-row{ padding: 8px 16px 0; }
+  .hero{ padding: 16px 18px 28px; }
+  .erp-tag{ margin-bottom: 18px; font-size: 15px; }
+  .hero h1{ margin-bottom: 20px; }
+  .role-grid{ max-width: 480px; gap: 14px; }
+  .role-card{ min-height: 172px; padding: 20px; }
   .field.two-col{ grid-template-columns: 1fr; gap: 16px; }
   .auth-card{ padding: 30px 22px; }
+  .site-footer{ padding: 14px 18px; }
 }
 
 @media (max-width: 400px){
-  .hero{ padding-bottom: 60px; }
+  .hero{ padding: 18px 14px 24px; }
+  .role-card{ padding: 18px; }
 }

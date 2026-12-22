@@ -187,17 +187,19 @@ async function updateLateOutpassAlert({
 
         const roll = request.roll_no || student.roll_no || movement.roll_no;
 
-        const actualTime = formatTime12Hour(actualReturn);
-        const expectedTime = formatTime12Hour(expectedReturn);
-
-        const alertText =
-            `${student.full_name || movement.name} (${roll}, Room ${movement.room_no}) ` +
-            `returned late from outpass. ` +
-            `Expected Return: ${expectedTime}. ` +
-            `Actual Return: ${actualTime}. ` +
-            `Late By: ${lateDuration}. ` +
-            `Outpass ID: ${request.id}. ` +
-            `Movement ID: ${movement.movement_id}.`;
+        const alertText = [
+            `Student Name: ${student.full_name || movement.name || "Student"}`,
+            `Roll Number: ${roll || "Not available"}`,
+            `Department: ${student.department || "Not available"}`,
+            `Year: ${student.year || "Not available"}`,
+            `Room Number: ${movement.room_no || student.room_no || "Not available"}`,
+            `Expected Return Date and Time: ${expectedReturn.toLocaleString("en-IN")}`,
+            `Current Date and Time: ${actualReturn.toLocaleString("en-IN")}`,
+            `Late Duration: ${lateDuration}`,
+            "Current Status: Late Outpass Return - Returned",
+            `Outpass ID: ${request.id}`,
+            `Movement ID: ${movement.movement_id}`
+        ].join("\n");
 
         await withLock(notifCsv, async () => {
             const notifs = await readCSV(notifCsv);

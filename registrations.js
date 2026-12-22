@@ -5,217 +5,302 @@
    ============================================================ */
 
 const REG_API_BASE = (window.location.port === "3000") ? "" : "http://localhost:3000";
+
 let backendRegistrations = [];
 
 async function fetchRegistrationsFromBackend() {
-  try {
-    const regToken = sessionStorage.getItem("wardenAuthToken");
-    const response = regToken
-      ? await fetch(`${REG_API_BASE}/api/students/warden-registrations`, {
-          headers: { "Authorization": `Bearer ${regToken}` }
-        })
-      : await fetch(`${REG_API_BASE}/api/registrations`);
-    const result = await response.json();
+    try {
+        const regToken = sessionStorage.getItem("wardenAuthToken");
 
-    if (!response.ok || !result.success) {
-      throw new Error(result.message || "Failed to load registrations.");
+        const response = regToken
+            ? await fetch(`${REG_API_BASE}/api/students/warden-registrations`, {
+                headers: {
+                    "Authorization": `Bearer ${regToken}`
+                }
+            })
+            : await fetch(`${REG_API_BASE}/api/registrations`);
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Failed to load registrations.");
+        }
+
+        backendRegistrations = (result.students || []).map((student, index) => {
+            const rollNo = student.roll_no || "";
+
+            return {
+                id: index + 1,
+
+                // Keep both names for compatibility with existing frontend code.
+                roll: rollNo,
+                roll_no: rollNo,
+
+                name: student.full_name || "",
+                gender: student.gender || "",
+                email: student.email || "",
+                phone: student.phone_no || "",
+                dept: student.department || "",
+                year: student.year || "",
+                parentPhone: student.parents_phone || student.parent_phone || "",
+                address: student.address || "",
+                idProof: student.id_proof || "",
+                passportPhoto: student.passport_photo || "",
+                room: student.room_no || "",
+                hostellerType: rollNo.trim() ? "Senior" : "Fresher",
+                status: student.status?.trim() || "Pending",
+                approvedBy: student.approved_by || "",
+                approvedDate: student.approved_date || "",
+                registeredAt: student.created_at || "",
+                rejectionReason: student.rejection_reason || ""
+            };
+        });
+
+        return backendRegistrations;
+
+    } catch (error) {
+        console.error("Failed to fetch registrations:", error);
+        backendRegistrations = [];
+        return [];
     }
-
-    backendRegistrations = (result.students || []).map((student, index) => ({
-      id: index + 1,
-      admissionNo: student.admission_no || "",
-      roll: student.roll_no || "",
-      name: student.full_name || "",
-      gender: student.gender || "",
-      email: student.email || "",
-      phone: student.phone_no || "",
-      dept: student.department || "",
-      year: student.year || "",
-      parentPhone: student.parents_phone || student.parent_phone || "",
-      address: student.address || "",
-      idProof: student.id_proof || "",
-      passportPhoto: student.passport_photo || "",
-      room: student.room_no || "",
-      hostellerType: student.roll_no?.trim() ? "Senior" : "Fresher",
-      status: student.status?.trim() || "Pending",
-      approvedBy: student.approved_by || "",
-      approvedDate: student.approved_date || "",
-      registeredAt: student.created_at || "",
-      rejectionReason: student.rejection_reason || ""
-    }));
-
-    return backendRegistrations;
-  } catch (error) {
-    console.error("Failed to fetch registrations:", error);
-    backendRegistrations = [];
-    return [];
-  }
 }
 
 function getRegistrations() {
-  return backendRegistrations;
+    return backendRegistrations;
 }
 
 function pendingRegistrationCount() {
-  return getRegistrations().filter((r) => String(r.status).toLowerCase() === "pending").length;
+    return getRegistrations().filter(
+        r => String(r.status).toLowerCase() === "pending"
+    ).length;
 }
 
 /* ---------- Notification helper ---------- */
+
 async function addRegNotification(type, title, text, roll, audience) {
-  try {
-    await fetch(`${REG_API_BASE}/api/notifications`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type, title, text, roll, audience })
-    });
-  } catch (e) {
-    console.warn("Could not send notification:", e);
-  }
+    try {
+        await fetch(`${REG_API_BASE}/api/notifications`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                type,
+                title,
+                text,
+                roll,
+                audience
+            })
+        });
+
+    } catch (e) {
+        console.warn("Could not send notification:", e);
+    }
 }
 
 /* ---------- Registration actions ---------- */
+
 async function submitRegistration(data) {
-  try {
-    const formData = new FormData();
-    formData.append("admission_no", data.admissionNo || "");
-    formData.append("roll_no", data.roll || "");
-    formData.append("full_name", data.name || "");
-    formData.append("gender", data.gender || "");
-    formData.append("email", data.email || "");
-    formData.append("phone_no", data.phone || "");
-    formData.append("department", data.dept || "");
-    formData.append("year", data.year || "");
-    formData.append("parents_phone", data.parentPhone || "");
-    formData.append("password", data.password || "");
-    formData.append("address", data.address || "");
-    formData.append("room_no", data.room || "");
+    try {
+        const formData = new FormData();
 
-    if (data.idProof) formData.append("idProof", data.idProof);
-    if (data.passportPhoto) formData.append("passportPhoto", data.passportPhoto);
+        formData.append("roll_no", data.roll || data.roll_no || "");
+        formData.append("full_name", data.name || "");
+        formData.append("gender", data.gender || "");
+        formData.append("email", data.email || "");
+        formData.append("phone_no", data.phone || "");
+        formData.append("department", data.dept || "");
+        formData.append("year", data.year || "");
+        formData.append("parents_phone", data.parentPhone || "");
+        formData.append("password", data.password || "");
+        formData.append("address", data.address || "");
+        formData.append("room_no", data.room || "");
 
-    const response = await fetch(`${REG_API_BASE}/api/students/register`, {
-      method: "POST",
-      body: formData
-    });
+        if (data.idProof) {
+            formData.append("idProof", data.idProof);
+        }
 
-    const result = await response.json();
-    if (!response.ok || !result.success) {
-      throw new Error(result.message || `Registration failed (HTTP ${response.status})`);
+        if (data.passportPhoto) {
+            formData.append("passportPhoto", data.passportPhoto);
+        }
+
+        const response = await fetch(`${REG_API_BASE}/api/students/register`, {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || `Registration failed (HTTP ${response.status})`
+            );
+        }
+
+        return result;
+
+    } catch (error) {
+        console.error("Registration error:", error);
+        throw error;
     }
-
-    return result;
-  } catch (error) {
-    console.error("Registration error:", error);
-    throw error;
-  }
 }
 
+/* ---------- Registration lookup ---------- */
+
 function findRegistration(id) {
-  return getRegistrations().find((r) => r.id === Number(id) || String(r.admissionNo) === String(id));
+    return getRegistrations().find(
+        r =>
+            r.id === Number(id) ||
+            String(r.roll_no || "").toLowerCase() === String(id).toLowerCase()
+    );
 }
 
 function findRegistrationByLoginId(loginId) {
-  const q = (loginId || "").trim().toLowerCase();
-  if (!q) return null;
-  return getRegistrations().find(
-    (r) => (r.roll && r.roll.toLowerCase() === q) || (r.admissionNo && r.admissionNo.toLowerCase() === q) || (r.email && r.email.toLowerCase() === q)
-  );
+    const q = String(loginId || "").trim().toLowerCase();
+
+    if (!q) return null;
+
+    return getRegistrations().find(r =>
+        String(r.roll_no || r.roll || "").toLowerCase() === q ||
+        String(r.email || "").toLowerCase() === q
+    );
 }
+
+/* ---------- Approve registration ---------- */
 
 async function approveSeniorRegistration(id) {
-  try {
-    const regs = getRegistrations();
-    const reg = regs.find((r) => r.id === Number(id) || String(r.admissionNo) === String(id));
+    try {
+        const reg = findRegistration(id);
 
-    if (!reg) {
-      throw new Error("Registration not found.");
+        if (!reg) {
+            throw new Error("Registration not found.");
+        }
+
+        const rollNo = reg.roll_no || reg.roll;
+
+        if (!rollNo) {
+            throw new Error("Student Roll Number is missing.");
+        }
+
+        const loggedInWarden = JSON.parse(
+            sessionStorage.getItem("loggedInWarden") || "null"
+        );
+
+        const token = sessionStorage.getItem("wardenAuthToken");
+
+        const response = await fetch(
+            `${REG_API_BASE}/api/students/${encodeURIComponent(rollNo)}/approve`,
+            {
+                method: "PATCH",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(token
+                        ? { "Authorization": `Bearer ${token}` }
+                        : {})
+                },
+
+                body: JSON.stringify({
+                    roll_no: rollNo,
+                    room_no: reg.room || "",
+                    approved_by:
+                        loggedInWarden?.employee_id ||
+                        loggedInWarden?.full_name ||
+                        "Warden"
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Student approval failed.");
+        }
+
+        reg.status = "Approved";
+        reg.roll = result.student?.roll_no || rollNo;
+        reg.roll_no = result.student?.roll_no || rollNo;
+        reg.room = result.student?.room_no || reg.room;
+
+        await fetchRegistrationsFromBackend();
+
+        return reg;
+
+    } catch (error) {
+        console.error("Student approval error:", error);
+        throw error;
     }
-
-    const admissionNo = reg.admissionNo;
-    const loggedInWarden = JSON.parse(sessionStorage.getItem("loggedInWarden") || "null");
-
-    const response = await fetch(
-      `${REG_API_BASE}/api/students/${encodeURIComponent(admissionNo)}/approve`,
-      {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(sessionStorage.getItem("wardenAuthToken")
-            ? { "Authorization": `Bearer ${sessionStorage.getItem("wardenAuthToken")}` }
-            : {})
-        },
-        body: JSON.stringify({
-          roll_no: reg.roll || admissionNo,
-          room_no: reg.room || "",
-          approved_by: loggedInWarden?.employee_id || loggedInWarden?.full_name || "Warden"
-        })
-      }
-    );
-
-    const result = await response.json();
-    if (!response.ok || !result.success) {
-      throw new Error(result.message || "Student approval failed.");
-    }
-
-    reg.status = "Approved";
-    reg.roll = result.student?.roll_no || reg.roll;
-    reg.room = result.student?.room_no || reg.room;
-
-    await fetchRegistrationsFromBackend();
-    return reg;
-  } catch (error) {
-    console.error("Student approval error:", error);
-    throw error;
-  }
 }
+
+/* ---------- Reject registration ---------- */
 
 async function rejectRegistration(id, reason) {
-  try {
-    const regs = getRegistrations();
-    const reg = regs.find((r) => r.id === Number(id) || String(r.admissionNo) === String(id));
-    if (!reg) return null;
+    try {
+        const reg = findRegistration(id);
 
-    const admissionNo = reg.admissionNo;
-    const response = await fetch(
-      `${REG_API_BASE}/api/students/${encodeURIComponent(admissionNo)}/reject`,
-      {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(sessionStorage.getItem("wardenAuthToken")
-            ? { "Authorization": `Bearer ${sessionStorage.getItem("wardenAuthToken")}` }
-            : {})
-        },
-        body: JSON.stringify({ reason: reason || "Rejected by Warden" })
-      }
-    );
+        if (!reg) {
+            throw new Error("Registration not found.");
+        }
 
-    const result = await response.json();
-    if (!response.ok || !result.success) {
-      throw new Error(result.message || "Student rejection failed.");
+        const rollNo = reg.roll_no || reg.roll;
+
+        if (!rollNo) {
+            throw new Error("Student Roll Number is missing.");
+        }
+
+        const token = sessionStorage.getItem("wardenAuthToken");
+
+        const response = await fetch(
+            `${REG_API_BASE}/api/students/${encodeURIComponent(rollNo)}/reject`,
+            {
+                method: "PATCH",
+
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(token
+                        ? { "Authorization": `Bearer ${token}` }
+                        : {})
+                },
+
+                body: JSON.stringify({
+                    reason: reason || "Rejected by Warden"
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Student rejection failed.");
+        }
+
+        reg.status = "Rejected";
+        reg.rejectionReason = reason || "Rejected by Warden";
+
+        await fetchRegistrationsFromBackend();
+
+        return reg;
+
+    } catch (error) {
+        console.error("Student rejection error:", error);
+        throw error;
     }
-
-    reg.status = "Rejected";
-    reg.rejectionReason = reason;
-
-    await fetchRegistrationsFromBackend();
-    return reg;
-  } catch (error) {
-    console.error("Student rejection error:", error);
-    throw error;
-  }
 }
+
+/* ---------- Sidebar registration badge ---------- */
 
 function refreshRegBadge() {
-  const count = pendingRegistrationCount();
-  const badge = document.getElementById("sidebarRegBadge");
-  if (badge) {
-    badge.style.display = count > 0 ? "inline-flex" : "none";
-    badge.textContent = count > 99 ? "99+" : count;
-  }
+    const count = pendingRegistrationCount();
+    const badge = document.getElementById("sidebarRegBadge");
+
+    if (badge) {
+        badge.style.display = count > 0 ? "inline-flex" : "none";
+        badge.textContent = count > 99 ? "99+" : count;
+    }
 }
 
-// Auto-fetch registrations on load
+/* ---------- Auto-fetch registrations on load ---------- */
+
 fetchRegistrationsFromBackend().then(() => {
-  refreshRegBadge();
+    refreshRegBadge();
 });

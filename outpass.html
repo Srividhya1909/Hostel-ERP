@@ -7,166 +7,187 @@
     <title>Apply Outpass</title>
 
     <link rel="stylesheet" href="dashboard.css">
+    <link rel="stylesheet" href="outpass.css">
 
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
 </head>
 
-<body>
+<body class="outpass-page">
 
 <div class="main-content">
 
     <div class="welcome">
+        <span class="page-eyebrow">Student Services</span>
         <h2>Apply Outpass</h2>
-        <p>Fill in the details to request an outpass.</p>
+        <p>Submit your outing details for warden approval.</p>
     </div>
 
-    <div class="card">
+    <div class="card outpass-card">
 
         <div class="form-alert" id="outpassAlert"></div>
 
-        <label>Student Name</label>
-        <input
-            type="text"
-            class="textbox"
-            id="outpassStudentName"
-            placeholder="Enter your name"
-        >
+        <form id="outpassForm" novalidate>
+            <div class="form-section">
+                <h3>Student Details</h3>
+                <div class="student-fields">
+                    <div class="form-field">
+                        <label for="outpassStudentName">Student Name</label>
+                        <input
+                            type="text"
+                            class="textbox"
+                            id="outpassStudentName"
+                            placeholder="Enter your name"
+                            readonly
+                        >
+                    </div>
 
-        <br><br>
+                    <div class="form-field">
+                        <label for="outpassRollNumber">Roll Number</label>
+                        <input
+                            type="text"
+                            class="textbox"
+                            id="outpassRollNumber"
+                            placeholder="Enter Roll Number"
+                            readonly
+                        >
+                    </div>
 
-        <label>Roll Number</label>
-        <input
-            type="text"
-            class="textbox"
-            id="outpassRollNumber"
-            placeholder="Enter Roll Number"
-        >
+                    <div class="form-field">
+                        <label for="outpassRoomNumber">Room Number</label>
+                        <input
+                            type="text"
+                            class="textbox"
+                            id="outpassRoomNumber"
+                            placeholder="Enter Room Number"
+                            readonly
+                        >
+                    </div>
+                </div>
+            </div>
 
-        <br><br>
+            <div class="form-section">
+                <h3>Outpass Schedule</h3>
+                <div class="schedule-fields">
+                    <div class="form-field date-field">
+                        <label for="currentDateDisplay">Outpass Date</label>
+                        <input type="hidden" id="fromDate">
+                        <input
+                            type="text"
+                            class="textbox"
+                            id="currentDateDisplay"
+                            readonly
+                        >
+                    </div>
 
-        <label>Room Number</label>
-        <input
-            type="text"
-            class="textbox"
-            id="outpassRoomNumber"
-            placeholder="Enter Room Number"
-        >
+                    <div class="form-field time-field">
+                        <h4>Out Time</h4>
+                        <input type="hidden" id="outTime">
+                        <div class="time-choice">
+                            <label for="outHour">Hour</label>
+                            <select class="textbox" id="outHour" aria-label="Out time hour">
+                                <option value="">Select Hour</option>
+                            </select>
+                        </div>
+                        <div class="time-choice">
+                            <label for="outMinute">Minute</label>
+                            <select class="textbox" id="outMinute" aria-label="Out time minute">
+                                <option value="">Select Minute</option>
+                            </select>
+                        </div>
+                        <div class="time-choice">
+                            <label for="outPeriod">AM/PM</label>
+                            <select class="textbox" id="outPeriod" aria-label="Out time period">
+                                <option value="">Select AM/PM</option>
+                                <option value="AM">AM</option>
+                                <option value="PM">PM</option>
+                            </select>
+                        </div>
+                    </div>
 
-        <br><br>
+                    <div class="form-field time-field">
+                        <h4>Expected Return Time</h4>
+                        <input type="hidden" id="returnTime">
+                        <div class="time-choice">
+                            <label for="returnHour">Hour</label>
+                            <select class="textbox" id="returnHour" aria-label="Return time hour">
+                                <option value="">Select Hour</option>
+                            </select>
+                        </div>
+                        <div class="time-choice">
+                            <label for="returnMinute">Minute</label>
+                            <select class="textbox" id="returnMinute" aria-label="Return time minute">
+                                <option value="">Select Minute</option>
+                            </select>
+                        </div>
+                        <div class="time-choice">
+                            <label for="returnPeriod">AM/PM</label>
+                            <select class="textbox" id="returnPeriod" aria-label="Return time period">
+                                <option value="">Select AM/PM</option>
+                                <option value="AM">AM</option>
+                                <option value="PM">PM</option>
+                            </select>
+                        </div>
+                        <span class="field-help" id="returnTimeHelp">Expected return time must be later than out time on the same date.</span>
+                    </div>
+                </div>
+            </div>
 
-        <label for="fromDate">Date</label>
-        <input
-            type="date"
-            class="textbox"
-            id="fromDate"
-            required
-            readonly
-        >
+            <div class="form-section">
+                <h3>Request Details</h3>
+                <div class="form-field">
+                    <label for="outpassPurpose">Purpose / Reason</label>
+                    <textarea
+                        class="textbox"
+                        id="outpassPurpose"
+                        rows="4"
+                        placeholder="Enter the reason for your outpass"
+                    ></textarea>
+                </div>
 
-        <br><br>
+                <div class="form-field proof-field">
+                    <label for="proof">Upload Supporting Proof</label>
+                    <div class="upload-box" id="uploadBox">
+                        <input
+                            type="file"
+                            id="proof"
+                            name="proof"
+                            accept=".jpg,.jpeg,.png,.pdf"
+                        >
+                        <div class="upload-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" role="img">
+                                <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"></path>
+                            </svg>
+                        </div>
+                        <div class="upload-copy">
+                            <strong>Choose a file to upload</strong>
+                            <span>JPG, PNG or PDF · Maximum 5 MB</span>
+                        </div>
+                        <button type="button" class="choose-file-btn" id="chooseFileBtn">Choose File</button>
+                    </div>
+                    <div class="selected-file" id="selectedFile" hidden>
+                        <span id="selectedFileName"></span>
+                        <button type="button" id="clearProofBtn" aria-label="Remove selected proof">Remove</button>
+                    </div>
+                </div>
+            </div>
 
-        <label for="outTime">Out Time</label>
-        <input
-            type="time"
-            class="textbox"
-            id="outTime"
-            required
-        >
-
-        <br><br>
-
-        <label for="returnTime">Expected Return Time</label>
-        <input
-            type="time"
-            class="textbox"
-            id="returnTime"
-            required
-        >
-
-        <br><br>
-
-        <label>Purpose</label>
-        <textarea
-            class="textbox"
-            id="outpassPurpose"
-            rows="5"
-            placeholder="Reason for Outpass"
-        ></textarea>
-
-        <br><br>
-
-        <div class="form-group">
-            <label for="proof">Upload Proof</label><br>
-
-            <input
-                type="file"
-                id="proof"
-                name="proof"
-                accept=".jpg,.jpeg,.png,.pdf"
-            >
-        </div>
-
-        <br>
-
-        <button type="button" id="outpassSubmitBtn">
-            Submit Outpass
-        </button>
-
-        <a href="dashboard.html" class="back-to-dashboard">
-            &larr; Back to Dashboard
-        </a>
+            <div class="form-actions">
+                <button type="button" id="outpassSubmitBtn">
+                    Submit Outpass
+                </button>
+                <a href="dashboard.html" class="back-to-dashboard">
+                    &larr; Back to Dashboard
+                </a>
+            </div>
+        </form>
 
     </div>
 
 </div>
 
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-
-    // Automatically set today's date
-    const today = new Date();
-
-    const yyyy = today.getFullYear();
-    const mm = String(today.getMonth() + 1).padStart(2, "0");
-    const dd = String(today.getDate()).padStart(2, "0");
-
-    const dateInput = document.getElementById("fromDate");
-
-    if (dateInput) {
-        dateInput.value = `${yyyy}-${mm}-${dd}`;
-    }
-
-    // Scroll to the alert whenever an error message appears
-    const alertBox = document.getElementById("outpassAlert");
-
-    if (alertBox) {
-        const observer = new MutationObserver(function () {
-
-            if (alertBox.textContent.trim() !== "") {
-
-                setTimeout(function () {
-                    alertBox.scrollIntoView({
-                        behavior: "smooth",
-                        block: "center"
-                    });
-                }, 100);
-
-            }
-
-        });
-
-        observer.observe(alertBox, {
-            childList: true,
-            subtree: true,
-            characterData: true
-        });
-    }
-
-});
-</script>
-
 <script src="students.js"></script>
 <script src="registrations.js"></script>
+<script src="outpass-page.js"></script>
 <script src="student.js"></script>
 
 </body>

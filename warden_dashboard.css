@@ -549,6 +549,52 @@ select:hover, select:focus { border-color: var(--royal-blue); }
 .detail-grid .d-item span { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--grey-light); font-weight: 700; margin-bottom: 3px; }
 .detail-grid .d-item p { color: var(--text-main); font-weight: 500; font-size: 13px; }
 
+.notification-popup {
+  position: fixed;
+  inset: 0;
+  width: min(92vw, 480px);
+  max-height: 85vh;
+  overflow-y: auto;
+  margin: auto;
+  padding: 30px;
+  border: 1px solid rgba(11, 61, 145, 0.12);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  color: var(--text-main);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+.notification-popup::backdrop { background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(3px); }
+.notification-popup-icon {
+  width: 54px; height: 54px; margin: 0 auto 12px;
+  display: grid; place-items: center; border-radius: 50%;
+  background: var(--light-blue); color: var(--royal-blue); font-size: 22px;
+}
+.notification-popup-label {
+  color: var(--text-muted); font-size: 11px; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.notification-popup h2 {
+  margin: 6px 26px 12px; color: var(--text-main); font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.notification-popup-message {
+  margin-bottom: 16px; color: var(--text-muted); font-size: 13.5px;
+  line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere;
+}
+.notification-popup-time { display: block; margin-bottom: 22px; color: var(--grey-light); font-size: 11px; }
+.notification-popup-ok { min-width: 110px; }
+.notification-popup-close {
+  position: absolute; top: 12px; right: 14px; width: 32px; height: 32px;
+  display: grid; place-items: center; border-radius: 50%;
+  color: var(--text-muted); font-size: 23px; line-height: 1;
+}
+.notification-popup-close:hover { background: var(--danger-bg); color: var(--danger); }
+@media (max-width: 480px) {
+  .notification-popup { padding: 26px 20px 20px; }
+  .notification-popup h2 { font-size: 17px; }
+}
+
 /* ============================================================
    LOADING SPINNER
    ============================================================ */

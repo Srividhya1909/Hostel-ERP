@@ -28,7 +28,7 @@ A302,A,3,4,0,Available,false,
 A303,A,3,4,0,Available,false,
 A304,A,3,4,0,Available,false,
 A305,A,3,4,0,Available,false,
-B101,B,1,4,3,Partially Filled,false,24AI020;24AI009;AMJ201
+B101,B,1,4,4,Full,false,24AI020;24AI009;AMJ201;
 B102,B,1,4,0,Available,false,
 B103,B,1,4,0,Available,false,
 B104,B,1,4,0,Available,false,

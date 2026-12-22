@@ -52,6 +52,13 @@
   .help-list { margin: 8px 0 0 18px; font-size: 12.5px; color: var(--text-muted); line-height: 1.7; }
 </style>
 </head>
+    <div id="photoModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:99999; justify-content:center; align-items:center;" onclick="this.style.display='none'">
+
+    <span style="position:absolute; top:20px; right:30px; color:white; font-size:35px; cursor:pointer;">&times;</span>
+
+    <img id="fullStudentPhoto" src="" style="max-width:90%; max-height:85vh; object-fit:contain; border-radius:10px;">
+
+     </div>
 <body>
 
   <div class="app-shell">
@@ -198,6 +205,13 @@
     const searchResults = document.getElementById("searchResults");
     const historyList = document.getElementById("historyList");
 
+   window.showStudentPhoto = function(photoUrl) {
+    const modal = document.getElementById("photoModal");
+    const image = document.getElementById("fullStudentPhoto");
+
+    image.src = photoUrl;
+    modal.style.display = "flex";
+};
     /* The bundled build puts a function on window.jsQR, but some builds
        wrap it as { default: fn } — accept either. */
     const decodeQr = (typeof jsQR === "function")
@@ -457,8 +471,7 @@
 
       resultBox.innerHTML = `
         <div class="person-summary">
-          ${s.passport_photo ? `<img src="${QR_API_BASE}/uploads/students/${encodeURIComponent(s.passport_photo)}" alt="Student photo" style="width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid #ddd;" onerror="this.style.display='none';">` : `<div class="mini-avatar">${(s.full_name || "??").split(" ").map(w => w[0]).slice(0,2).join("").toUpperCase()}</div>`}
-          <div>
+          ${s.passport_photo ? `<img src="${QR_API_BASE}/uploads/students/${encodeURIComponent(s.passport_photo)}" alt="Student photo" onclick="showStudentPhoto(this.src)" title="Click to view full photo" style="width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid #ddd;cursor:pointer;" onerror="this.style.display='none';">` : `<div class="mini-avatar">${(s.full_name || "??").split(" ").map(w => w[0]).slice(0,2).join("").toUpperCase()}</div>`}          <div>
             <h3>${s.full_name}</h3>
             <p>${s.roll_no} · ${s.department || "—"} · Room ${s.room_no || "—"}</p>
           </div>

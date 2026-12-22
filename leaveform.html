@@ -10,6 +10,7 @@
 <title>Leave Form</title>
 
 <link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="leave.css">
 
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
 
@@ -19,7 +20,7 @@
 
 </head>
 
-<body>
+<body class="leave-page">
 
 <div class="main-content">
 
@@ -32,7 +33,7 @@
     <!-- NORMAL LEAVE APPLICATION -->
     <!-- ================================= -->
 
-    <div class="card">
+    <div class="card leave-card">
 
         <div class="form-alert" id="leaveAlert"></div>
 
@@ -106,7 +107,7 @@
     <!-- LEAVE EXTENSION REQUEST -->
     <!-- ================================= -->
 
-    <div class="card" id="leaveExtensionCard" style="margin-top:25px;">
+    <div class="card leave-card" id="leaveExtensionCard">
 
         <div class="welcome">
             <h2>Leave Extension Request</h2>
@@ -120,7 +121,7 @@
 
         <label for="extensionLeaveSelect">Select Approved Leave</label>
 
-        <select class="textbox" id="extensionLeaveSelect">
+        <select class="textbox" id="extensionLeaveSelect" disabled>
             <option value="">Loading your approved leaves...</option>
         </select>
 
@@ -134,6 +135,7 @@
             id="currentReturnDate"
             placeholder="Current approved return date"
             readonly
+            disabled
         >
 
         <br><br>
@@ -146,6 +148,7 @@
             id="extensionReturnDate"
             placeholder="Select your new return date"
             readonly
+            disabled
         >
 
         <br><br>
@@ -157,15 +160,16 @@
             class="textbox"
             id="extensionReason"
             placeholder="Explain why you need to extend your leave..."
+            disabled
         ></textarea>
 
         <br><br>
 
-        <button type="button" id="extensionSubmitBtn">
+        <button type="button" id="extensionSubmitBtn" disabled>
             Request Leave Extension
         </button>
 
-        <p style="font-size:13px;color:#666;margin-top:12px;">
+        <p class="form-help">
             Your extension will take effect only after Warden approval.
         </p>
 
@@ -176,7 +180,7 @@
     <!-- EARLY RETURN NOTIFICATION -->
     <!-- ================================= -->
 
-    <div class="card" id="earlyReturnCard" style="margin-top:25px;">
+    <div class="card leave-card" id="earlyReturnCard">
 
         <div class="welcome">
             <h2>Early Return Notification</h2>
@@ -193,7 +197,7 @@
             Select Approved Leave
         </label>
 
-        <select class="textbox" id="earlyReturnLeaveSelect">
+        <select class="textbox" id="earlyReturnLeaveSelect" disabled>
 
             <option value="">
                 Loading your approved leaves...
@@ -213,6 +217,7 @@
             id="earlyCurrentReturnDate"
             placeholder="Current approved return date"
             readonly
+            disabled
         >
 
         <br><br>
@@ -227,6 +232,7 @@
             id="earlyNewReturnDate"
             placeholder="Select your earlier return date"
             readonly
+            disabled
         >
 
         <br><br>
@@ -239,6 +245,7 @@
             type="time"
             class="textbox"
             id="earlyReturnTime"
+            disabled
         >
 
         <br><br>
@@ -252,15 +259,16 @@
             class="textbox"
             id="earlyReturnReason"
             placeholder="Any additional information for the warden..."
+            disabled
         ></textarea>
 
         <br><br>
 
-        <button type="button" id="earlyReturnSubmitBtn">
+        <button type="button" id="earlyReturnSubmitBtn" disabled>
             Notify Warden
         </button>
 
-        <p style="font-size:13px;color:#666;margin-top:12px;">
+        <p class="form-help">
             Your warden will receive a notification about your earlier return.
         </p>
 

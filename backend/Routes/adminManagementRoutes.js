@@ -24,7 +24,13 @@ const {
     getAdminGrievances,
     adminUpdateGrievanceStatus
 } = require('../controllers/grievanceController');
-
+const {
+    createGatekeeper,
+    updateGatekeeper,
+    changeGatekeeperPassword,
+    setGatekeeperStatus,
+    deleteGatekeeper
+} = require('../controllers/adminGatekeeperController');
 const adminCsv = path.join(__dirname,'../database/admin.csv');
 const { isStaticAdminId, staticAdminRecord } = require('../config/adminCredentials');
 const { getReport, downloadReportPdf } = require('../controllers/adminReportsController');
@@ -54,6 +60,11 @@ router.get('/grievances', getAdminGrievances);
 router.patch('/grievances/:grievance_id', adminUpdateGrievanceStatus);
 router.post('/audit/auth',authAudit);
 router.patch('/users/:entity/:id/status',toggleUser);
+router.post('/gatekeepers',createGatekeeper);
+router.put('/gatekeepers/:id',updateGatekeeper);
+router.patch('/gatekeepers/:id/password',changeGatekeeperPassword);
+router.patch('/gatekeepers/:id/status',setGatekeeperStatus);
+router.delete('/gatekeepers/:id',deleteGatekeeper);
 router.patch('/rooms/:id/assign',assignStudentToRoom);
 router.delete('/rooms/:roomId/allocations/:studentId',cancelRoomAllocation);
 router.post('/infrastructure/blocks', saveInfrastructureBlock);

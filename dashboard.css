@@ -667,37 +667,88 @@ input[type="date"]::-webkit-clear-button {
     margin-right:6px;
 }
 
-.notif-banner{
-    position:relative;
-    background:#fff8e1;
-    border:1px solid #ffe082;
-    color:#7a5b00;
-    padding:18px 44px 18px 20px;
-    border-radius:12px;
-    margin-bottom:20px;
-    font-size:14.5px;
+.student-notification-popup{
+    width:min(92vw,480px);
+    max-height:85vh;
+    overflow-y:auto;
+    margin:auto;
+    padding:30px;
+    border:1px solid #dbe5f4;
+    border-radius:18px;
+    color:#1f2937;
+    background:#fff;
+    box-shadow:0 24px 70px rgba(15,23,42,.24);
+    text-align:center;
 }
-.notif-banner strong{
-    display:block;
-    font-size:15.5px;
+.student-notification-popup::backdrop{
+    background:rgba(15,23,42,.58);
+    backdrop-filter:blur(3px);
+}
+.student-notification-popup-icon{
+    width:54px;
+    height:54px;
+    margin:0 auto 12px;
+    display:grid;
+    place-items:center;
+    border-radius:50%;
+    background:#eaf1ff;
     color:#1E3A8A;
+    font-size:22px;
 }
-.notif-banner-close{
-    position:absolute;
-    top:10px;
-    right:14px;
-    background:none;
-    border:none;
+.student-notification-popup-label{
+    color:#64748b;
+    font-size:12px;
+    font-weight:600;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+}
+.student-notification-popup h2{
+    margin:6px 26px 12px;
+    color:#1E3A8A;
     font-size:20px;
-    line-height:1;
-    color:#7a5b00;
-    cursor:pointer;
-    padding:0;
-    width:auto;
+    overflow-wrap:anywhere;
 }
-.notif-banner-close:hover{
-    background:none;
-    color:#4a3800;
+.student-notification-popup-message{
+    margin:0 0 16px;
+    color:#374151;
+    font-size:14px;
+    line-height:1.65;
+    white-space:pre-line;
+    overflow-wrap:anywhere;
+}
+.student-notification-popup-time{
+    display:block;
+    margin-bottom:22px;
+    color:#64748b;
+    font-size:12px;
+}
+.student-notification-popup-ok{
+    min-width:110px;
+    padding:10px 24px;
+    border:0;
+    border-radius:9px;
+    background:#1E3A8A;
+    color:#fff;
+    font:inherit;
+    font-weight:600;
+    cursor:pointer;
+}
+.student-notification-popup-ok:hover{background:#173273;}
+.student-notification-popup-close{
+    position:absolute;
+    top:12px;
+    right:14px;
+    border:0;
+    background:transparent;
+    color:#64748b;
+    font-size:24px;
+    line-height:1;
+    cursor:pointer;
+}
+.student-notification-popup-close:hover{color:#1f2937;}
+@media(max-width:480px){
+    .student-notification-popup{padding:26px 20px 20px;}
+    .student-notification-popup h2{font-size:18px;}
 }
 
 .nav-badge{

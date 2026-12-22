@@ -90,6 +90,84 @@ async function grievanceRequest(url, options) {
   return body;
 }
 
+function getWardenAuthorizationHeaders() {
+  const token = sessionStorage.getItem("wardenAuthToken");
+  if (!token) {
+    throw new Error("Your Warden session has expired. Sign in again.");
+  }
+  return { Authorization: `Bearer ${token}` };
+}
+
+function escapeGrievanceHtml(value) {
+  return String(value || "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+}
+
+function formatGrievanceSubmittedAt(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : date.toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+}
+
+let grievanceHistoryLoading = false;
+
+async function loadWardenGrievanceHistory() {
+  if (grievanceHistoryLoading) return;
+  grievanceHistoryLoading = true;
+
+  const message = document.getElementById("wardenGrievanceHistoryMessage");
+  const rows = document.getElementById("wardenGrievanceHistoryRows");
+
+  try {
+    const result = await grievanceRequest(
+      `${grievanceApi}/api/warden/grievances`,
+      { headers: getWardenAuthorizationHeaders() }
+    );
+    const grievances = result.grievances || [];
+
+    message.textContent = grievances.length
+      ? `${grievances.length} grievance${grievances.length === 1 ? "" : "s"} submitted.`
+      : "You have not submitted any grievances.";
+    rows.innerHTML = grievances.map(grievance => {
+      const title = [
+        String(grievance.issue_category || "").trim(),
+        String(grievance.amenity || "").trim()
+      ].filter(Boolean).join(" - ") || grievance.location_details || "Hostel issue";
+      const status = String(grievance.status || "Pending").trim();
+      const normalizedStatus = status.toLowerCase();
+      const statusClass = normalizedStatus === "resolved"
+        ? "badge-approved"
+        : normalizedStatus === "in progress"
+          ? "badge-hostel"
+          : "badge-pending";
+
+      return `
+        <tr>
+          <td>${escapeGrievanceHtml(grievance.grievance_id)}</td>
+          <td>${escapeGrievanceHtml(title)}</td>
+          <td class="grievance-history-description">${escapeGrievanceHtml(grievance.description)}</td>
+          <td>${escapeGrievanceHtml(formatGrievanceSubmittedAt(grievance.submitted_at))}</td>
+          <td><span class="badge ${statusClass}">${escapeGrievanceHtml(status)}</span></td>
+          <td>${escapeGrievanceHtml(grievance.admin_response || grievance.response || "—")}</td>
+        </tr>`;
+    }).join("");
+  } catch (error) {
+    rows.innerHTML = "";
+    message.textContent = error.message;
+  } finally {
+    grievanceHistoryLoading = false;
+  }
+}
+
 // ============================================================
 // DEFAULT INSPECTION DATE
 // ============================================================
@@ -108,33 +186,42 @@ inspectionDateInput.value = inspectionDate.toISOString().slice(0, 10);
 // LOAD ROOMS
 // ============================================================
 
-async function populateGrievanceRooms() {
 
-  const body = await grievanceRequest(`${grievanceApi}/api/rooms`);
+async function populateGrievanceRooms() {
+  const body = await grievanceRequest(
+    `${grievanceApi}/api/rooms`,
+    {
+      headers: getWardenAuthorizationHeaders()
+    }
+  );
 
   const roomSelect = document.getElementById("roomNo");
 
   roomSelect.innerHTML = `<option value="">Select a room</option>`;
+  grievanceRooms.clear();
 
-  (body.rooms || []).forEach(room => {
+  const rooms = body.rooms || [];
 
-    const id = String(room.room_id || "");
+  rooms.forEach(room => {
+    const id = String(room.room_id || "").trim();
+
+    if (!id) return;
 
     grievanceRooms.set(id, room);
 
     const option = document.createElement("option");
-
     option.value = id;
-
-    option.textContent = `${id} — Block ${room.block}, Floor ${room.floor}`;
+    option.textContent =
+      `${id} — Block ${room.block}, Floor ${room.floor}`;
 
     roomSelect.appendChild(option);
-
   });
 
-  if (!body.rooms || body.rooms.length === 0) {
-    throw new Error("No hostel rooms are available.");
+  if (grievanceRooms.size === 0) {
+    throw new Error("No rooms are available for your Warden account.");
   }
+
+  roomSelect.disabled = false;
 }
 
 // ============================================================
@@ -185,7 +272,8 @@ document.getElementById("grievanceForm").addEventListener("submit", async event 
       method: "POST",
 
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        ...getWardenAuthorizationHeaders()
       },
 
       body: JSON.stringify({
@@ -215,6 +303,7 @@ document.getElementById("grievanceForm").addEventListener("submit", async event 
     });
 
     showToast("success", "Grievance submitted", result.message);
+    await loadWardenGrievanceHistory();
 
     form.reset();
 
@@ -263,4 +352,14 @@ populateGrievanceRooms().catch(error => {
 
   showToast("error", "Rooms unavailable", error.message);
 
+});
+
+document.getElementById("refreshGrievanceHistory").addEventListener(
+  "click",
+  loadWardenGrievanceHistory
+);
+loadWardenGrievanceHistory();
+setInterval(loadWardenGrievanceHistory, 15000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) loadWardenGrievanceHistory();
 });

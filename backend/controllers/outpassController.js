@@ -4,7 +4,6 @@ const {
 } = require("../services/emailService");
 
 const path = require("path");
-const fs = require("fs");
 
 const {
     readCSV,
@@ -21,15 +20,28 @@ const {
     generateQrDataUrl
 } = require("../services/qrService");
 
+const { withLock } = require("../services/asyncLock");
 const qrTokenStore = require("../services/qrTokenStore");
-const { filterRowsByHostel } = require("../middleware/wardenHostelAccess");
+
+const {
+    filterRowsByHostel
+} = require("../middleware/wardenHostelAccess");
+
+const {
+    isStudentOnActiveLeave
+} = require("./leaveController");
+
 const outpassCsv = path.join(__dirname, "../database/outpass_requests.csv");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 const movementsCsv = path.join(__dirname, "../database/movements.csv");
+const qrTokensCsv = path.join(__dirname, "../database/qr_tokens.csv");
 
 // Prevent overlapping checker executions.
 let lateOutpassCheckRunning = false;
+
+// Tracks failed approval emails during the current server process.
+const failedApprovalEmailIds = new Set();
 
 // --------------------------------------------------
 // DATE AND TIME HELPERS
@@ -140,6 +152,38 @@ function getReturnDateTime(outpass) {
     return returnDateTime;
 }
 
+function formatNotificationDate(date) {
+    return date
+        ? date.toLocaleDateString("en-IN")
+        : "Not available";
+}
+
+function formatNotificationTimestamp(value) {
+    const date = new Date(value || "");
+
+    return Number.isNaN(date.getTime())
+        ? "Not available"
+        : date.toLocaleString("en-IN");
+}
+
+function formatLateDuration(durationMs) {
+    const totalMinutes = Math.floor(durationMs / 60000);
+
+    if (totalMinutes < 1) {
+        return "Less than 1 minute";
+    }
+
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    const minutes = totalMinutes % 60;
+
+    return [
+        days ? `${days} day(s)` : "",
+        hours ? `${hours} hour(s)` : "",
+        minutes ? `${minutes} minute(s)` : ""
+    ].filter(Boolean).join(" ");
+}
+
 // Calculate deadline using the actual gate OUT movement.
 function getMovementReturnDateTime(movement, outpass) {
     const actualOutDateTime = parseDateTime(
@@ -147,8 +191,6 @@ function getMovementReturnDateTime(movement, outpass) {
         movement.out_time
     );
 
-    // Prefer the expected return time saved in movements.csv.
-    // Fall back to the approved outpass return time.
     const expectedReturnTime =
         movement.expected_return || outpass.return_time;
 
@@ -201,43 +243,64 @@ function belongsToSameStudent(outpass, identifiers) {
 // NOTIFICATION HELPER
 // --------------------------------------------------
 
-async function addNotification(type, title, text, roll, audience) {
+async function addNotification(
+    type,
+    title,
+    text,
+    roll,
+    audience,
+    applicationId
+) {
     try {
-        const notifs = await readCSV(notifCsv);
+        await withLock(notifCsv, async () => {
+            const notifs = await readCSV(notifCsv);
 
-        const nextId = String(
-            notifs.reduce(
-                (max, n) => Math.max(
-                    max,
-                    parseInt(n.id || 0, 10) || 0
-                ),
-                0
-            ) + 1
-        );
+            // Prevent duplicate application notifications.
+            if (
+                applicationId &&
+                notifs.some(notification =>
+                    String(notification.audience || "").toLowerCase() === "warden" &&
+                    String(notification.title || "") === title &&
+                    String(notification.text || "").includes(
+                        `Application ID: ${applicationId}`
+                    )
+                )
+            ) {
+                return;
+            }
 
-        const newNotif = {
-            id: nextId,
-            type: type || "info",
-            title: title || "",
-            text: text || "",
-            time: new Date().toISOString(),
-            read: "false",
-            roll: roll || "",
-            audience: audience || "warden"
-        };
+            const nextId = String(
+                notifs.reduce(
+                    (max, n) => Math.max(
+                        max,
+                        parseInt(n.id || 0, 10) || 0
+                    ),
+                    0
+                ) + 1
+            );
 
-        notifs.unshift(newNotif);
+            notifs.unshift({
+                id: nextId,
+                type: type || "info",
+                title: title || "",
+                text: text || "",
+                time: new Date().toISOString(),
+                read: "false",
+                roll: roll || "",
+                audience: audience || "warden"
+            });
 
-        await writeCSV(
-            notifCsv,
-            notificationHeaders,
-            notifs
-        );
+            await writeCSV(
+                notifCsv,
+                notificationHeaders,
+                notifs
+            );
+        });
 
-    } catch (e) {
+    } catch (error) {
         console.warn(
             "Could not write notification:",
-            e.message
+            error.message
         );
     }
 }
@@ -252,13 +315,36 @@ async function checkLateOutpassAlerts() {
     lateOutpassCheckRunning = true;
 
     try {
-        const outpasses = await readCSV(outpassCsv);
-        const movements = await readCSV(movementsCsv);
-        const notifs = await readCSV(notifCsv);
+        const [
+            outpasses,
+            movements,
+            students,
+            qrTokens
+        ] = await Promise.all([
+            readCSV(outpassCsv),
+            readCSV(movementsCsv),
+            readCSV(studentsCsv),
+            readCSV(qrTokensCsv)
+        ]);
+
+        // Identify movements that already have a scanned IN entry.
+        const entryScannedMovements = new Set(
+            qrTokens
+                .filter(token =>
+                    String(token.request_type || "")
+                        .trim()
+                        .toLowerCase() === "outpass" &&
+                    String(token.status || "")
+                        .trim()
+                        .toLowerCase() === "used" &&
+                    String(token.used_at || "").trim() &&
+                    String(token.movement_id || "").trim()
+                )
+                .map(token => String(token.movement_id).trim())
+        );
 
         const now = new Date();
-
-        let notificationsChanged = false;
+        const pendingAlerts = [];
 
         for (const movement of movements) {
 
@@ -283,7 +369,7 @@ async function checkLateOutpassAlerts() {
 
             if (!movement.movement_id) continue;
 
-            // Find the corresponding approved outpass.
+            // Find corresponding approved outpass.
             const outpass = outpasses.find(o =>
                 String(o.id || "") ===
                     String(movement.request_id || "") &&
@@ -294,31 +380,24 @@ async function checkLateOutpassAlerts() {
 
             if (!outpass) continue;
 
-            // Calculate expected return deadline.
             const expectedReturn = getMovementReturnDateTime(
                 movement,
                 outpass
             );
 
-            if (!expectedReturn || expectedReturn > now) {
+            if (
+                !expectedReturn ||
+                expectedReturn.getTime() >= now.getTime()
+            ) {
                 continue;
             }
 
             const movementId = String(movement.movement_id);
 
-            // Prevent duplicate alerts for the same movement.
-            const alreadyAlerted = notifs.some(n =>
-                String(n.title || "")
-                    .startsWith("Late Outpass Return") &&
-                String(n.audience || "")
-                    .trim()
-                    .toLowerCase() === "warden" &&
-                String(n.text || "").includes(
-                    `Movement ID: ${movementId}`
-                )
-            );
-
-            if (alreadyAlerted) continue;
+            // Ignore movements with an already scanned IN entry.
+            if (entryScannedMovements.has(movementId)) {
+                continue;
+            }
 
             const studentName =
                 movement.name ||
@@ -331,61 +410,118 @@ async function checkLateOutpassAlerts() {
                 outpass.student_id ||
                 "";
 
-            const expectedDate =
-                expectedReturn.toLocaleDateString("en-IN");
-
-            const expectedTime = formatTime12Hour(
-                movement.expected_return ||
-                outpass.return_time
+            const studentIdentifiers = new Set([
+                movement.student_id,
+                movement.roll_no,
+                outpass.student_id,
+                outpass.roll_no
+            ]
+                .map(value =>
+                    String(value || "").trim().toLowerCase()
+                )
+                .filter(Boolean)
             );
 
-            const alertText =
-                `${studentName} (${studentRoll}) has not returned to the hostel after the approved outpass deadline. ` +
-                `Expected return: ${expectedTime} on ${expectedDate}. ` +
-                `Outpass ID: ${outpass.id}. ` +
-                `Movement ID: ${movementId}`;
-
-            const nextId = String(
-                notifs.reduce(
-                    (max, n) => Math.max(
-                        max,
-                        parseInt(n.id || 0, 10) || 0
-                    ),
-                    0
-                ) + 1
+            const student = students.find(record =>
+                [
+                    record.admission_no,
+                    record.student_id,
+                    record.roll_no
+                ].some(identifier =>
+                    studentIdentifiers.has(
+                        String(identifier || "").trim().toLowerCase()
+                    )
+                )
             );
 
-            const newNotif = {
-                id: nextId,
-                type: "alert",
-                title: "Late Outpass Return",
-                text: alertText,
-                time: now.toISOString(),
-                read: "false",
-                roll: studentRoll,
-                audience: "warden"
-            };
+            const alertText = [
+                `Student Name: ${studentName}`,
+                `Roll Number: ${studentRoll}`,
+                `Department: ${student?.department || "Not available"}`,
+                `Year: ${student?.year || "Not available"}`,
+                `Room Number: ${movement.room_no || outpass.room_no || student?.room_no || "Not available"}`,
+                `Expected Return Date and Time: ${expectedReturn.toLocaleString("en-IN")}`,
+                `Current Date and Time: ${now.toLocaleString("en-IN")}`,
+                `Late Duration: ${formatLateDuration(now.getTime() - expectedReturn.getTime())}`,
+                "Current Status: Late Outpass Return",
+                `Outpass ID: ${outpass.id}`,
+                `Movement ID: ${movementId}`
+            ].join("\n");
 
-            notifs.unshift(newNotif);
-
-            notificationsChanged = true;
-
-            console.log(
-                `Late outpass alert created for movement ${movementId}`
-            );
+            pendingAlerts.push({
+                movementId,
+                studentRoll,
+                alertText
+            });
         }
 
-        // Save all newly created alerts together.
-        if (notificationsChanged) {
-            await writeCSV(
-                notifCsv,
-                notificationHeaders,
-                notifs
-            );
+        if (pendingAlerts.length) {
+            await withLock(notifCsv, async () => {
+                const notifs = await readCSV(notifCsv);
 
-            console.log(
-                "Late outpass alerts saved successfully."
-            );
+                let notificationsChanged = false;
+
+                for (const alert of pendingAlerts) {
+                    const existingAlert = notifs.find(n =>
+                        String(n.title || "")
+                            .startsWith("Late Outpass Return") &&
+                        String(n.audience || "")
+                            .trim()
+                            .toLowerCase() === "warden" &&
+                        String(n.text || "").includes(
+                            `Movement ID: ${alert.movementId}`
+                        )
+                    );
+
+                    if (existingAlert) {
+                        if (existingAlert.text !== alert.alertText) {
+                            existingAlert.text = alert.alertText;
+                            notificationsChanged = true;
+                        }
+
+                        continue;
+                    }
+
+                    const nextId = String(
+                        notifs.reduce(
+                            (max, n) => Math.max(
+                                max,
+                                parseInt(n.id || 0, 10) || 0
+                            ),
+                            0
+                        ) + 1
+                    );
+
+                    notifs.unshift({
+                        id: nextId,
+                        type: "alert",
+                        title: "Late Outpass Return",
+                        text: alert.alertText,
+                        time: now.toISOString(),
+                        read: "false",
+                        roll: alert.studentRoll,
+                        audience: "warden"
+                    });
+
+                    notificationsChanged = true;
+
+                    console.log(
+                        `Late outpass alert created for movement ${alert.movementId}`
+                    );
+                }
+
+                if (notificationsChanged) {
+                    await writeCSV(
+                        notifCsv,
+                        notificationHeaders,
+                        notifs
+                    );
+
+                    console.log(
+                        "Late outpass alerts saved successfully."
+                    );
+                }
+            });
         }
 
     } catch (error) {
@@ -436,6 +572,20 @@ const applyOutpass = async (req, res) => {
             });
         }
 
+        // Prevent outpass applications during an active approved leave.
+        if (
+            await isStudentOnActiveLeave([
+                studentId,
+                roll_no,
+                admission_no
+            ])
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "Outpass applications are unavailable during an active approved leave."
+            });
+        }
+
         const requestedOutDateTime = parseDateTime(
             out_date,
             out_time
@@ -456,12 +606,6 @@ const applyOutpass = async (req, res) => {
             });
         }
 
-        if (requestedReturnDateTime <= requestedOutDateTime) {
-            requestedReturnDateTime.setDate(
-                requestedReturnDateTime.getDate() + 1
-            );
-        }
-
         if (requestedOutDateTime <= new Date()) {
             return res.status(400).json({
                 success: false,
@@ -472,18 +616,16 @@ const applyOutpass = async (req, res) => {
         if (requestedReturnDateTime <= requestedOutDateTime) {
             return res.status(400).json({
                 success: false,
-                message: "Expected return time must be after the outpass time."
+                message: "Expected return time must be later than out time on the same date."
             });
         }
 
-        const outpasses = await readCSV(outpassCsv);
+        const students = await readCSV(studentsCsv);
 
         let studentName = name || "";
         let studentRoom = room_no || "";
         let studentRoll = roll_no || studentId;
         let studentAdmissionNo = admission_no || studentId;
-
-        const students = await readCSV(studentsCsv);
 
         const stu = students.find(s =>
             String(s.admission_no || "")
@@ -501,6 +643,7 @@ const applyOutpass = async (req, res) => {
             studentName = studentName || stu.full_name;
             studentRoom = studentRoom || stu.room_no || "Not Allocated";
             studentRoll = stu.roll_no || studentRoll;
+
             studentAdmissionNo =
                 stu.admission_no || studentAdmissionNo;
         }
@@ -511,88 +654,128 @@ const applyOutpass = async (req, res) => {
             studentAdmissionNo
         );
 
-        const pending = outpasses.find(o =>
-            belongsToSameStudent(o, identifiers) &&
-            String(o.status || "").toLowerCase() === "pending"
+        const proofFile =
+            req.file?.filename || req.body.proof || "";
+
+        const newOutpass = await withLock(
+            outpassCsv,
+            async () => {
+                const outpasses = await readCSV(outpassCsv);
+
+                const pending = outpasses.find(o =>
+                    belongsToSameStudent(o, identifiers) &&
+                    String(o.status || "").toLowerCase() === "pending"
+                );
+
+                if (pending) {
+                    return { pending: true };
+                }
+
+                const activeOutpass = outpasses.find(o => {
+                    if (!belongsToSameStudent(o, identifiers)) {
+                        return false;
+                    }
+
+                    if (
+                        String(o.status || "").toLowerCase() !== "approved"
+                    ) {
+                        return false;
+                    }
+
+                    const previousReturn = getReturnDateTime(o);
+
+                    return previousReturn && previousReturn > new Date();
+                });
+
+                if (activeOutpass) {
+                    return {
+                        activeOutpass: activeOutpass.return_time
+                    };
+                }
+
+                const nextId = String(
+                    outpasses.reduce(
+                        (max, o) => Math.max(
+                            max,
+                            parseInt(o.id || 0, 10) || 0
+                        ),
+                        0
+                    ) + 1
+                );
+
+                const newRecord = {
+                    id: nextId,
+                    student_id: studentId,
+                    admission_no: studentAdmissionNo,
+                    name: studentName,
+                    roll_no: studentRoll,
+                    room_no: studentRoom,
+                    out_date,
+                    out_time,
+                    return_time,
+                    purpose: purposeText,
+                    proof: proofFile,
+                    status: "Pending",
+                    token_no: "",
+                    rejection_reason: "",
+                    approved_by: "",
+                    created_at: new Date().toISOString(),
+                    updated_at: new Date().toISOString()
+                };
+
+                outpasses.unshift(newRecord);
+
+                await writeCSV(
+                    outpassCsv,
+                    outpassHeaders,
+                    outpasses
+                );
+
+                return { outpass: newRecord };
+            }
         );
 
-        if (pending) {
+        if (newOutpass.pending) {
             return res.status(400).json({
                 success: false,
                 message: "You already have a pending outpass request awaiting warden review."
             });
         }
 
-        const activeOutpass = outpasses.find(o => {
-            if (!belongsToSameStudent(o, identifiers)) {
-                return false;
-            }
-
-            if (
-                String(o.status || "").toLowerCase() !== "approved"
-            ) {
-                return false;
-            }
-
-            const previousReturn = getReturnDateTime(o);
-
-            return previousReturn && previousReturn > new Date();
-        });
-
-        if (activeOutpass) {
+        if (newOutpass.activeOutpass) {
             return res.status(400).json({
                 success: false,
-                message: `You can apply for your next outpass only after your previous outpass ends at ${activeOutpass.return_time}.`
+                message: `You can apply for your next outpass only after your previous outpass ends at ${newOutpass.activeOutpass}.`
             });
         }
 
-        const proofFile =
-            req.file?.filename || req.body.proof || "";
+        const savedOutpass = newOutpass.outpass;
 
-        const nextId = String(
-            outpasses.reduce(
-                (max, o) => Math.max(
-                    max,
-                    parseInt(o.id || 0, 10) || 0
-                ),
-                0
-            ) + 1
-        );
+        const expectedReturnDateTime = getReturnDateTime(savedOutpass);
 
-        const newOutpass = {
-            id: nextId,
-            student_id: studentId,
-            admission_no: studentAdmissionNo,
-            name: studentName,
-            roll_no: studentRoll,
-            room_no: studentRoom,
-            out_date: out_date,
-            out_time: out_time,
-            return_time: return_time,
-            purpose: purposeText,
-            proof: proofFile,
-            status: "Pending",
-            token_no: "",
-            rejection_reason: "",
-            approved_by: "",
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-        };
-
-        outpasses.unshift(newOutpass);
-
-        await writeCSV(
-            outpassCsv,
-            outpassHeaders,
-            outpasses
-        );
+        const wardenNotificationText = [
+            `Application ID: ${savedOutpass.id}`,
+            `Student Name: ${studentName || "Not available"}`,
+            `Roll Number: ${studentRoll || "Not available"}`,
+            `Department: ${stu?.department || "Not available"}`,
+            `Year: ${stu?.year || "Not available"}`,
+            `Room Number: ${studentRoom || "Not available"}`,
+            `Outpass Date: ${formatNotificationDate(parseDateTime(out_date, "00:00"))}`,
+            `Expected Departure Time: ${formatTime12Hour(out_time)}`,
+            `Expected Return Date and Time: ${expectedReturnDateTime
+                ? `${formatNotificationDate(expectedReturnDateTime)} ${formatTime12Hour(return_time)}`
+                : "Not available"}`,
+            `Reason for Outpass: ${purposeText}`,
+            `Application Submission Date and Time: ${formatNotificationTimestamp(savedOutpass.created_at)}`
+        ].join("\n");
 
         await addNotification(
             "info",
-            "New Outpass Request Received",
-            `${studentName} (${studentRoll}) requested outpass until ${return_time}. Purpose: ${purposeText}`,
+            "New Outpass Application",
+            wardenNotificationText,
             studentRoll,
-            "warden"
+            "warden",
+            savedOutpass.id
         );
 
         await addNotification(
@@ -606,7 +789,7 @@ const applyOutpass = async (req, res) => {
         return res.status(201).json({
             success: true,
             message: "Outpass application submitted successfully.",
-            outpass: newOutpass
+            outpass: savedOutpass
         });
 
     } catch (error) {
@@ -630,9 +813,12 @@ const getAllOutpasses = async (req, res) => {
         const { status, student_id, q } = req.query;
 
         let outpasses = await readCSV(outpassCsv);
+
+        // MAIN: preserve hostel-based access restrictions.
         outpasses = await filterRowsByHostel(req, outpasses);
 
-        if (status) { outpasses.filter(o =>
+        if (status) {
+            outpasses = outpasses.filter(o =>
                 String(o.status || "").toLowerCase() ===
                 status.toLowerCase()
             );
@@ -643,7 +829,8 @@ const getAllOutpasses = async (req, res) => {
 
             outpasses = outpasses.filter(o =>
                 String(o.student_id || "").toLowerCase() === sid ||
-                String(o.roll_no || "").toLowerCase() === sid
+                String(o.roll_no || "").toLowerCase() === sid ||
+                String(o.admission_no || "").toLowerCase() === sid
             );
         }
 
@@ -660,7 +847,7 @@ const getAllOutpasses = async (req, res) => {
         return res.status(200).json({
             success: true,
             total: outpasses.length,
-            outpasses: outpasses
+            outpasses
         });
 
     } catch (error) {
@@ -681,7 +868,10 @@ const getPendingOutpasses = async (req, res) => {
     try {
         await checkLateOutpassAlerts();
 
-        const outpasses = await filterRowsByHostel(req, await readCSV(outpassCsv));
+        let outpasses = await readCSV(outpassCsv);
+
+        // MAIN: preserve hostel-based access restrictions.
+        outpasses = await filterRowsByHostel(req, outpasses);
 
         const pending = outpasses.filter(o =>
             String(o.status || "").toLowerCase() === "pending"
@@ -755,41 +945,19 @@ const getStudentOutpasses = async (req, res) => {
 
 const updateOutpassStatus = async (req, res) => {
     try {
-        const {
-            id
-        } = req.params;
+        const { id } = req.params;
 
         const {
             status,
             rejection_reason,
             reason,
             approved_by
-        } = req.body;
+        } = req.body || {};
 
-        if (!status) {
+        if (typeof status !== "string" || !status.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "Status is required (Approved / Rejected)."
-            });
-        }
-
-        const outpasses = await readCSV(outpassCsv);
-
-        const idx = outpasses.findIndex(o =>
-            String(o.id || "") === String(id)
-        );
-
-        if (idx === -1) {
-            return res.status(404).json({
-                success: false,
-                message: "Outpass request not found."
-            });
-        }
-
-                if (!(await filterRowsByHostel(req, [outpasses[idx]])).length) {
-            return res.status(403).json({
-                success: false,
-                message: "This request does not belong to your hostel."
             });
         }
 
@@ -797,155 +965,236 @@ const updateOutpassStatus = async (req, res) => {
             status.charAt(0).toUpperCase() +
             status.slice(1).toLowerCase();
 
-        outpasses[idx].status = normStatus;
+        if (!["Approved", "Rejected"].includes(normStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Status must be Approved or Rejected."
+            });
+        }
 
-        outpasses[idx].status = normStatus;
-        outpasses[idx].approved_by = approved_by || "Warden";
-        const decisionAt = new Date().toISOString();
-        outpasses[idx].updated_at = decisionAt;
+        const result = await withLock(
+            outpassCsv,
+            async () => {
+                const outpasses = await readCSV(outpassCsv);
 
-        if (normStatus === "Approved") {
-            outpasses[idx].approved_at = decisionAt;
+                const idx = outpasses.findIndex(o =>
+                    String(o.id || "") === String(id)
+                );
 
-            const dateStr = new Date()
-                .toISOString()
-                .slice(2, 10)
-                .replace(/-/g, "");
+                if (idx === -1) {
+                    return { notFound: true };
+                }
 
-            const randomCode = Math.floor(
-                100 + Math.random() * 900
-            );
+                // MAIN: verify that this warden can access this record.
+                const hostelRows = await filterRowsByHostel(
+                    req,
+                    [outpasses[idx]]
+                );
 
-            outpasses[idx].token_no =
-                `OTP-${dateStr}-${randomCode}`;
+                if (!hostelRows.length) {
+                    return { forbidden: true };
+                }
 
-            outpasses[idx].rejection_reason = "";
+                const outpass = outpasses[idx];
 
-            await addNotification(
-                "success",
-                "Outpass Approved",
-                `Your Outpass Request has been approved by the Warden. Token: ${outpasses[idx].token_no}`,
-                outpasses[idx].roll_no || outpasses[idx].student_id,
-                "student"
-            );
+                const previousStatus = String(
+                    outpass.status || ""
+                ).trim().toLowerCase();
 
+                const transitionedToApproved =
+                    normStatus === "Approved" &&
+                    previousStatus !== "approved";
+
+                const transitionedToRejected =
+                    normStatus === "Rejected" &&
+                    previousStatus !== "rejected";
+
+                outpass.status = normStatus;
+                outpass.approved_by = approved_by || "Warden";
+                outpass.updated_at = new Date().toISOString();
+
+                if (normStatus === "Approved") {
+                    if (transitionedToApproved) {
+                        const dateStr = new Date()
+                            .toISOString()
+                            .slice(2, 10)
+                            .replace(/-/g, "");
+
+                        const randomCode = Math.floor(
+                            100 + Math.random() * 900
+                        );
+
+                        outpass.token_no =
+                            `OTP-${dateStr}-${randomCode}`;
+
+                        outpass.rejection_reason = "";
+                        outpass.approved_at = outpass.updated_at;
+
+                        await addNotification(
+                            "success",
+                            "Outpass Approved",
+                            `Your Outpass Request has been approved by the Warden. Token: ${outpass.token_no}`,
+                            outpass.roll_no || outpass.student_id,
+                            "student"
+                        );
+                    }
+                } else {
+                    outpass.rejection_reason =
+                        rejection_reason ||
+                        reason ||
+                        "Rejected by Warden";
+
+                    outpass.token_no = "";
+
+                    if (transitionedToRejected) {
+                        await addNotification(
+                            "alert",
+                            "Outpass Rejected",
+                            `Your Outpass Request was rejected: ${outpass.rejection_reason}`,
+                            outpass.roll_no || outpass.student_id,
+                            "student"
+                        );
+                    }
+                }
+
+                await writeCSV(
+                    outpassCsv,
+                    outpassHeaders,
+                    outpasses
+                );
+
+                return {
+                    outpass: { ...outpass },
+
+                    sendApprovalEmail:
+                        normStatus === "Approved" &&
+                        (
+                            transitionedToApproved ||
+                            failedApprovalEmailIds.has(String(id))
+                        )
+                };
+            }
+        );
+
+        if (result.notFound) {
+            return res.status(404).json({
+                success: false,
+                message: "Outpass request not found."
+            });
+        }
+
+        if (result.forbidden) {
+            return res.status(403).json({
+                success: false,
+                message: "This request does not belong to your hostel."
+            });
+        }
+
+        let emailSent;
+        let emailErrorMessage;
+
+        if (result.sendApprovalEmail) {
             try {
                 const students = await readCSV(studentsCsv);
 
-                const student = students.find(s =>
-                    String(s.admission_no || "")
+                const student = students.find(record =>
+                    String(record.admission_no || "")
                         .trim()
                         .toLowerCase() ===
-                    String(outpasses[idx].student_id || "")
-                        .trim()
-                        .toLowerCase()
-                    ||
-                    String(s.roll_no || "")
+                        String(result.outpass.student_id || "")
+                            .trim()
+                            .toLowerCase() ||
+
+                    String(record.roll_no || "")
                         .trim()
                         .toLowerCase() ===
-                    String(outpasses[idx].roll_no || "")
-                        .trim()
-                        .toLowerCase()
+                        String(result.outpass.roll_no || "")
+                            .trim()
+                            .toLowerCase()
                 );
 
-                if (student && student.email) {
-                    let qrDataUrl = null;
-
-                    try {
-                        const qrPayload = buildQrPayload({
-                            requestType: "outpass",
-                            requestId: outpasses[idx].id,
-                            tokenNo: outpasses[idx].token_no
-                        });
-
-                        qrDataUrl = await generateQrDataUrl(
-                            qrPayload
-                        );
-
-                        try {
-                            const issuedExit =
-                                await qrTokenStore.issueExitToken({
-                                    requestType: "outpass",
-                                    requestId: outpasses[idx].id,
-                                    studentId: student.admission_no,
-                                    rollNo: student.roll_no,
-                                    tokenNo: outpasses[idx].token_no
-                                });
-
-                            qrDataUrl = issuedExit.qrDataUrl;
-
-                        } catch (ledgerError) {
-                            console.error(
-                                "Could not register single-use exit QR:",
-                                ledgerError.message
-                            );
-                        }
-
-                    } catch (qrError) {
-                        console.error(
-                            "Could not generate outpass QR code:",
-                            qrError.message
-                        );
-                    }
-
-                    sendOutpassApprovalEmail(
-                        student,
-                        outpasses[idx],
-                        qrDataUrl
-                    ).then(() => {
-                        console.log(
-                            `Outpass approval email sent to ${student.email}`
-                        );
-                    }).catch(emailError => {
-                        console.error(
-                            "Could not send outpass approval email:",
-                            emailError.message
-                        );
-                    });
-
-                } else {
-                    console.warn(
-                        "Student email not found. Outpass email was not sent."
-                    );
+                if (!student || !student.email) {
+                    throw new Error("Student email is missing.");
                 }
 
+                // MAIN: generate QR payload.
+                const qrPayload = buildQrPayload({
+                    requestType: "outpass",
+                    requestId: result.outpass.id,
+                    tokenNo: result.outpass.token_no
+                });
+
+                let qrDataUrl = await generateQrDataUrl(qrPayload);
+
+                // PRIYA: register a single-use exit token.
+                try {
+                    const issuedExit =
+                        await qrTokenStore.issueExitToken({
+                            requestType: "outpass",
+                            requestId: result.outpass.id,
+                            studentId: student.admission_no || result.outpass.student_id,
+                            rollNo: student.roll_no || result.outpass.roll_no,
+                            tokenNo: result.outpass.token_no
+                        });
+
+                    qrDataUrl = issuedExit.qrDataUrl;
+
+                } catch (ledgerError) {
+                    console.error(
+                        "Could not register single-use exit QR:",
+                        ledgerError.message
+                    );
+
+                    // Keep MAIN's generated QR as fallback.
+                }
+
+                await sendOutpassApprovalEmail(
+                    student,
+                    result.outpass,
+                    qrDataUrl
+                );
+
+                failedApprovalEmailIds.delete(String(id));
+                emailSent = true;
+
             } catch (emailError) {
+                failedApprovalEmailIds.add(String(id));
+
                 console.error(
                     "Could not send outpass approval email:",
-                    emailError.message
+                    {
+                        code: emailError.code || null,
+                        command: emailError.command || null,
+                        responseCode: emailError.responseCode || null,
+                        message: emailError.message
+                    }
                 );
+
+                emailSent = false;
+
+                emailErrorMessage =
+                    emailError.code === "EAUTH"
+                        ? "Gmail rejected the configured credentials."
+                        : "The approval email or its QR code could not be delivered.";
             }
-
-        } else if (normStatus === "Rejected") {
-
-            outpasses[idx].rejection_reason =
-                rejection_reason || reason || "Rejected by Warden";
-
-            outpasses[idx].token_no = "";
-
-            await addNotification(
-                "alert",
-                "Outpass Rejected",
-                `Your Outpass Request was rejected: ${outpasses[idx].rejection_reason}`,
-                outpasses[idx].roll_no || outpasses[idx].student_id,
-                "student"
-            );
         }
 
-        await writeCSV(
-            outpassCsv,
-            outpassHeaders,
-            outpasses
-        );
+        const message = emailSent === false
+            ? `Outpass request ${result.outpass.status.toLowerCase()} successfully, but ${emailErrorMessage} Check email settings and retry the approval request.`
+            : `Outpass request ${result.outpass.status.toLowerCase()} successfully.`;
 
         return res.status(200).json({
             success: true,
-            message: `Outpass request ${normStatus.toLowerCase()} successfully.`,
-            outpass: outpasses[idx]
+            message,
+            outpass: result.outpass,
+            ...(emailSent !== undefined ? { emailSent } : {})
         });
 
     } catch (error) {
-        console.error("Update outpass status error:", error);
+        console.error(
+            "Update outpass status error:",
+            error
+        );
 
         return res.status(500).json({
             success: false,

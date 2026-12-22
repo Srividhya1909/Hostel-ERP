@@ -169,7 +169,7 @@ async function updateRolePermissions(req,res){
 async function assignStudentToRoom(req,res){
   try {
     const roomId=String(req.params.id||'').trim();
-    const admission=String(req.body.admission_no||'').trim();
+    const admission=String(req.body.roll_no||'').trim();
     if(!roomId||!admission)return res.status(400).json({success:false,message:'Room ID and student admission number are required.'});
     const rooms=await readCSV(FILES.rooms); const room=rooms.find(r=>String(r.room_id).toLowerCase()===roomId.toLowerCase());
     if(!room)return res.status(404).json({success:false,message:'Room not found.'});

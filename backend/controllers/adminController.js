@@ -1,9 +1,7 @@
 const path = require("path");
-const bcrypt = require("bcrypt");
 const { readCSV } = require("../services/csvService");
 
-const adminCsv = path.join(__dirname, "../database/admin.csv");
-const { checkStaticAdmin, staticAdminRecord } = require("../config/adminCredentials");
+const { checkStaticAdmin, isStaticAdminId, staticAdminRecord } = require("../config/adminCredentials");
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 const wardenCsv = path.join(__dirname, "../database/warden.csv");
 const leaveCsv = path.join(__dirname, "../database/leave_requests.csv");
@@ -30,37 +28,11 @@ const loginAdmin = async (req, res) => {
             });
         }
 
-        const admins = await readCSV(adminCsv);
-        const admin = admins.find(a =>
-            String(a.admin_id || "").trim().toLowerCase() === targetId ||
-            String(a.email || "").trim().toLowerCase() === targetId
-        );
-
-        if (!admin) {
+        if (isStaticAdminId(targetId)) {
             return res.status(401).json({ success: false, message: "Invalid Admin ID or password." });
         }
 
-        let passwordCorrect = false;
-        if (admin.password.startsWith("$2b$") || admin.password.startsWith("$2a$")) {
-            passwordCorrect = await bcrypt.compare(password, admin.password);
-        } else {
-            passwordCorrect = admin.password === password;
-        }
-
-        if (!passwordCorrect) {
-            return res.status(401).json({ success: false, message: "Invalid Admin ID or password." });
-        }
-
-        if (String(admin.status || "").toLowerCase() === "inactive") {
-            return res.status(403).json({ success: false, message: "This admin account is inactive." });
-        }
-
-        const { password: _, ...safeAdmin } = admin;
-        return res.status(200).json({
-            success: true,
-            message: "Admin login successful",
-            admin: safeAdmin
-        });
+        return res.status(401).json({ success: false, message: "Invalid Admin ID or password." });
 
     } catch (error) {
         console.error("Admin login error:", error);

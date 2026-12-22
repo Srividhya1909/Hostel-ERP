@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { key: "grievances", label: "Grievance Entry", icon: "fa-triangle-exclamation", href: "warden-grievances.html" },
   { key: "student-grievances", label: "View Student Grievances", icon: "fa-clipboard-list", href: "view-grievance.html" },
   { key: "pending", label: "Pending Requests", icon: "fa-clock-rotate-left", href: "pending-requests.html" },
+  { key: "reports", label: "Reports", icon: "fa-chart-line", href: "warden-reports.html" },
   { key: "notifications", label: "Notifications", icon: "fa-bell", href: "notifications.html" }
 ];
 
