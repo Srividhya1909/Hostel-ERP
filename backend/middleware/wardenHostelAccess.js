@@ -83,7 +83,8 @@ function notificationStudentId(n) {
     const title = String(n.title || "").trim().toLowerCase();
     if (
         title === "student exited hostel" ||
-        title.startsWith("late outpass return")
+        title.startsWith("late outpass return") ||
+        title === "student late return alert"
     ) {
         const rollLine = String(n.text || "")
             .split(/\r?\n/)
@@ -104,7 +105,8 @@ function notificationStudentId(n) {
 function isOutpassMovementNotification(n) {
     const title = String(n.title || "").trim().toLowerCase();
     return title === "student exited hostel" ||
-        title.startsWith("late outpass return");
+        title.startsWith("late outpass return") ||
+        title === "student late return alert";
 }
 
 // Can this Warden see this notification? (ids = result of getHostelStudentIds)

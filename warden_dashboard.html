@@ -356,9 +356,11 @@
 
     initShell("dashboard", { showSearch: false });
 
-    const apiBase = (window.location.port === "3000")
+    const apiBase = window.location.port === "3000"
       ? ""
-      : "http://localhost:3000";
+      : ["localhost", "127.0.0.1"].includes(window.location.hostname)
+        ? "http://localhost:3000"
+        : window.location.origin;
 
     const wardenNotificationPopupQueue = [];
     const wardenNotificationPopupSeen = new Set();
@@ -417,8 +419,17 @@
 
       const title = String(notification.title || "").toLowerCase();
 
+      const isStudentLateReturn =
+        title === "student late return alert";
+
       const isLateReturn =
-        title.includes("late outpass return");
+        title.includes("late outpass return") ||
+        isStudentLateReturn;
+      const lateReturnStatus = getNotificationValue(
+        notification.text,
+        "Late-return status"
+      ).toLowerCase();
+      const isReturnedLate = lateReturnStatus === "returned late";
 
       const isOutpassApplication =
         title.includes("new outpass application") ||
@@ -438,8 +449,14 @@
       if (isLateReturn) {
 
         return {
-          heading: "LATE OUTPASS RETURN ALERT",
-          label: "Late return warning",
+          heading: isStudentLateReturn
+            ? "Student Late Return Alert"
+            : "LATE OUTPASS RETURN ALERT",
+          label: isStudentLateReturn
+            ? isReturnedLate
+              ? "Actual return recorded — Returned Late"
+              : "Overdue — Not Yet Returned"
+            : "Actual late return recorded",
           actionLabel: "View Student Details",
           actionHref: roll
             ? `students.html?q=${encodeURIComponent(roll)}`
@@ -628,6 +645,8 @@
         .filter(notification =>
           String(notification.read || "false").toLowerCase() !== "true" &&
           (
+            String(notification.title || "").toLowerCase() ===
+              "student late return alert" ||
             !String(notification.title || "").toLowerCase()
               .includes("late outpass return") ||
             String(notification.title || "").toLowerCase()
@@ -641,11 +660,15 @@
 
           const aIsLateReturn =
             String(a.title || "").toLowerCase()
-              .includes("late outpass return");
+              .includes("late outpass return") ||
+            String(a.title || "").toLowerCase() ===
+              "student late return alert";
 
           const bIsLateReturn =
             String(b.title || "").toLowerCase()
-              .includes("late outpass return");
+              .includes("late outpass return") ||
+            String(b.title || "").toLowerCase() ===
+              "student late return alert";
 
           if (aIsLateReturn !== bIsLateReturn) {
             return aIsLateReturn ? -1 : 1;
@@ -1142,9 +1165,9 @@
 
     loadDashboardAlerts();
 
-    // AUTOMATIC REFRESH EVERY 15 SECONDS
+    // AUTOMATIC REFRESH EVERY 5 SECONDS
 
-    setInterval(loadDashboardAlerts, 15000);
+    setInterval(loadDashboardAlerts, 5000);
 
   </script>
 

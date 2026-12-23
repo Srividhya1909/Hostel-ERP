@@ -270,6 +270,33 @@ function getExpectedOutpassReturn(request) {
 // UPDATE EXISTING LATE OUTPASS ALERT WHEN STUDENT RETURNS
 // ------------------------------------------------------------
 
+function markLateReturnAlertAsReturned(
+    notification,
+    actualReturn,
+    lateDuration
+) {
+    const lines = String(notification.text || "")
+        .split(/\r?\n/)
+        .filter(line =>
+            !/^the student has not returned to the hostel/i.test(line) &&
+            !/^actual return time\s*:/i.test(line) &&
+            !/^current overdue duration\s*:/i.test(line) &&
+            !/^final delay duration\s*:/i.test(line) &&
+            !/^late-return status\s*:/i.test(line) &&
+            !/^current status\s*:/i.test(line)
+        );
+
+    lines.unshift(
+        "The student returned to the hostel after the approved expected return time."
+    );
+    lines.push(
+        "Late-return status: Returned Late",
+        `Actual Return Time: ${actualReturn.toLocaleString("en-IN")}`,
+        `Final Delay Duration: ${lateDuration}`
+    );
+    notification.text = lines.join("\n");
+}
+
 async function updateLateOutpassAlert({
     movement,
     request,
@@ -322,6 +349,32 @@ async function updateLateOutpassAlert({
         await withLock(notifCsv, async () => {
             const notifs = await readCSV(notifCsv);
             let migratedLegacyAlert = false;
+
+            const pendingLateReturnAlert = notifs.find(notification => {
+                const text = String(notification.text || "");
+                const matchesOutpass = text.split(/\r?\n/).some(line =>
+                    line.trim() === `Outpass ID: ${request.id}`
+                );
+
+                return (
+                    String(notification.audience || "").toLowerCase() ===
+                        "warden" &&
+                    String(notification.title || "").trim().toLowerCase() ===
+                        "student late return alert" &&
+                    (
+                        matchesOutpass ||
+                        text.includes(`Movement ID: ${movement.movement_id}`)
+                    )
+                );
+            });
+
+            if (pendingLateReturnAlert) {
+                markLateReturnAlertAsReturned(
+                    pendingLateReturnAlert,
+                    actualReturn,
+                    lateDuration
+                );
+            }
 
             wardens.forEach(warden => {
                 const recipient = String(warden.employee_id).trim();
@@ -939,7 +992,8 @@ async function previewReturnQr(token, qr, res) {
             room_no: request.room_no || student.room_no || "Not Allocated",
             department: student.department || "",
             parents_phone: student.parents_phone || "",
-            phone_no: student.phone_no || ""
+            phone_no: student.phone_no || "",
+            passport_photo: student.passport_photo || ""
         },
         request: buildDisplayRequest(kind, request),
         qr
@@ -1687,5 +1741,6 @@ module.exports = {
     getHistory,
     getCurrentlyOut,
     getStats,
-    getLateDurationMinutes
+    getLateDurationMinutes,
+    markLateReturnAlertAsReturned
 };
