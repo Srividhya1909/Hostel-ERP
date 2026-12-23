@@ -1,46 +1,46 @@
-room_id,block,hostel_type,floor,capacity,occupied,status,maintenance,occupants
-A101,1,,1,4,0,Available,false,
-A102,1,,1,4,1,Partially Filled,false,26AI015
-A103,1,,1,4,0,Available,false,
-A104,1,,1,4,0,Available,false,
-A105,1,,1,4,0,Available,false,
-A106,1,,1,4,0,Available,false,
-A107,1,,1,4,0,Available,false,
-A108,1,,1,4,0,Available,false,
-A109,1,,1,4,0,Available,false,
-A110,1,,1,4,0,Available,false,
-A111,1,,1,4,0,Available,false,
-A112,1,,1,4,0,Available,false,
-A113,1,,1,4,0,Available,false,
-A114,1,,1,4,0,Available,false,
-A115,1,,1,4,0,Available,false,
-A116,1,,1,4,0,Available,false,
-A117,1,,1,4,2,Partially Filled,false,24AI031;AMJ202
-A119,1,,1,4,0,Available,false,
-A120,1,,1,4,0,Available,false,
-A201,1,,2,4,0,Available,false,
-A202,1,,2,4,0,Available,false,
-A203,1,,2,4,0,Available,false,
-A204,1,,2,4,0,Available,false,
-A205,1,,2,4,0,Available,false,
-A301,1,,3,4,0,Available,false,
-A302,1,,3,4,0,Available,false,
-A303,1,,3,4,0,Available,false,
-A304,1,,3,4,0,Available,false,
-A305,1,,3,4,0,Available,false,
-B101,2,,1,4,3,Partially Filled,false,AMJ201;AMJ203;24AI010
-B102,2,,1,4,0,Available,false,
-B103,2,,1,4,0,Available,false,
-B104,2,,1,4,0,Available,false,
-B105,2,,1,4,0,Available,false,
-B201,2,,2,4,0,Available,false,
-B202,2,,2,4,0,Available,false,
-B203,2,,2,4,0,Available,false,
-B204,2,,2,4,0,Available,false,
-B205,2,,2,4,0,Available,false,
-B301,2,,3,4,0,Available,false,
-B302,2,,3,4,0,Available,false,
-B303,2,,3,4,0,Available,false,
-B304,2,,3,4,0,Available,false,
-B305,2,,3,4,0,Available,false,
-C101,3,,1,4,0,Available,false,
+room_id,block,floor,capacity,occupied,status,maintenance,occupants,hostel_type
+A101,1,1,4,0,Available,false,,Boys Hostel
+A102,1,1,4,1,Partially Filled,false,26AI015,Boys Hostel
+A103,1,1,4,0,Available,false,,Boys Hostel
+A104,1,1,4,0,Available,false,,Boys Hostel
+A105,1,1,4,0,Available,false,,Boys Hostel
+A106,1,1,4,0,Available,false,,Boys Hostel
+A107,1,1,4,0,Available,false,,Boys Hostel
+A108,1,1,4,0,Available,false,,Boys Hostel
+A109,1,1,4,0,Available,false,,Boys Hostel
+A110,1,1,4,0,Available,false,,Boys Hostel
+A111,1,1,4,0,Available,false,,Boys Hostel
+A112,1,1,4,0,Available,false,,Boys Hostel
+A113,1,1,4,0,Available,false,,Boys Hostel
+A114,1,1,4,0,Available,false,,Boys Hostel
+A115,1,1,4,0,Available,false,,Boys Hostel
+A116,1,1,4,0,Available,false,,Boys Hostel
+A117,1,1,4,2,Partially Filled,false,24AI031;AMJ202,Boys Hostel
+A119,1,1,4,0,Available,false,,Boys Hostel
+A120,1,1,4,0,Available,false,,Boys Hostel
+A201,1,2,4,0,Available,false,,Boys Hostel
+A202,1,2,4,0,Available,false,,Boys Hostel
+A203,1,2,4,0,Available,false,,Boys Hostel
+A204,1,2,4,0,Available,false,,Boys Hostel
+A205,1,2,4,0,Available,false,,Boys Hostel
+A301,1,3,4,0,Available,false,,Boys Hostel
+A302,1,3,4,0,Available,false,,Boys Hostel
+A303,1,3,4,0,Available,false,,Boys Hostel
+A304,1,3,4,0,Available,false,,Boys Hostel
+A305,1,3,4,0,Available,false,,Boys Hostel
+B101,2,1,4,2,Partially Filled,false,AMJ201;AMJ203,Girls Hostel
+B102,2,1,4,0,Available,false,,Girls Hostel
+B103,2,1,4,0,Available,false,,Girls Hostel
+B104,2,1,4,0,Available,false,,Girls Hostel
+B105,2,1,4,0,Available,false,,Girls Hostel
+B201,2,2,4,1,Partially Filled,false,24AI010,Girls Hostel
+B202,2,2,4,0,Available,false,,Girls Hostel
+B203,2,2,4,0,Available,false,,Girls Hostel
+B204,2,2,4,0,Available,false,,Girls Hostel
+B205,2,2,4,0,Available,false,,Girls Hostel
+B301,2,3,4,0,Available,false,,Girls Hostel
+B302,2,3,4,0,Available,false,,Girls Hostel
+B303,2,3,4,0,Available,false,,Girls Hostel
+B304,2,3,4,0,Available,false,,Girls Hostel
+B305,2,3,4,0,Available,false,,Girls Hostel
+C101,3,1,4,0,Available,false,,Boys Hostel

@@ -1346,17 +1346,29 @@ const getAllRooms = async (req, res) => {
                 }
             });
 
-            rooms = rooms.map(room => ({
-                ...room,
-                occupants: room.occupants.filter(occupant =>
-                    allowedStudentIds.has(
-                        normalizedIdentity(occupant.id)
-                    ) ||
-                    allowedStudentIds.has(
-                        normalizedIdentity(occupant.roll)
-                    )
-                )
-            }));
+          rooms = rooms.map(room => ({
+    ...room,
+    occupants: room.occupants.map(occupant => {
+        const isAllowed =
+            allowedStudentIds.has(normalizedIdentity(occupant.id)) ||
+            allowedStudentIds.has(normalizedIdentity(occupant.roll));
+
+        if (isAllowed) {
+            return occupant;
+        }
+
+        return {
+            bed: occupant.bed,
+            name: "",
+            roll: "",
+            id: "",
+            admissionNo: "",
+            dept: "",
+            year: "",
+            phone: ""
+        };
+    })
+}));
         }
 
         if (block) {

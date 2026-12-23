@@ -1,5 +1,4 @@
 id,admin_id,action,entity,entity_id,details,created_at
-AUD-1798006314039,admin,LOGIN,admin,admin,Admin login,2026-12-23T06:11:54.039Z
 AUD-1798000485810,admin,UPDATE,blocks,BLK-C,Block 3 saved,2026-12-23T04:34:45.810Z
 AUD-1798000475962,admin,UPDATE,blocks,BLK-A,Block 1 saved,2026-12-23T04:34:35.962Z
 AUD-1798000460366,admin,UPDATE,blocks,BLK-B,Block 2 saved,2026-12-23T04:34:20.366Z
