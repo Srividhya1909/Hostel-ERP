@@ -43,16 +43,6 @@
     return result;
   }
 
-  document.querySelectorAll(".toggle-pass").forEach(button => {
-    button.addEventListener("click", () => {
-      const input = document.getElementById(button.dataset.target);
-      const showPassword = input.type === "password";
-      input.type = showPassword ? "text" : "password";
-      button.setAttribute("aria-label", showPassword ? "Hide password" : "Show password");
-      button.textContent = showPassword ? "🙈" : "👁️";
-    });
-  });
-
   if (form.id === "forgotPasswordForm") {
     form.addEventListener("submit", async event => {
       event.preventDefault();

@@ -89,22 +89,6 @@ function resetFormState() {
   if (roleToggleWrap) roleToggleWrap.style.display = "flex";
 }
 
-// Password toggle eye button
-document.querySelectorAll(".toggle-pass").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const targetId = btn.dataset.target;
-    const input = document.getElementById(targetId);
-    if (!input) return;
-    if (input.type === "password") {
-      input.type = "text";
-      btn.textContent = "🙈";
-    } else {
-      input.type = "password";
-      btn.textContent = "👁️";
-    }
-  });
-});
-
 // Step 1: Submit Forgot Password Request
 if (forgotPassForm) {
   forgotPassForm.addEventListener("submit", async (e) => {

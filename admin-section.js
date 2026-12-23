@@ -35,10 +35,10 @@ const DEFINITIONS = {
     type: 'users',
     searchHint: 'Search by name, admission no, roll no, department or room...',
     cols: [
-      { k: 'admission_no', t: 'Admission No' },
-      { k: 'roll_no', t: 'Roll No' },
+      { k: 'roll_no', t: 'Roll Number' },
       { k: 'full_name', t: 'Name' },
       { k: 'department', t: 'Department' },
+      { k: 'gender', t: 'Gender' },
       { k: 'year', t: 'Year' },
       { k: 'room_no', t: 'Room' },
       { k: 'phone_no', t: 'Phone' },

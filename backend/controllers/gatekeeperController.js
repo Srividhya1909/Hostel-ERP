@@ -10,12 +10,14 @@ const { notificationHeaders, movementHeaders } = require("../services/dbInit");
 const { verifyQrPayload } = require("../services/qrService");
 const { withLock } = require("../services/asyncLock");
 const qrTokenStore = require("../services/qrTokenStore");
+const { getAllowedGender } = require("../middleware/wardenHostelAccess");
 
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 const leaveCsv = path.join(__dirname, "../database/leave_requests.csv");
 const outpassCsv = path.join(__dirname, "../database/outpass_requests.csv");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
 const movementsCsv = path.join(__dirname, "../database/movements.csv");
+const wardenCsv = path.join(__dirname, "../database/warden.csv");
 
 // ------------------------------------------------------------
 // NOTIFICATION HELPER
@@ -48,6 +50,121 @@ async function addNotification(type, title, text, roll, audience) {
         });
     } catch (e) {
         console.warn("Could not write notification:", e.message);
+    }
+}
+
+async function getAuthorizedWardens(student) {
+    const gender = String(student.gender || "").trim().toLowerCase();
+    const wardens = await readCSV(wardenCsv);
+    return wardens.filter(warden =>
+        String(warden.status || "active").trim().toLowerCase() === "active" &&
+        String(getAllowedGender(warden.department) || "").toLowerCase() === gender &&
+        String(warden.employee_id || "").trim()
+    );
+}
+
+function nextNotificationId(notifications) {
+    return String(
+        notifications.reduce(
+            (max, notification) =>
+                Math.max(max, parseInt(notification.id || 0, 10) || 0),
+            0
+        ) + 1
+    );
+}
+
+function getStudentHostel(student) {
+    const gender = String(student.gender || "").trim().toLowerCase();
+    if (gender === "female") return "Girls Hostel";
+    if (gender === "male") return "Boys Hostel";
+    return "Not available";
+}
+
+function getLateDurationMinutes(expectedReturn, actualReturn) {
+    const lateMilliseconds =
+        actualReturn.getTime() - expectedReturn.getTime();
+    return lateMilliseconds > 0
+        ? Math.ceil(lateMilliseconds / 60000)
+        : 0;
+}
+
+async function addOutpassExitNotifications({
+    movement,
+    request,
+    student,
+    display
+}) {
+    const wardens = await getAuthorizedWardens(student);
+    const roll = request.roll_no || student.roll_no || movement.roll_no;
+    const actualExit = new Date(movement.created_at || Date.now());
+    const exitTime = actualExit.toLocaleString("en-IN");
+    const movementLine = `Movement ID: ${movement.movement_id}`;
+    const requestLine = `Outpass ID: ${request.id}`;
+    const studentText = [
+        `You have exited the hostel. Actual Exit Time: ${exitTime}`,
+        `${display.request_type} · Expected Return: ${display.expected_return_time || "N/A"}`,
+        requestLine,
+        movementLine
+    ].join("\n");
+    const wardenText = [
+        `Student Name: ${student.full_name || movement.name || "Student"}`,
+        `Roll Number: ${roll || "Not available"}`,
+        `Gender: ${student.gender || "Not available"}`,
+        `Hostel: ${getStudentHostel(student)}`,
+        `Room Number: ${movement.room_no || student.room_no || "Not Allocated"}`,
+        `Actual Exit Time: ${exitTime}`,
+        requestLine,
+        movementLine
+    ].join("\n");
+
+    await withLock(notifCsv, async () => {
+        const notifs = await readCSV(notifCsv);
+        const alreadyAdded = (audience, recipient) => notifs.some(notification =>
+            String(notification.audience || "").toLowerCase() === audience &&
+            String(notification.title || "") === "Student Exited Hostel" &&
+            String(notification.text || "").includes(movementLine) &&
+            (
+                audience === "student" ||
+                String(notification.roll || "").trim().toLowerCase() ===
+                    String(recipient || "").trim().toLowerCase()
+            )
+        );
+
+        if (!alreadyAdded("student")) {
+            notifs.unshift({
+                id: nextNotificationId(notifs),
+                type: "info",
+                title: "Student Exited Hostel",
+                text: studentText,
+                time: actualExit.toISOString(),
+                read: "false",
+                roll: roll || "",
+                audience: "student"
+            });
+        }
+
+        wardens.forEach(warden => {
+            const recipient = String(warden.employee_id).trim();
+            if (alreadyAdded("warden", recipient)) return;
+            notifs.unshift({
+                id: nextNotificationId(notifs),
+                type: "info",
+                title: "Student Exited Hostel",
+                text: wardenText,
+                time: actualExit.toISOString(),
+                read: "false",
+                roll: recipient,
+                audience: "warden"
+            });
+        });
+
+        await writeCSV(notifCsv, notificationHeaders, notifs);
+    });
+
+    if (!wardens.length) {
+        console.error(
+            `No active ${getStudentHostel(student)} warden is assigned for outpass ${request.id}.`
+        );
     }
 }
 
@@ -170,12 +287,11 @@ async function updateLateOutpassAlert({
 
         if (isNaN(actualReturn.getTime())) return;
 
-        // No late alert if the student returned on time.
-        if (actualReturn <= expectedReturn) return;
-
-        const lateMinutes = Math.floor(
-            (actualReturn.getTime() - expectedReturn.getTime()) / 60000
+        const lateMinutes = getLateDurationMinutes(
+            expectedReturn,
+            actualReturn
         );
+        if (!lateMinutes) return;
 
         const lateHours = Math.floor(lateMinutes / 60);
         const remainingMinutes = lateMinutes % 60;
@@ -186,16 +302,18 @@ async function updateLateOutpassAlert({
                 : `${remainingMinutes} minute(s)`;
 
         const roll = request.roll_no || student.roll_no || movement.roll_no;
+        const wardens = await getAuthorizedWardens(student);
+        const hostel = getStudentHostel(student);
 
         const alertText = [
             `Student Name: ${student.full_name || movement.name || "Student"}`,
             `Roll Number: ${roll || "Not available"}`,
-            `Department: ${student.department || "Not available"}`,
-            `Year: ${student.year || "Not available"}`,
+            `Gender: ${student.gender || "Not available"}`,
+            `Hostel: ${hostel}`,
             `Room Number: ${movement.room_no || student.room_no || "Not available"}`,
-            `Expected Return Date and Time: ${expectedReturn.toLocaleString("en-IN")}`,
-            `Current Date and Time: ${actualReturn.toLocaleString("en-IN")}`,
-            `Late Duration: ${lateDuration}`,
+            `Approved Expected Return Time: ${expectedReturn.toLocaleString("en-IN")}`,
+            `Actual Return Time: ${actualReturn.toLocaleString("en-IN")}`,
+            `Total Delay Duration: ${lateDuration}`,
             "Current Status: Late Outpass Return - Returned",
             `Outpass ID: ${request.id}`,
             `Movement ID: ${movement.movement_id}`
@@ -203,64 +321,69 @@ async function updateLateOutpassAlert({
 
         await withLock(notifCsv, async () => {
             const notifs = await readCSV(notifCsv);
+            let migratedLegacyAlert = false;
 
-            // Match the alert created by the automatic checker.
-            // Also support an older alert identified by Outpass ID.
-            const existingAlert = notifs.find(n =>
-                String(n.audience || "").toLowerCase() === "warden" &&
-                String(n.title || "").toLowerCase().includes("late outpass return") &&
-                (
-                    String(n.text || "").includes(
-                        `Movement ID: ${movement.movement_id}`
-                    ) ||
-                    String(n.text || "").includes(
-                        `Outpass ID: ${request.id}`
+            wardens.forEach(warden => {
+                const recipient = String(warden.employee_id).trim();
+                let existingAlert = notifs.find(notification =>
+                    String(notification.audience || "").toLowerCase() === "warden" &&
+                    String(notification.title || "").toLowerCase().startsWith("late outpass return") &&
+                    String(notification.roll || "").trim().toLowerCase() ===
+                        recipient.toLowerCase() &&
+                    (
+                        String(notification.text || "").includes(`Outpass ID: ${request.id}`) ||
+                        String(notification.text || "").includes(`Movement ID: ${movement.movement_id}`)
                     )
-                )
-            );
-
-            if (existingAlert) {
-                existingAlert.title = "Late Outpass Return — Returned";
-                existingAlert.text = alertText;
-                existingAlert.time = actualReturn.toISOString();
-
-                await writeCSV(notifCsv, notificationHeaders, notifs);
-
-                console.log(
-                    `Late outpass alert updated for movement ${movement.movement_id}`
                 );
 
-                return;
-            }
+                if (!existingAlert && !migratedLegacyAlert) {
+                    existingAlert = notifs.find(notification =>
+                        String(notification.audience || "").toLowerCase() === "warden" &&
+                        String(notification.title || "").toLowerCase().startsWith("late outpass return") &&
+                        String(notification.roll || "").trim().toLowerCase() ===
+                            String(roll || "").trim().toLowerCase() &&
+                        (
+                            String(notification.text || "").includes(`Outpass ID: ${request.id}`) ||
+                            String(notification.text || "").includes(`Movement ID: ${movement.movement_id}`)
+                        )
+                    );
+                    migratedLegacyAlert = Boolean(existingAlert);
+                }
 
-            // If the student returned before the next scheduled
-            // checker run, create one resolved alert for the Warden.
-            const nextId = String(
-                notifs.reduce(
-                    (max, n) => Math.max(max, parseInt(n.id || 0, 10) || 0),
-                    0
-                ) + 1
-            );
+                if (existingAlert) {
+                    const wasPendingCheckerAlert =
+                        !String(existingAlert.title || "").toLowerCase().includes("returned");
+                    existingAlert.title = "Late Outpass Return — Returned";
+                    existingAlert.text = alertText;
+                    existingAlert.time = actualReturn.toISOString();
+                    existingAlert.roll = recipient;
+                    if (wasPendingCheckerAlert) existingAlert.read = "false";
+                    return;
+                }
 
-            notifs.unshift({
-                id: nextId,
-                type: "warning",
-                title: "Late Outpass Return — Returned",
-                text: alertText,
-                time: actualReturn.toISOString(),
-                read: "false",
-                roll: roll || "",
-                audience: "warden"
+                notifs.unshift({
+                    id: nextNotificationId(notifs),
+                    type: "warning",
+                    title: "Late Outpass Return — Returned",
+                    text: alertText,
+                    time: actualReturn.toISOString(),
+                    read: "false",
+                    roll: recipient,
+                    audience: "warden"
+                });
             });
 
             await writeCSV(notifCsv, notificationHeaders, notifs);
 
-            console.log(
-                `Late outpass alert created for movement ${movement.movement_id}`
-            );
+            if (!wardens.length) {
+                console.error(
+                    `No active ${hostel} warden is assigned for outpass ${request.id}.`
+                );
+            }
         });
     } catch (error) {
-        console.error("Late outpass alert update error:", error.message);
+        console.error("Late outpass alert update error:", error);
+        throw error;
     }
 }
 
@@ -507,7 +630,10 @@ async function finalizeStudentIn({
     const noteBody =
         `${student.full_name} has returned to the hostel. ` +
         `In Time: ${movement.in_time} · ${display.request_type} · ` +
-        `Out Time: ${movement.out_time}`;
+        `Out Time: ${movement.out_time}` +
+        (kind === "outpass"
+            ? `\nOutpass ID: ${request.id}\nMovement ID: ${movement.movement_id}`
+            : "");
 
     await addNotification(
         "success",
@@ -1018,28 +1144,37 @@ const studentOut = async (req, res) => {
         const display = buildDisplayRequest(kind, request);
         const roll = request.roll_no || student.roll_no;
 
-        const noteBody =
-            `${student.full_name} has exited the hostel. ` +
-            `Out Time: ${newMovement.out_time} · ${display.request_type} · ` +
-            `Expected Return: ${display.expected_return_time || "N/A"}`;
+        if (kind === "outpass") {
+            await addOutpassExitNotifications({
+                movement: newMovement,
+                request,
+                student,
+                display
+            });
+        } else {
+            const noteBody =
+                `${student.full_name} has exited the hostel. ` +
+                `Out Time: ${newMovement.out_time} · ${display.request_type} · ` +
+                `Expected Return: ${display.expected_return_time || "N/A"}`;
 
-        await addNotification(
-            "info",
-            "Student Exited Hostel",
-            noteBody,
-            roll,
-            "student"
-        );
+            await addNotification(
+                "info",
+                "Student Exited Hostel",
+                noteBody,
+                roll,
+                "student"
+            );
 
-        await addNotification(
-            "info",
-            "Student Exited Hostel",
-            `${student.full_name} (${roll}, Room ${newMovement.room_no}) has exited the hostel. ` +
-            `${display.request_type} · Out: ${newMovement.out_time} · ` +
-            `Expected Return: ${display.expected_return_time || "N/A"}`,
-            roll,
-            "warden"
-        );
+            await addNotification(
+                "info",
+                "Student Exited Hostel",
+                `${student.full_name} (${roll}, Room ${newMovement.room_no}) has exited the hostel. ` +
+                `${display.request_type} · Out: ${newMovement.out_time} · ` +
+                `Expected Return: ${display.expected_return_time || "N/A"}`,
+                roll,
+                "warden"
+            );
+        }
 
         return res.status(200).json({
             success: true,
@@ -1551,5 +1686,6 @@ module.exports = {
     searchStudent,
     getHistory,
     getCurrentlyOut,
-    getStats
+    getStats,
+    getLateDurationMinutes
 };
