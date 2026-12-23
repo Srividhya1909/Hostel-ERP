@@ -1,7 +1,7 @@
 id,type,title,text,time,read,roll,audience
 252,success,Student Returned to Hostel,"zara (24AI010, Room B201) has returned. In: 11:27 pm · Out was: 23:25",2026-12-22T17:57:55.292Z,false,24AI010,warden
 251,success,Student Returned to Hostel,zara has returned to the hostel. In Time: 11:27 pm · Outpass · Out Time: 23:25,2026-12-22T17:57:55.279Z,true,24AI010,student
-250,info,Student Exited Hostel,"zara (24AI010, Room B201) has exited the hostel. Outpass · Out: 23:25 · Expected Return: 23:30",2026-12-22T17:55:25.966Z,false,24AI010,warden
+250,info,Student Exited Hostel,"zara (24AI010, Room B201) has exited the hostel. Outpass · Out: 23:25 · Expected Return: 23:30",2026-12-22T17:55:25.966Z,true,24AI010,warden
 249,info,Student Exited Hostel,zara has exited the hostel. Out Time: 23:25 · Outpass · Expected Return: 23:30,2026-12-22T17:55:25.958Z,true,24AI010,student
 248,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261222-703,2026-12-22T17:54:19.915Z,true,24AI010,student
 247,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-22T17:53:49.213Z,true,24AI010,student
