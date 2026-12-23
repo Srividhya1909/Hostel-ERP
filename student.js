@@ -7,7 +7,23 @@
    ============================================================ */
 
 const STUDENT_SESSION_KEY = "hostelERP_studentSession";
-const API_BASE_URL = (window.location.port === "3000") ? "" : "http://localhost:3000";
+const API_BASE_URL = window.location.port === "3000"
+  ? ""
+  : ["localhost", "127.0.0.1"].includes(window.location.hostname)
+    ? "http://localhost:3000"
+    : window.location.origin;
+const DEFAULT_STUDENT_PHOTO = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#e2e8f0"/><circle cx="48" cy="35" r="18" fill="#94a3b8"/><path d="M14 96c2-23 15-35 34-35s32 12 34 35" fill="#94a3b8"/></svg>'
+)}`;
+
+function getStudentPhotoUrl(photo) {
+  const filename = String(photo || "").replace(/\\/g, "/").split("/").pop();
+  if (!filename) return "";
+  return new URL(
+    `/uploads/students/${encodeURIComponent(filename)}`,
+    API_BASE_URL || window.location.origin
+  ).href;
+}
 
 if (
   document.getElementById("leaveSubmitBtn") ||
@@ -229,12 +245,14 @@ async function initStudentDashboard() {
   if (nameEl) nameEl.textContent = `Welcome, ${reg.name.split(" ")[0]} 👋`;
   if (roleEl) roleEl.textContent = reg.hostellerType === "Fresher" ? "Fresher Hosteller" : "Hosteller";
 
-  if (reg.passportPhoto) {
-    document.querySelectorAll(".profile-pic").forEach(img => {
-      img.src = `${API_BASE_URL}/uploads/students/${reg.passportPhoto}`;
-      img.onerror = () => { img.src = "students.jpg"; };
-    });
-  }
+  document.querySelectorAll(".profile-pic").forEach(img => {
+    img.alt = `${reg.name} profile photo`;
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = DEFAULT_STUDENT_PHOTO;
+    };
+    img.src = getStudentPhotoUrl(reg.passportPhoto) || DEFAULT_STUDENT_PHOTO;
+  });
 
   const roomBanner = document.getElementById("roomInfoBanner");
   if (roomBanner) {
@@ -1833,20 +1851,14 @@ async function initStudentProfile() {
 
   if (photoImg) {
     const photoContainer = photoImg.parentElement;
-    if (reg.passportPhoto) {
-      const photoUrl = `${API_BASE_URL}/uploads/students/${encodeURIComponent(reg.passportPhoto)}`;
-      if (photoImg.getAttribute("src") !== photoUrl) {
-        photoContainer.removeAttribute("data-photo-state");
-        photoImg.addEventListener("error", () => {
-          photoImg.hidden = true;
-          photoImg.removeAttribute("src");
-          photoContainer.dataset.photoState = "unavailable";
-        }, { once: true });
-        photoImg.src = photoUrl;
-      }
-    } else {
-      photoContainer.dataset.photoState = "unavailable";
-    }
+    photoContainer.removeAttribute("data-photo-state");
+    photoImg.hidden = false;
+    photoImg.alt = `${reg.name} profile photo`;
+    photoImg.onerror = () => {
+      photoImg.onerror = null;
+      photoImg.src = DEFAULT_STUDENT_PHOTO;
+    };
+    photoImg.src = getStudentPhotoUrl(reg.passportPhoto) || DEFAULT_STUDENT_PHOTO;
   }
 }
 
