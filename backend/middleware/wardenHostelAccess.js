@@ -80,10 +80,31 @@ async function filterRowsByHostel(req, rows) {
 
 // Which student a notification is about: the roll column, else "(ID)" inside the text.
 function notificationStudentId(n) {
+    const title = String(n.title || "").trim().toLowerCase();
+    if (
+        title === "student exited hostel" ||
+        title.startsWith("late outpass return")
+    ) {
+        const rollLine = String(n.text || "")
+            .split(/\r?\n/)
+            .find(line => /^roll number\s*:/i.test(line));
+        if (rollLine) {
+            return rollLine.slice(rollLine.indexOf(":") + 1)
+                .trim()
+                .toLowerCase();
+        }
+    }
+
     const roll = String(n.roll || "").trim().toLowerCase();
     if (roll) return roll;
     const m = String(n.text || "").match(/\(([A-Za-z0-9]+)[,)]/);
     return m ? m[1].toLowerCase() : "";
+}
+
+function isOutpassMovementNotification(n) {
+    const title = String(n.title || "").trim().toLowerCase();
+    return title === "student exited hostel" ||
+        title.startsWith("late outpass return");
 }
 
 // Can this Warden see this notification? (ids = result of getHostelStudentIds)
@@ -95,6 +116,23 @@ function notificationVisibleToHostel(n, ids) {
     return sid ? ids.has(sid) : true; // general notices (no student) stay visible
 }
 
+function notificationVisibleToWarden(n, wardenId, hostelStudentIds) {
+    const audience = String(n.audience || "").trim().toLowerCase();
+    if (audience !== "warden" && audience !== "all") return false;
+
+    const recipient = String(n.roll || "").trim().toLowerCase();
+    const targetWarden = String(wardenId || "").trim().toLowerCase();
+
+    if (isOutpassMovementNotification(n)) {
+        if (!notificationVisibleToHostel(n, hostelStudentIds)) return false;
+        // Older movement alerts stored the student's roll in this field.
+        return recipient === targetWarden ||
+            Boolean(hostelStudentIds && hostelStudentIds.has(recipient));
+    }
+
+    return !recipient || recipient === targetWarden;
+}
+
 module.exports = {
     requireWardenHostel,
     optionalWardenHostel,
@@ -102,5 +140,8 @@ module.exports = {
     getAllowedGender,
     getHostelStudentIds,
     filterRowsByHostel,
-    notificationVisibleToHostel
+    notificationVisibleToHostel,
+    notificationStudentId,
+    isOutpassMovementNotification,
+    notificationVisibleToWarden
 };

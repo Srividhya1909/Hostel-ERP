@@ -8,6 +8,8 @@
 const ROOMS_API_BASE = (window.location.port === "3000") ? "" : "http://localhost:3000";
 
 let backendRoomsList = [];
+let backendHostelBlocks = [];
+let backendHostelBlocksLoaded = false;
 let backendWaitingStudents = [];
 let backendRoomStats = {
   totalRooms: 0,
@@ -44,6 +46,13 @@ function getAllRoomIds() {
 }
 
 function getHostelBlocks() {
+  if (backendHostelBlocksLoaded) {
+    return backendHostelBlocks
+      .map(block => block.identifier)
+      .filter(Boolean)
+      .sort();
+  }
+
   if (backendRoomsList.length > 0) {
     const blocks = backendRoomsList.map(r => r.block).filter(Boolean);
     return [...new Set(blocks)].sort();
@@ -113,6 +122,10 @@ async function fetchRoomsFromBackend() {
 
     if (roomsRes.success && Array.isArray(roomsRes.rooms)) {
       backendRoomsList = roomsRes.rooms;
+      if (Array.isArray(roomsRes.blocks)) {
+        backendHostelBlocks = roomsRes.blocks;
+        backendHostelBlocksLoaded = true;
+      }
     }
 
     if (statsRes.success && statsRes.stats) {
@@ -451,19 +464,19 @@ async function allocateRoomToRegistration(studentIdentifier, roomId, bed) {
 // ============================================================
 
 // 1. Permanently vacate student from hostel
-async function permanentlyVacateStudent(student, reason) {
-    const studentId = student.admissionNo || student.roll;
+async function permanentlyVacateStudent(student, reason, selectedReason) {
+    const studentId = student.roll || student.admissionNo;
 
     const response = await wardenFetch(
-        `${ROOMS_API_BASE}/api/rooms/vacate`,
+        `${ROOMS_API_BASE}/api/students/${encodeURIComponent(studentId)}/vacate`,
         {
-            method: "POST",
+            method: "DELETE",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                student_id: studentId,
-                reason: reason
+                reason,
+                selected_reason: selectedReason
             })
         }
     );

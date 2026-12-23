@@ -37,6 +37,8 @@ const studentsCsv = path.join(__dirname, "../database/students.csv");
 const movementsCsv = path.join(__dirname, "../database/movements.csv");
 const qrTokensCsv = path.join(__dirname, "../database/qr_tokens.csv");
 
+const LATE_ENTRY_THRESHOLD_MS = 60 * 1000;
+
 // Prevent overlapping checker executions.
 let lateOutpassCheckRunning = false;
 
@@ -387,7 +389,8 @@ async function checkLateOutpassAlerts() {
 
             if (
                 !expectedReturn ||
-                expectedReturn.getTime() >= now.getTime()
+                expectedReturn.getTime() + LATE_ENTRY_THRESHOLD_MS >
+                    now.getTime()
             ) {
                 continue;
             }
@@ -808,8 +811,6 @@ const applyOutpass = async (req, res) => {
 
 const getAllOutpasses = async (req, res) => {
     try {
-        await checkLateOutpassAlerts();
-
         const { status, student_id, q } = req.query;
 
         let outpasses = await readCSV(outpassCsv);
@@ -866,8 +867,6 @@ const getAllOutpasses = async (req, res) => {
 
 const getPendingOutpasses = async (req, res) => {
     try {
-        await checkLateOutpassAlerts();
-
         let outpasses = await readCSV(outpassCsv);
 
         // MAIN: preserve hostel-based access restrictions.
@@ -899,8 +898,6 @@ const getPendingOutpasses = async (req, res) => {
 
 const getStudentOutpasses = async (req, res) => {
     try {
-        await checkLateOutpassAlerts();
-
         const { id } = req.params;
 
         const targetId = String(id || "")

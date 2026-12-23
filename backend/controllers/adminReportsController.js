@@ -12,7 +12,8 @@ const FILES = {
   outpasses: path.join(DB, "outpass_requests.csv"),
   movements: path.join(DB, "movements.csv"),
   audit: path.join(DB, "audit_logs.csv"),
-  removals: path.join(DB, "room_removals.csv")
+  removals: path.join(DB, "room_removals.csv"),
+  vacatedHistory: path.join(DB, "vacated_students.csv")
 };
 
 function text(value) {
@@ -96,6 +97,38 @@ async function buildReport(category, query) {
         "Account Status": text(row.status)
       }));
     return { title: "Student Activity Report", columns: Object.keys(rows[0] || { "Student Name": "", "Roll Number": "", Department: "", Year: "", "Room Number": "", "Allocation Status": "", "Registration Date": "", "Account Status": "" }), rows };
+  }
+
+  if (category === "vacated-history") {
+    const records = await readCSV(FILES.vacatedHistory);
+    const rows = records
+      .filter(row => text(row.full_name) && text(row.roll_no || row.admission_no) && text(row.vacated_at))
+      .filter(row => inRange(row.vacated_at, range.from, range.to))
+      .map(row => {
+        const previousRoom = text(row.previous_room_no || row.room_no);
+        const vacatedDate = parseDate(row.vacated_at);
+        const previousBlock = text(row.previous_block) ||
+          (previousRoom.toLowerCase() === "not allocated"
+            ? ""
+            : (previousRoom.match(/^([A-Z])/i) || [])[1] || "");
+        return {
+          "Student Name": text(row.full_name),
+          "Student ID": text(row.roll_no || row.admission_no),
+          "Previous Block": previousBlock,
+          "Previous Room Number": previousRoom,
+          "Vacating Date": vacatedDate
+            ? `${String(vacatedDate.getDate()).padStart(2, "0")}/${String(vacatedDate.getMonth() + 1).padStart(2, "0")}/${vacatedDate.getFullYear()}`
+            : text(row.vacated_at),
+          "Vacating Reason": text(row.vacated_reason),
+          "Warden ID": text(row.vacated_by_id),
+          "Warden Name": text(row.vacated_by_name)
+        };
+      });
+    const columns = [
+      "Student Name", "Student ID", "Previous Block", "Previous Room Number",
+      "Vacating Date", "Vacating Reason", "Warden ID", "Warden Name"
+    ];
+    return { title: "Permanent Vacating History Report", columns, rows };
   }
 
   if (category === "outpasses" || category === "leaves") {

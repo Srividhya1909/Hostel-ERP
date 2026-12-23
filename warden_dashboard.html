@@ -432,8 +432,8 @@
         getNotificationValue(notification.text, "Application ID");
 
       const roll =
-        notification.roll ||
-        getNotificationValue(notification.text, "Roll Number");
+        getNotificationValue(notification.text, "Roll Number") ||
+        notification.roll;
 
       if (isLateReturn) {
 
@@ -626,7 +626,15 @@
 
       notifications
         .filter(notification =>
-          String(notification.read || "false").toLowerCase() !== "true"
+          String(notification.read || "false").toLowerCase() !== "true" &&
+          (
+            !String(notification.title || "").toLowerCase()
+              .includes("late outpass return") ||
+            String(notification.title || "").toLowerCase()
+              .includes("returned") ||
+            /current status:\s*late outpass return\s*-\s*returned/i
+              .test(String(notification.text || ""))
+          )
         )
         .slice()
         .sort((a, b) => {

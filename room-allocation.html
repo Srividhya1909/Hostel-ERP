@@ -547,12 +547,6 @@
               <strong>${escapeRoomMarkup(displayName)}</strong>
               <small>${escapeRoomMarkup(studentId)} · Bed ${escapeRoomMarkup(occupant.bed || "?")}</small>
             </div>
-            ${studentId
-              ? `<button type="button" class="btn btn-danger btn-sm warden-remove-student"
-                   data-room-id="${escapeRoomMarkup(roomId)}"
-                  data-student-id="${escapeRoomMarkup(studentId)}"
-                   data-student-name="${escapeRoomMarkup(displayName)}">Remove Student</button>`
-              : '<span class="muted">Roll number unavailable</span>'}
           </div>`;
         }).join("");
 
@@ -569,114 +563,6 @@
         </div>`;
       }).join("");
 
-      grid.querySelectorAll(".warden-remove-student").forEach(button => {
-        button.addEventListener("click", () => {
-          openRoomRemovalReasonModal(button);
-        });
-      });
-    }
-
-    function openRoomRemovalReasonModal(button) {
-      let overlay = document.getElementById("roomRemovalReasonOverlay");
-      if (!overlay) {
-        overlay = document.createElement("div");
-        overlay.id = "roomRemovalReasonOverlay";
-        overlay.className = "modal-overlay";
-        document.body.appendChild(overlay);
-        overlay.addEventListener("click", (event) => {
-          if (event.target === overlay) overlay.classList.remove("open");
-        });
-      }
-
-      overlay.innerHTML = `
-        <div class="modal-box" style="max-width:520px;">
-          <div class="modal-header">
-            <h3><i class="fa-solid fa-person-walking-arrow-right"></i> Removal Reason</h3>
-            <button class="modal-close" type="button" onclick="document.getElementById('roomRemovalReasonOverlay').classList.remove('open')"><i class="fa-solid fa-xmark"></i></button>
-          </div>
-          <div class="modal-body">
-            <div class="detail-grid" style="grid-template-columns:1fr 1fr 1fr; margin-top:0;">
-              <div class="d-item"><span>Student Name</span><p>${escapeRoomMarkup(button.dataset.studentName)}</p></div>
-              <div class="d-item"><span>Roll Number</span><p>${escapeRoomMarkup(button.dataset.studentId)}</p></div>
-              <div class="d-item"><span>Room Number</span><p>${escapeRoomMarkup(button.dataset.roomId)}</p></div>
-            </div>
-            <div class="form-row">
-              <label for="roomRemovalReason">Purpose of Removal <span style="color:#dc2626;">*</span></label>
-              <select id="roomRemovalReason" required>
-                <option value="">Select a reason</option>
-                <option value="Student voluntarily vacated the room">Student voluntarily vacated the room</option>
-                <option value="Student transferred to another room">Student transferred to another room</option>
-                <option value="Student left the hostel">Student left the hostel</option>
-                <option value="Administrative decision">Administrative decision</option>
-                <option value="Other">Other</option>
-              </select>
-            </div>
-            <div class="form-row" id="roomRemovalOtherRow" style="display:none;">
-              <label for="roomRemovalOther">Please specify <span style="color:#dc2626;">*</span></label>
-              <textarea id="roomRemovalOther" rows="3" maxlength="500" placeholder="Enter the reason for removal"></textarea>
-            </div>
-            <div class="validation-msg" id="roomRemovalValidation"></div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn btn-ghost" type="button" onclick="document.getElementById('roomRemovalReasonOverlay').classList.remove('open')">Cancel</button>
-            <button class="btn btn-primary" type="button" id="continueRoomRemoval">Continue</button>
-          </div>
-        </div>`;
-
-      const reasonInput = document.getElementById("roomRemovalReason");
-      const otherRow = document.getElementById("roomRemovalOtherRow");
-      const otherInput = document.getElementById("roomRemovalOther");
-      const validation = document.getElementById("roomRemovalValidation");
-      reasonInput.addEventListener("change", () => {
-        const isOther = reasonInput.value === "Other";
-        otherRow.style.display = isOther ? "block" : "none";
-        otherInput.required = isOther;
-        validation.style.display = "none";
-        if (isOther) otherInput.focus();
-      });
-
-      document.getElementById("continueRoomRemoval").addEventListener("click", () => {
-        const reason = reasonInput.value === "Other"
-          ? otherInput.value.trim()
-          : reasonInput.value.trim();
-        if (!reason) {
-          validation.textContent = reasonInput.value === "Other"
-            ? "Please specify the removal reason."
-            : "Select a reason for removal.";
-          validation.style.display = "block";
-          (reasonInput.value === "Other" ? otherInput : reasonInput).focus();
-          return;
-        }
-        overlay.classList.remove("open");
-        openConfirmModal({
-          title: "Permanently Remove Student Account?",
-          message: `Student: ${button.dataset.studentName} (${button.dataset.studentId})\nRoom: ${button.dataset.roomId} · Block: ${button.dataset.roomId[0]}\nPurpose: ${reason}\n\nThis permanently removes the student's account, registration details, room allocation, login credentials, operational student records, and uploaded documents. This cannot be undone. Required institutional movement, grievance, and removal audit history will be retained. The student must register again and receive Warden approval before accessing the Student Dashboard.\n\nProceed with permanent removal?`,
-          confirmLabel: "Permanently Remove",
-          confirmClass: "btn-danger",
-          onConfirm: () => {
-  console.log("CONFIRM BUTTON CLICKED:", reason);
-  submitRoomRemoval(button, reason);
-}
-        });
-      });
-      overlay.classList.add("open");
-      reasonInput.focus();
-    }
-
-    async function submitRoomRemoval(button, reason) {
-      try {
-        const result = await removeStudentFromRoom(button.dataset.roomId, button.dataset.studentId, reason);
-        showToast(
-          "success",
-          "Student account removed",
-          result.message || `${button.dataset.studentName} was removed and the room is available.`
-        );
-        await Promise.all([fetchRoomsFromBackend(), fetchRegistrationsFromBackend()]);
-        render();
-        refreshAllocBadge();
-      } catch (error) {
-        showToast("error", "Could not remove student", error.message);
-      }
     }
 
     function render() {
@@ -719,7 +605,10 @@
 
           <div class="form-row-2">
             <div class="form-row"><label>Hostel Block</label>
-              <select id="aBlock"><option value="">Select Block</option>${blocks.map(b => `<option value="${b}">Block ${b}</option>`).join("")}</select>
+              <select id="aBlock"><option value="">Select Block</option>${blocks.map(identifier => {
+                const block = backendHostelBlocks.find(item => item.identifier === identifier);
+                return `<option value="${escapeRoomMarkup(identifier)}">${escapeRoomMarkup(block ? block.name : "")}</option>`;
+              }).join("")}</select>
             </div>
             <div class="form-row"><label>Floor</label><select id="aFloor" disabled><option value="">Select Floor</option></select></div>
           </div>
@@ -857,26 +746,16 @@ function searchStudentForAction() {
         <div style="border:1px solid #e5e7eb; padding:16px; border-radius:10px; margin-bottom:12px;">
             <h4>${escapeStudentActionHTML(student.name)}</h4>
 
-            <p><strong>Roll Number:</strong> ${escapeStudentActionHTML(student.roll || "—")}</p>
-            <p><strong>Admission Number:</strong> ${escapeStudentActionHTML(student.admissionNo || "—")}</p>
+            <p><strong>Student ID:</strong> ${escapeStudentActionHTML(student.roll || student.admissionNo || "—")}</p>
             <p><strong>Department:</strong> ${escapeStudentActionHTML(student.dept || "—")}</p>
-            <p><strong>Current Room:</strong> ${escapeStudentActionHTML(student.room || "Not Allocated")}</p>
+            <p><strong>Block:</strong> ${escapeStudentActionHTML(student.room && student.room !== "Not Allocated" ? student.block || student.room[0] : "—")}</p>
+            <p><strong>Room Number:</strong> ${escapeStudentActionHTML(student.room || "Not Allocated")}</p>
             <p><strong>Status:</strong> ${escapeStudentActionHTML(student.status || "—")}</p>
 
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-danger"
-                    onclick="prepareStudentAction(${index}, 'vacate')">
-                    Vacate Hostel
-                </button>
-
-                <button type="button" class="btn btn-warning"
-                    onclick="prepareStudentAction(${index}, 'remove')">
-                    Remove from Room
-                </button>
-
-                <button type="button" class="btn btn-primary"
-                    onclick="prepareStudentAction(${index}, 'transfer')">
-                    Transfer Student
+                    onclick="prepareStudentAction(${index})">
+                    Vacate Student
                 </button>
             </div>
         </div>
@@ -885,7 +764,7 @@ function searchStudentForAction() {
 
 
 
-function chooseActionReason(title, options) {
+function chooseVacatingReason() {
     return new Promise(resolve => {
         const modal = document.createElement("div");
 
@@ -898,19 +777,26 @@ function chooseActionReason(title, options) {
         modal.innerHTML = `
             <div style="background:white; padding:24px; border-radius:12px;
                         width:100%; max-width:400px;">
-                <h3>${title}</h3>
+                <h3>Vacating Reason</h3>
 
                 <select id="actionReasonSelect"
                     style="width:100%; padding:12px; margin:15px 0;
                            border:1px solid #ddd; border-radius:8px;">
-                    ${options.map(o => `<option value="${o}">${o}</option>`).join("")}
+                    <option value="">Select a reason</option>
+                    <option value="Completed Studies">Completed Studies</option>
+                    <option value="Personal Reasons">Personal Reasons</option>
+                    <option value="Medical Reasons">Medical Reasons</option>
+                    <option value="Disciplinary Action">Disciplinary Action</option>
+                    <option value="Other">Other</option>
                 </select>
 
                 <input id="actionOtherReason"
                     placeholder="Enter your reason..."
+                    maxlength="500"
                     style="display:none; width:100%; padding:12px;
                            border:1px solid #ddd; border-radius:8px;
                            margin-bottom:15px; box-sizing:border-box;">
+                <p id="actionReasonError" style="display:none;color:#b91c1c;margin:0 0 12px;"></p>
 
                 <div style="display:flex; gap:10px; justify-content:flex-end;">
                     <button type="button" id="reasonCancel">Cancel</button>
@@ -927,6 +813,8 @@ function chooseActionReason(title, options) {
         select.addEventListener("change", () => {
             otherInput.style.display =
                 select.value === "Other" ? "block" : "none";
+            otherInput.required = select.value === "Other";
+            modal.querySelector("#actionReasonError").style.display = "none";
         });
 
         modal.querySelector("#reasonCancel").onclick = () => {
@@ -937,21 +825,29 @@ function chooseActionReason(title, options) {
         modal.querySelector("#reasonContinue").onclick = () => {
             const reason = select.value === "Other"
                 ? otherInput.value.trim()
-                : select.value;
+                : select.value.trim();
 
             if (!reason) {
-                alert("Please enter a reason.");
+                const error = modal.querySelector("#actionReasonError");
+                error.textContent = select.value === "Other"
+                    ? "Enter the custom vacating reason."
+                    : "Select a vacating reason.";
+                error.style.display = "block";
+                (select.value === "Other" ? otherInput : select).focus();
                 return;
             }
 
             modal.remove();
-            resolve(reason);
+            resolve({
+                selectedReason: select.value,
+                reason
+            });
         };
     });
 }
 
 
-async function prepareStudentAction(index, action) {
+async function prepareStudentAction(index) {
     const student = studentActionMatches[index];
 
     if (!student) {
@@ -959,87 +855,28 @@ async function prepareStudentAction(index, action) {
         return;
     }
 
-    if (action === "vacate") {
-        const reason = await chooseActionReason(
-            "Permanent Hostel Vacation",
-            ["Completed Studies", "Personal Reasons",
-             "Medical Reasons", "Disciplinary Action", "Other"]
-        );
+    const selection = await chooseVacatingReason();
+    if (selection === null) return;
+    const { reason, selectedReason } = selection;
 
-        if (reason === null) return;
-
-        if (!confirm(`Permanently vacate ${student.name}?`)) return;
-
-        try {
-            const result = await permanentlyVacateStudent(student, reason);
-            alert(result.message || "Student permanently vacated.");
-            document.getElementById("studentActionResults").innerHTML = "";
-            document.getElementById("studentActionSearch").value = "";
-        } catch (error) {
-            alert(error.message);
-        }
+    const studentId = String(student.roll || student.admissionNo || "").trim();
+    if (!studentId) {
+        alert("A unique student ID is unavailable. Please refresh the student list and try again.");
         return;
     }
 
-    if (action === "remove") {
-        if (!student.room) {
-            alert("This student does not have a room allocation.");
-            return;
-        }
+    const roomDetails = student.room && student.room !== "Not Allocated"
+        ? `\nPrevious block: ${student.block || student.room[0]}\nPrevious room: ${student.room}`
+        : "\nNo room allocation is currently assigned.";
+    if (!confirm(`Permanently vacate ${student.name} (${studentId})?${roomDetails}\nReason: ${reason}\n\nThis cannot be undone.`)) return;
 
-        const reason = await chooseActionReason(
-            "Remove Student From Room",
-            ["Room Maintenance", "Student Request",
-             "Room Reallocation", "Disciplinary Action", "Other"]
-        );
-
-        if (reason === null) return;
-
-        if (!confirm(`Remove ${student.name} from room ${student.room}?`)) return;
-
-        try {
-            const result = await removeStudentFromRoom(
-                student.room,
-                student.roll,
-                reason
-            );
-            alert(result.message || "Room allocation removed.");
-            searchStudentForAction();
-        } catch (error) {
-            alert(error.message);
-        }
-        return;
-    }
-
-    if (action === "transfer") {
-        if (!student.room) {
-            alert("This student does not have a room allocation.");
-            return;
-        }
-
-        const newRoom = prompt(
-            `Current room: ${student.room}\nEnter the new room number:`
-        );
-
-        if (!newRoom || !newRoom.trim()) return;
-
-        if (newRoom.trim().toUpperCase() === student.room.toUpperCase()) {
-            alert("Student is already in this room.");
-            return;
-        }
-
-        if (!confirm(`Transfer ${student.name} to ${newRoom.toUpperCase()}?`)) return;
-
-        try {
-            const result = await transferStudentToRoom(
-                student,
-                newRoom.trim().toUpperCase()
-            );
-            alert(result.message || "Student transferred successfully.");
-            searchStudentForAction();
-        } catch (error) {
-            alert(error.message);
-        }
+    try {
+        const result = await permanentlyVacateStudent(student, reason, selectedReason);
+        alert(result.message || "Student permanently vacated.");
+        document.getElementById("studentActionResults").innerHTML = "";
+        document.getElementById("studentActionSearch").value = "";
+    } catch (error) {
+        alert(error.message);
     }
 }
 

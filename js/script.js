@@ -174,17 +174,9 @@ function initRoleCards() {
    Show / hide password toggles
    --------------------------------------------------------- */
 function initPasswordToggles() {
-  document.querySelectorAll(".toggle-pass").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const targetId = btn.getAttribute("data-target");
-      const input = document.getElementById(targetId);
-      if (!input) return;
-      const isHidden = input.type === "password";
-      input.type = isHidden ? "text" : "password";
-      btn.textContent = isHidden ? "🙈" : "👁️";
-      btn.setAttribute("aria-label", isHidden ? "Hide password" : "Show password");
-    });
-  });
+  if (typeof window.initializePasswordVisibilityToggles === "function") {
+    window.initializePasswordVisibilityToggles();
+  }
 }
 
 /* ---------------------------------------------------------

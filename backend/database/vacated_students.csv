@@ -1,4 +1,7 @@
-roll_no,full_name,email,department,previous_room_no,vacated_reason,vacated_at,vacated_by_id,vacated_by_name
-24AI014,Anusree,registertest04@gmail.com,B.Com CS,B101,Completed Studies,2026-12-22T14:45:15.754Z,WRD104,Laksmi
-24AI013,jeevan,24ai022jeevika@gmail.com,B.Com CS,A117,Completed Studies,2026-12-22T14:08:51.443Z,WRD101,Arun Kumar
-,,,,,,,,
+roll_no,admission_no,full_name,gender,email,phone_no,department,year,parents_phone,address,id_proof,passport_photo,previous_block,previous_room_no,previous_bed,vacated_reason,vacated_at,vacated_by_id,vacated_by_name
+24AI002,,Jeevika,,jeevika@gmail.com,,B.Sc AI,,,,,,,A117,,Completed Studies,2026-12-22T13:11:16.977Z,WRD104,Laksmi
+,,,,,,,,,,,,,,,,,,
+24AI009,,janu,Female,jeevikaravindran05@gmail.com,1234598766,B.Sc Computer Science,1st Year,2345678901,chennai,kanna's girl 2.0.JPG,,B,B101,,Completed Studies,2026-12-22T15:46:11.168Z,WRD103,Devika
+24AI042,,ravi,Male,srividhya1906@gmail.com,8015377641,B.Sc Computer Science,2nd Year,7890654321,madurai,24AI042_1797169718520.png,24AI042_1797169718539.jpg,C,C101,1,Completed Studies,2026-12-22T17:41:06.896Z,WRD102,Bala Murugan
+24AI020,,sri,Female,srividhya1906@gmail.com,1234567890,B.Sc Computer Science,1st Year,7890643512,chennai,download.jpg,,B,B101,,Completed Studies,2026-12-22T17:50:48.278Z,WRD103,Devika
+26AI022,,priya,Female,priya@gmail.com,1234567890,B.Sc Computer Science,1st Year,,chennai,cartoon_image_of_lord_krishna_with_flute_hd_krishna.jpg,,B,B219,,Completed Studies,2026-12-23T03:49:32.193Z,WRD103,Devika

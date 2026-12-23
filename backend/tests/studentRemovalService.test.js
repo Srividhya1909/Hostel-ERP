@@ -3,12 +3,14 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
+const Module = require("node:module");
 const bcrypt = require("bcrypt");
 const { readCSV, writeCSV } = require("../services/csvService");
 const {
     studentHeaders,
     roomHeaders,
-    qrTokenHeaders
+    qrTokenHeaders,
+    vacatedStudentHeaders
 } = require("../services/dbInit");
 const { permanentlyRemoveStudentRecord } = require("../services/studentRemovalService");
 
@@ -18,6 +20,7 @@ async function createFixture() {
         students: path.join(directory, "students.csv"),
         registrations: path.join(directory, "registrations.csv"),
         rooms: path.join(directory, "rooms.csv"),
+        vacatedHistory: path.join(directory, "vacated_students.csv"),
         qrTokens: path.join(directory, "qr_tokens.csv"),
         studentPasswordResets: path.join(directory, "student_password_resets.json"),
         passwordResets: path.join(directory, "password_resets.json")
@@ -43,6 +46,13 @@ async function createFixture() {
 
     await writeCSV(files.students, studentHeaders, [selected, other]);
     await writeCSV(files.registrations, studentHeaders, [selected, other]);
+    await writeCSV(files.vacatedHistory, vacatedStudentHeaders, [{
+        roll_no: "ROLL-OLD",
+        full_name: "Earlier Vacated Student",
+        previous_room_no: "A099",
+        vacated_reason: "Completed Studies",
+        vacated_at: "2025-12-01T10:00:00.000Z"
+    }]);
     await writeCSV(files.rooms, roomHeaders, [
         {
             room_id: "A101",
@@ -91,15 +101,75 @@ async function createFixture() {
     return { directory, files, historicalFiles, selected, other };
 }
 
+function loadStudentControllerForVacating(students, removalCalls) {
+    const controllerPath = path.join(__dirname, "../controllers/studentController.js");
+    const originalLoad = Module._load;
+
+    Module._load = function (request, parent, isMain) {
+        if (parent && parent.filename === controllerPath) {
+            if (request === "../services/csvService") {
+                return { readCSV: async () => structuredClone(students) };
+            }
+            if (request === "../middleware/wardenHostelAccess") {
+                return { studentBelongsToWardenHostel: () => true };
+            }
+            if (request === "../services/studentRemovalService") {
+                return {
+                    permanentlyRemoveStudentRecord: async (...args) => {
+                        removalCalls.push(args);
+                        return { roll_no: args[0], full_name: "Selected Student" };
+                    }
+                };
+            }
+            if (request === "../services/emailService") {
+                return { sendStudentApprovalEmail: async () => {} };
+            }
+        }
+
+        return originalLoad.call(this, request, parent, isMain);
+    };
+
+    delete require.cache[controllerPath];
+    try {
+        return require(controllerPath);
+    } finally {
+        delete require.cache[controllerPath];
+        Module._load = originalLoad;
+    }
+}
+
+function mockResponse() {
+    return {
+        statusCode: 200,
+        body: null,
+        status(code) {
+            this.statusCode = code;
+            return this;
+        },
+        json(body) {
+            this.body = body;
+            return this;
+        }
+    };
+}
+
 test("permanent removal clears only the selected student's active data", async t => {
     const fixture = await createFixture();
     t.after(() => fs.rmSync(fixture.directory, { recursive: true, force: true }));
 
-    const removed = await permanentlyRemoveStudentRecord(" roll-100 ", fixture.files);
-    assert.deepEqual(removed, {
-    roll_no: fixture.selected.roll_no,
-    full_name: fixture.selected.full_name
-});
+    const removed = await permanentlyRemoveStudentRecord(
+        " roll-100 ",
+        fixture.files,
+        {
+            reason: "Completed Studies",
+            wardenId: "WARDEN-1",
+            wardenName: "Warden One"
+        }
+    );
+    assert.equal(removed.roll_no, fixture.selected.roll_no);
+    assert.equal(removed.full_name, fixture.selected.full_name);
+    assert.equal(removed.previous_room_no, "A101");
+    assert.equal(removed.vacated_reason, "Completed Studies");
 
     const students = await readCSV(fixture.files.students);
     const registrations = await readCSV(fixture.files.registrations);
@@ -115,6 +185,27 @@ test("permanent removal clears only the selected student's active data", async t
     assert.equal(rooms[0].status, "Partially Filled");
     assert.equal(rooms[0].occupants, "ROLL-200");
     assert.equal(rooms[1].occupied, "0");
+
+    const vacatedHistory = await readCSV(fixture.files.vacatedHistory);
+    assert.equal(vacatedHistory.length, 2);
+    assert.equal(vacatedHistory[0].roll_no, "ROLL-OLD");
+    assert.equal(vacatedHistory[1].roll_no, fixture.selected.roll_no);
+    assert.equal(vacatedHistory[1].full_name, fixture.selected.full_name);
+    assert.equal(vacatedHistory[1].gender, fixture.selected.gender);
+    assert.equal(vacatedHistory[1].previous_block, "A");
+    assert.equal(vacatedHistory[1].previous_room_no, "A101");
+    assert.equal(vacatedHistory[1].vacated_reason, "Completed Studies");
+    assert.equal(vacatedHistory[1].vacated_by_id, "WARDEN-1");
+    assert.equal(vacatedHistory[1].vacated_by_name, "Warden One");
+    assert.ok(vacatedHistory[1].vacated_at);
+    assert.equal(Object.prototype.hasOwnProperty.call(vacatedHistory[1], "password"), false);
+    await assert.rejects(
+        permanentlyRemoveStudentRecord("ROLL-100", fixture.files, {
+            reason: "Completed Studies"
+        }),
+        error => error.statusCode === 404
+    );
+    assert.equal((await readCSV(fixture.files.vacatedHistory)).length, 2);
 
     const qrTokens = await readCSV(fixture.files.qrTokens);
     assert.deepEqual(qrTokens.map(token => token.token_id), ["OTHER"]);
@@ -210,7 +301,9 @@ test("permanent removal restores all data files if a later write fails", async t
 
     try {
         await assert.rejects(
-            permanentlyRemoveStudentRecord("ROLL-100", fixture.files),
+            permanentlyRemoveStudentRecord("ROLL-100", fixture.files, {
+                reason: "Personal Reasons"
+            }),
             /simulated password-reset store write failure/
         );
     } finally {
@@ -227,11 +320,15 @@ test("permanent removal rejects ambiguous or missing admission numbers without w
     t.after(() => fs.rmSync(fixture.directory, { recursive: true, force: true }));
 
     await assert.rejects(
-        permanentlyRemoveStudentRecord("MISSING", fixture.files),
+        permanentlyRemoveStudentRecord("MISSING", fixture.files, {
+            reason: "Personal Reasons"
+        }),
         error => error.statusCode === 404
     );
     await assert.rejects(
-        permanentlyRemoveStudentRecord(" ", fixture.files),
+        permanentlyRemoveStudentRecord(" ", fixture.files, {
+            reason: "Personal Reasons"
+        }),
         error => error.statusCode === 400
     );
 
@@ -239,8 +336,75 @@ test("permanent removal rejects ambiguous or missing admission numbers without w
     await writeCSV(fixture.files.students, studentHeaders, [...students, fixture.selected]);
     const originalStudents = fs.readFileSync(fixture.files.students);
     await assert.rejects(
-        permanentlyRemoveStudentRecord("ROLL-100", fixture.files),
+        permanentlyRemoveStudentRecord("ROLL-100", fixture.files, {
+            reason: "Personal Reasons"
+        }),
         error => error.statusCode === 409
     );
     assert.deepEqual(fs.readFileSync(fixture.files.students), originalStudents);
+});
+
+test("permanent removal stores custom Other text and rejects Other without custom text", async t => {
+    const fixture = await createFixture();
+    t.after(() => fs.rmSync(fixture.directory, { recursive: true, force: true }));
+
+    await assert.rejects(
+        permanentlyRemoveStudentRecord("ROLL-100", fixture.files, { reason: "Other" }),
+        error => error.statusCode === 400
+    );
+
+    const customReason = "Student voluntarily discontinued hostel accommodation.";
+    await permanentlyRemoveStudentRecord("ROLL-100", fixture.files, {
+        reason: customReason,
+        wardenId: "WARDEN-2",
+        wardenName: "Warden Two"
+    });
+
+    const history = await readCSV(fixture.files.vacatedHistory);
+    assert.equal(history[1].vacated_reason, customReason);
+    assert.equal(history[1].vacated_by_name, "Warden Two");
+});
+
+test("permanent vacate endpoint validates dropdown/custom reasons and records the Warden", async () => {
+    const removalCalls = [];
+    const controller = loadStudentControllerForVacating([{
+        roll_no: "ROLL-100",
+        full_name: "Selected Student",
+        gender: "Female"
+    }], removalCalls);
+    const warden = { employee_id: "WARDEN-1", full_name: "Warden One" };
+    const invoke = async body => {
+        const response = mockResponse();
+        await controller.removeStudentPermanently({
+            params: { roll_no: "ROLL-100" },
+            body,
+            warden,
+            wardenAllowedGender: "Female"
+        }, response);
+        return response;
+    };
+
+    const selectedReason = await invoke({
+        selected_reason: "Completed Studies",
+        reason: "Completed Studies"
+    });
+    assert.equal(selectedReason.statusCode, 200);
+    assert.equal(removalCalls[0][2].reason, "Completed Studies");
+    assert.equal(removalCalls[0][2].wardenId, "WARDEN-1");
+    assert.equal(removalCalls[0][2].wardenName, "Warden One");
+
+    const customReason = "Student voluntarily discontinued hostel accommodation.";
+    const otherReason = await invoke({
+        selected_reason: "Other",
+        reason: customReason
+    });
+    assert.equal(otherReason.statusCode, 200);
+    assert.equal(removalCalls[1][2].reason, customReason);
+
+    const missingCustomReason = await invoke({
+        selected_reason: "Other",
+        reason: "Other"
+    });
+    assert.equal(missingCustomReason.statusCode, 400);
+    assert.equal(removalCalls.length, 2);
 });

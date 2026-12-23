@@ -5,7 +5,8 @@ const { notificationHeaders } = require("../services/dbInit");
 const { withLock } = require("../services/asyncLock");
 const {
     getHostelStudentIds,
-    notificationVisibleToHostel
+    notificationVisibleToHostel,
+    notificationVisibleToWarden
 } = require("../middleware/wardenHostelAccess");
 const {
     hasEarlyReturnNotificationForLeave,
@@ -83,25 +84,25 @@ const getNotifications = async (req, res) => {
             );
         }
 
-        if (wardenAudience) {
-            const wardenId = String(
-                req.warden?.employee_id || ""
-            ).trim().toLowerCase();
+        if (wardenAudience && !req.warden) {
+            return res.status(401).json({
+                success: false,
+                message: "Warden authentication required."
+            });
+        }
 
-            if (!wardenId) {
-                return res.status(401).json({
-                    success: false,
-                    message: "Warden authentication required."
-                });
-            }
+        if (req.warden) {
+            const wardenId = String(req.warden.employee_id || "")
+                .trim()
+                .toLowerCase();
 
-            // Show only this warden's notifications and general notices.
+            // A query parameter cannot broaden a warden's notification access.
             notifs = notifs.filter(n => {
-                const recipient = String(n.roll || "")
-                    .trim()
-                    .toLowerCase();
-
-                return !recipient || recipient === wardenId;
+                return notificationVisibleToWarden(
+                    n,
+                    wardenId,
+                    hostelIds
+                );
             });
         } else {
             const targetRoll = String(roll || "").toLowerCase();
@@ -148,6 +149,17 @@ const createNotification = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Notification text is required."
+            });
+        }
+
+        const normalizedTitle = String(title || "").trim().toLowerCase();
+        if (
+            normalizedTitle === "student exited hostel" ||
+            normalizedTitle.startsWith("late outpass return")
+        ) {
+            return res.status(403).json({
+                success: false,
+                message: "Outpass movement notifications are created only after a gatekeeper QR scan."
             });
         }
 
@@ -311,26 +323,22 @@ const markAsRead = async (req, res) => {
                     String(notification.audience || "").toLowerCase() ===
                     "warden";
 
+                if (req.warden && !notificationVisibleToWarden(
+                    notification,
+                    req.warden.employee_id,
+                    hostelIds
+                )) {
+                    return res.status(403).json({
+                        success: false,
+                        message: "You cannot access another warden's notification."
+                    });
+                }
+
                 if (isWardenNotification) {
                     if (!req.warden) {
                         return res.status(401).json({
                             success: false,
                             message: "Warden authentication required."
-                        });
-                    }
-
-                    const wardenId = String(
-                        req.warden.employee_id || ""
-                    ).trim().toLowerCase();
-
-                    const recipient = String(
-                        notification.roll || ""
-                    ).trim().toLowerCase();
-
-                    if (recipient && recipient !== wardenId) {
-                        return res.status(403).json({
-                            success: false,
-                            message: "You cannot access another warden's notification."
                         });
                     }
                 }
@@ -389,6 +397,17 @@ const markAllAsRead = async (req, res) => {
                 }
 
                 if (
+                    req.warden &&
+                    !notificationVisibleToWarden(
+                        n,
+                        req.warden.employee_id,
+                        hostelIds
+                    )
+                ) {
+                    return n;
+                }
+
+                if (
                     audience &&
                     String(n.audience || "").toLowerCase() !==
                         String(audience).toLowerCase()
@@ -396,17 +415,8 @@ const markAllAsRead = async (req, res) => {
                     return n;
                 }
 
-                if (wardenAudience) {
-                    const recipient = String(n.roll || "")
-                        .trim()
-                        .toLowerCase();
-
-                    // Include general warden notifications, but not
-                    // notifications addressed to another warden.
-                    if (recipient && recipient !== targetRoll) {
-                        return n;
-                    }
-                } else if (
+                if (
+                    !wardenAudience &&
                     targetRoll &&
                     String(n.roll || "").toLowerCase() !== targetRoll
                 ) {

@@ -374,8 +374,18 @@ async function loadStudentNotificationPopups(roll) {
     }
 
     bindStudentNotificationPopup();
-    unread.sort((a, b) => Date.parse(a.time || 0) - Date.parse(b.time || 0));
-    unread.forEach(notification => {
+    const popupNotifications = unread.filter(notification =>
+      !(
+        [
+          "student exited hostel",
+          "student returned to hostel"
+        ].includes(String(notification.title || "").trim().toLowerCase()) &&
+        /outpass id\s*:/i.test(String(notification.text || ""))
+      )
+    );
+
+    popupNotifications.sort((a, b) => Date.parse(a.time || 0) - Date.parse(b.time || 0));
+    popupNotifications.forEach(notification => {
       const id = String(notification.id || "");
       if (!id || studentNotificationPopupSeen.has(id)) return;
       studentNotificationPopupSeen.add(id);

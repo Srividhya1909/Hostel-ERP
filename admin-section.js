@@ -35,10 +35,10 @@ const DEFINITIONS = {
     type: 'users',
     searchHint: 'Search by name, admission no, roll no, department or room...',
     cols: [
-      { k: 'admission_no', t: 'Admission No' },
-      { k: 'roll_no', t: 'Roll No' },
+      { k: 'roll_no', t: 'Roll Number' },
       { k: 'full_name', t: 'Name' },
       { k: 'department', t: 'Department' },
+      { k: 'gender', t: 'Gender' },
       { k: 'year', t: 'Year' },
       { k: 'room_no', t: 'Room' },
       { k: 'phone_no', t: 'Phone' },
@@ -631,7 +631,8 @@ function renderBlocks() {
             String(room.block).toUpperCase() === String(identifier).toUpperCase());
       }).length;
       return `<tr>
-        <td>${esc(identifier)}</td><td>${esc(block.name || '—')}</td><td>${esc(block.description || '—')}</td>
+        <td>${esc(identifier)}</td><td>${esc(block.name || '—')}</td>
+        <td>${esc(block.hostel_type || 'Not assigned')}</td><td>${esc(block.description || '—')}</td>
         <td>${roomCount} rooms · ${studentCount} students</td><td>${esc(block.status || 'Active')}</td>
         <td><div class="actions">
           <button class="btn-small" type="button" onclick="editBlock('${esc(block.block_id)}')">Edit</button>
@@ -639,7 +640,7 @@ function renderBlocks() {
         </div></td>
       </tr>`;
     }).join('')
-    : '<tr><td colspan="6"><div class="empty-state">No building blocks have been configured.</div></td></tr>';
+    : '<tr><td colspan="7"><div class="empty-state">No building blocks have been configured.</div></td></tr>';
 }
 
 function openBlockForm(block = null) {
@@ -647,6 +648,7 @@ function openBlockForm(block = null) {
   form.dataset.blockId = block?.block_id || '';
   form.elements.identifier.value = blockIdentifier(block);
   form.elements.name.value = block?.name || '';
+  form.elements.hostel_type.value = block?.hostel_type || '';
   form.elements.description.value = block?.description || '';
   form.elements.status.value = block?.status || 'Active';
   el('blockModalTitle').textContent = block ? 'Edit Building Block' : 'Add Building Block';
@@ -1077,9 +1079,19 @@ function reportDateRange(reportType) {
   const from = el(`${reportType}From`).value;
   const to = el(`${reportType}To`).value;
   const today = reportDateValue(new Date());
-  if (!from || !to) throw new Error('Select both report dates.');
-  if (from > today || to > today) throw new Error('Future dates are not allowed.');
-  if (from > to) throw new Error('From Date must not be later than To Date.');
+
+  if (from && from > today) {
+    throw new Error('Future From Date is not allowed.');
+  }
+
+  if (to && to > today) {
+    throw new Error('Future To Date is not allowed.');
+  }
+
+  if (from && to && from > to) {
+    throw new Error('From Date must not be later than To Date.');
+  }
+
   return { from, to };
 }
 
@@ -1177,12 +1189,17 @@ async function loadDetailedReport(reportType) {
       throw new Error('The approved request report count does not match its records.');
     }
     if (rows.some(row =>
-      String(row.status || '').trim().toLowerCase() !== 'approved' ||
-      !row.approved_at ||
-      !Number.isFinite(new Date(row.approved_at).getTime())
-    )) {
-      throw new Error('The report contains a record without a valid approval timestamp.');
-    }
+  String(row.status || '').trim().toLowerCase() !== 'approved'
+)) {
+  throw new Error('The report contains a record that is not approved.');
+}
+
+if ((range.from || range.to) && rows.some(row =>
+  !row.approved_at ||
+  !Number.isFinite(new Date(row.approved_at).getTime())
+)) {
+  throw new Error('A date-filtered report contains a record without a valid approval timestamp.');
+}
 
     state.rows = rows;
     state.count = count;
@@ -1201,6 +1218,46 @@ async function loadDetailedReport(reportType) {
       renderDetailedReport(reportType);
       setReportActionAvailability(reportType, false, state.ready);
     }
+  }
+}
+
+async function loadVacatedHistoryReport() {
+  const count = el('vacatedHistoryCount');
+  const state = el('vacatedHistoryState');
+  const bodyElement = el('vacatedHistoryBody');
+  const columns = [
+    'Student Name',
+    'Student ID',
+    'Previous Block',
+    'Previous Room Number',
+    'Vacating Date',
+    'Vacating Reason',
+    'Warden ID',
+    'Warden Name'
+  ];
+
+  count.textContent = 'Loading permanent vacating records...';
+  state.textContent = 'Loading report data...';
+
+  try {
+    const response = await api('/api/admin-management/reports/data?category=vacated-history');
+    const report = response.report;
+    if (!report || !Array.isArray(report.columns) || !Array.isArray(report.rows)) {
+      throw new Error('The permanent vacating report response is incomplete.');
+    }
+
+    count.textContent = `${report.rows.length} permanent vacating record${report.rows.length === 1 ? '' : 's'}`;
+    state.textContent = report.rows.length
+      ? `Showing ${report.rows.length} records.`
+      : 'No permanent vacating records are currently available.';
+    bodyElement.innerHTML = report.rows.length
+      ? report.rows.map(row => `<tr>${columns.map(column =>
+        `<td>${esc(row[column] || '—')}</td>`).join('')}</tr>`).join('')
+      : `<tr><td colspan="${columns.length}"><div class="empty-state">No permanent vacating records are currently available.</div></td></tr>`;
+  } catch (error) {
+    count.textContent = 'Report unavailable';
+    state.textContent = error.message;
+    bodyElement.innerHTML = '';
   }
 }
 
@@ -1323,14 +1380,13 @@ function buildFilters() {
     if (SECTION === 'reports') {
       el('reportPanel').style.display = 'block';
       el('leaveReportPanel').style.display = 'block';
+      el('vacatedHistoryPanel').style.display = 'block';
       ['outpass', 'leave'].forEach(reportType => {
-        const today = reportDateValue(new Date());
-const start = new Date();
-start.setDate(start.getDate() - 2);   // change 2 to however many days back you want
-const from = el(`${reportType}From`);
+       const from = el(`${reportType}From`);
 const to = el(`${reportType}To`);
-from.value = reportDateValue(start);
-to.value = today;
+
+from.value = '';
+to.value = '';
         updateReportDateLimits(reportType);
         from.addEventListener('change', () => {
           updateReportDateLimits(reportType, 'from');
@@ -1356,7 +1412,10 @@ to.value = today;
         renderDetailedReport(reportType);
         setReportActionAvailability(reportType, false, false);
       });
-      await Promise.all(['outpass', 'leave'].map(loadDetailedReport));
+      await Promise.all([
+        ...['outpass', 'leave'].map(loadDetailedReport),
+        loadVacatedHistoryReport()
+      ]);
       return;
     }
 

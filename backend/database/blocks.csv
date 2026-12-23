@@ -1,4 +1,5 @@
-block_id,identifier,name,description,status
-,,,,
-BLK-A,A,Block A,Boys Hostel Block,Active
-BLK-B,B,Block B,Girls Hostel Block,Active
+block_id,identifier,name,hostel_type,description,status
+BLK-A,1,Block A,Boys Hostel,Boys Hostel Block,Active
+BLK-B,2,Block B,Girls Hostel,Girls Hostel Block,Active
+BLK-C,3,Block C,Boys Hostel,Boys Hostel Block,Active
+BLK-E,4,Block D,Girls Hostel,Girls Hostel Block,Active

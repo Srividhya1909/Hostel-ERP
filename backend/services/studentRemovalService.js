@@ -9,7 +9,8 @@ const {
     QR_TOKENS_CSV,
     studentHeaders,
     roomHeaders,
-    qrTokenHeaders
+    qrTokenHeaders,
+    vacatedStudentHeaders
 } = require("./dbInit");
 const { withLock } = require("./asyncLock");
 
@@ -20,6 +21,7 @@ const files = {
     registrations: REGISTRATIONS_CSV,
     rooms: ROOMS_CSV,
     qrTokens: QR_TOKENS_CSV,
+    vacatedHistory: path.join(databaseDirectory, "vacated_students.csv"),
     studentPasswordResets: path.join(databaseDirectory, "student_password_resets.json"),
     passwordResets: path.join(databaseDirectory, "password_resets.json")
 };
@@ -104,11 +106,22 @@ function restoreFiles(snapshots) {
     return errors;
 }
 
-async function permanentlyRemoveStudentRecord(rollNumber, dataFiles = files) {
+async function permanentlyRemoveStudentRecord(
+    rollNumber,
+    dataFiles = files,
+    vacatingInfo = {}
+) {
     const targetRoll = normalize(rollNumber);
+    const reason = String(vacatingInfo.reason || "").trim();
 
     if (!targetRoll) {
         const error = new Error("Roll number is required.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if (!reason || reason.length > 500 || normalize(reason) === "other") {
+        const error = new Error("A valid vacating reason of up to 500 characters is required.");
         error.statusCode = 400;
         throw error;
     }
@@ -135,6 +148,7 @@ async function permanentlyRemoveStudentRecord(rollNumber, dataFiles = files) {
             }
 
             const student = matches[0];
+            const vacatedHistory = await csvService.readCSV(dataFiles.vacatedHistory);
 
             const remainingStudents = students.filter(record =>
                 normalize(record.roll_no) !== targetRoll
@@ -184,8 +198,35 @@ async function permanentlyRemoveStudentRecord(rollNumber, dataFiles = files) {
 
             const updatedRooms = rooms &&
                 updateRoomOccupancy(rooms, remainingStudents, student.room_no);
+            const roomValue = String(student.room_no || "").trim();
+            const previousRoom = normalize(roomValue) === "not allocated"
+                ? ""
+                : roomValue;
+            const previousBlock = (previousRoom.match(/^([A-Z])/i) || [])[1] || "";
+            const vacatedRecord = {
+                roll_no: student.roll_no || "",
+                admission_no: student.admission_no || "",
+                full_name: student.full_name || "",
+                gender: student.gender || "",
+                email: student.email || "",
+                phone_no: student.phone_no || "",
+                department: student.department || "",
+                year: student.year || "",
+                parents_phone: student.parents_phone || "",
+                address: student.address || "",
+                id_proof: student.id_proof || "",
+                passport_photo: student.passport_photo || "",
+                previous_block: previousBlock.toUpperCase(),
+                previous_room_no: previousRoom,
+                previous_bed: student.bed || "",
+                vacated_reason: reason,
+                vacated_at: new Date().toISOString(),
+                vacated_by_id: String(vacatingInfo.wardenId || "").trim(),
+                vacated_by_name: String(vacatingInfo.wardenName || "").trim()
+            };
 
             const affectedFiles = [
+                dataFiles.vacatedHistory,
                 dataFiles.students,
                 dataFiles.registrations,
                 ...(rooms ? [dataFiles.rooms] : []),
@@ -197,6 +238,12 @@ async function permanentlyRemoveStudentRecord(rollNumber, dataFiles = files) {
             const snapshots = snapshotFiles(affectedFiles);
 
             try {
+                await csvService.writeCSV(
+                    dataFiles.vacatedHistory,
+                    vacatedStudentHeaders,
+                    [...vacatedHistory, vacatedRecord]
+                );
+
                 await csvService.writeCSV(
                     dataFiles.students,
                     studentHeaders,
@@ -264,7 +311,10 @@ async function permanentlyRemoveStudentRecord(rollNumber, dataFiles = files) {
 
             return {
                 roll_no: student.roll_no,
-                full_name: student.full_name
+                full_name: student.full_name,
+                previous_room_no: previousRoom,
+                vacated_reason: reason,
+                vacated_at: vacatedRecord.vacated_at
             };
         })
     );

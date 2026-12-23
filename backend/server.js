@@ -10,7 +10,6 @@ const cors = require("cors");
 const { initDB } = require("./services/dbInit");
 const { verifyEmailTransport } = require("./services/emailService");
 
-// Automatic late outpass alert checker
 const {
     checkLateOutpassAlerts
 } = require("./controllers/outpassController");
@@ -159,27 +158,14 @@ app.use(
 
 const PORT = process.env.PORT || 3000;
 
-// ============================================================
-// AUTOMATIC OUTPASS ALERT SCHEDULER
-// ============================================================
-
 let lateOutpassAlertInterval = null;
 
 async function runLateOutpassAlertChecker() {
-
     try {
-
         await checkLateOutpassAlerts();
-
     } catch (error) {
-
-        console.error(
-            "Late outpass alert checker error:",
-            error
-        );
-
+        console.error("Late outpass alert checker error:", error);
     }
-
 }
 
 // ============================================================
@@ -197,21 +183,16 @@ async function startServer() {
             "HostelERP Database initialized successfully."
         );
 
-        // Run the checker immediately once
         await runLateOutpassAlertChecker();
 
-        // Run automatically every 30 seconds
         if (!lateOutpassAlertInterval) {
-
             lateOutpassAlertInterval = setInterval(
                 runLateOutpassAlertChecker,
                 30 * 1000
             );
-
             console.log(
                 "Automatic late outpass alert checker started. Runs every 30 seconds."
             );
-
         }
 
         // Start Express server

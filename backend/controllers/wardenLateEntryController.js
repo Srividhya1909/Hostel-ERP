@@ -1,11 +1,12 @@
 const path = require("path");
 const { readCSV } = require("../services/csvService");
-const { checkLateOutpassAlerts } = require("./outpassController");
 
 const outpassCsv = path.join(__dirname, "../database/outpass_requests.csv");
 const movementsCsv = path.join(__dirname, "../database/movements.csv");
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 const qrTokensCsv = path.join(__dirname, "../database/qr_tokens.csv");
+
+const LATE_ENTRY_THRESHOLD_MS = 60 * 1000;
 
 function parseDate(value) {
     const text = String(value || "").trim();
@@ -178,7 +179,11 @@ function buildLateEntryAlerts({
         if (!outpass) continue;
 
         const expectedReturn = getExpectedReturnDateTime(movement, outpass);
-        if (!expectedReturn || expectedReturn.getTime() >= now.getTime()) continue;
+        if (
+            !expectedReturn ||
+            expectedReturn.getTime() + LATE_ENTRY_THRESHOLD_MS >
+                now.getTime()
+        ) continue;
 
         const identifiers = [
             movement.student_id,
@@ -212,6 +217,11 @@ function buildLateEntryAlerts({
                 outpass.department ||
                 movement.department ||
                 "Not available",
+            gender:
+                (student && student.gender) ||
+                outpass.gender ||
+                movement.gender ||
+                "Not available",
             year:
                 (student && student.year) ||
                 outpass.year ||
@@ -243,20 +253,28 @@ function buildLateEntryAlerts({
 
 const getLateEntryAlerts = async (req, res) => {
     try {
-        await checkLateOutpassAlerts();
         const [outpasses, movements, students, qrTokens] = await Promise.all([
             readCSV(outpassCsv),
             readCSV(movementsCsv),
             readCSV(studentsCsv),
             readCSV(qrTokensCsv)
         ]);
-        const alerts = buildLateEntryAlerts({
+        const allAlerts = buildLateEntryAlerts({
             outpasses,
             movements,
             students,
             qrTokens,
             now: new Date()
         });
+        const allowedGender = String(req.wardenAllowedGender || "")
+            .trim()
+            .toLowerCase();
+        const alerts = allowedGender
+            ? allAlerts.filter(alert =>
+                String(alert.gender || "").trim().toLowerCase() ===
+                    allowedGender
+            )
+            : allAlerts;
 
         return res.status(200).json({
             success: true,
