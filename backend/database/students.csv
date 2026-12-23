@@ -1,6 +1,5 @@
 roll_no,full_name,gender,email,phone_no,department,year,parents_phone,password,address,id_proof,passport_photo,room_no,bed,status,approved_by,approved_date,created_at,rejection_reason
 24AI002,Jeevika,Female,jeevika@gmail.com,9876543219,B.Sc AI,1,,$2b$10$gMcewqja3.ZwYDyVpWZCue1Onjk5QfG5dYp6jWYJ14ht95YdRcsD2,Chennai,aadhaar.pdf,,,,Vacated,WRD102,14/9/2026,8/1/2026,
-26AI022,priya,Female,priya@gmail.com,1234567890,B.Sc Computer Science,1st Year,,$2b$10$7QYpSOo9X5nDL9Ua2kiiz.B3h19cxTfT3m0UFIZ0kKPWHwHPe9wEG,chennai,cartoon_image_of_lord_krishna_with_flute_hd_krishna.jpg,,B219,,Approved,WRD102,14/9/2026,8/1/2026,
 AMJ005,suresh,Male,suresh@gmail.com,8015377641,B.Sc Computer Science,1st Year,,$2b$10$0nOMzgB8tOe4.CZQByrHMOTFykfMpaAdlwuEIwzomqZzRqQMOmfoi,chennai,"ChatGPT Image Jun 9, 2026, 06_16_37 PM.png",,A218,,Approved,Warden,12/12/2026,8/1/2026,
 26AI015,Lavanya,Female,lavanyalavi1126@gmail.com,9806745123,B.Sc Computer Science,1st Year,7890643512,$2b$10$oNFGyVQ07TB/cn7lG1trOuj.23WhlrQGiHGOZKMaT0LXuhUZhECwC,tripilicane,kanna's girl 2.0.JPG,,A102,,Approved,WRD002,3/8/2026,3/8/2026,
 24AI031,Vidhya,Female,24ai031vidhya@gmail.com,1234598766,B.Com CS,1st Year,7890643512,$2b$10$DCxK.o8HmqO04h/C/riTb.EvGzz/ND0vv3G7oZVRoor6FpziAqJK.,chennai,kanna's girl 2.0.JPG,,A117,,Approved,WRD002,3/8/2026,3/8/2026,

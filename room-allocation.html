@@ -605,7 +605,10 @@
 
           <div class="form-row-2">
             <div class="form-row"><label>Hostel Block</label>
-              <select id="aBlock"><option value="">Select Block</option>${blocks.map(b => `<option value="${b}">Block ${b}</option>`).join("")}</select>
+              <select id="aBlock"><option value="">Select Block</option>${blocks.map(identifier => {
+                const block = backendHostelBlocks.find(item => item.identifier === identifier);
+                return `<option value="${escapeRoomMarkup(identifier)}">${escapeRoomMarkup(block ? block.name : "")}</option>`;
+              }).join("")}</select>
             </div>
             <div class="form-row"><label>Floor</label><select id="aFloor" disabled><option value="">Select Floor</option></select></div>
           </div>
