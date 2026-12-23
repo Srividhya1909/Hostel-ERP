@@ -49,6 +49,54 @@ const studentHeaders = [
     { id: "rejection_reason", title: "rejection_reason" }
 ];
 
+async function migrateStudentBedColumn() {
+    const students = await readCSV(STUDENTS_CSV);
+    const registrations = await readCSV(REGISTRATIONS_CSV);
+
+    const roomBeds = new Map();
+    const bedByStudent = new Map();
+
+    // Preserve existing valid bed assignments and fill missing beds
+    for (const student of students) {
+        const room = String(student.room_no || "").trim().toUpperCase();
+
+        if (
+            String(student.status || "").trim().toLowerCase() !== "approved" ||
+            !room ||
+            room === "NOT ALLOCATED"
+        ) continue;
+
+        if (!roomBeds.has(room)) roomBeds.set(room, new Set());
+
+        const occupied = roomBeds.get(room);
+        let bed = Number(student.bed);
+
+        if (!Number.isInteger(bed) || bed < 1 || bed > 4 || occupied.has(bed)) {
+            bed = [1, 2, 3, 4].find(number => !occupied.has(number));
+        }
+
+        if (!bed) continue;
+
+        occupied.add(bed);
+        student.bed = String(bed);
+
+        const identity = String(student.roll_no || "").trim().toUpperCase();
+        if (identity) bedByStudent.set(identity, String(bed));
+    }
+
+    // Keep matching registration records in sync
+    for (const registration of registrations) {
+        const identity = String(registration.roll_no || "").trim().toUpperCase();
+
+        if (bedByStudent.has(identity)) {
+            registration.bed = bedByStudent.get(identity);
+        }
+    }
+
+    await writeCSV(STUDENTS_CSV, studentHeaders, students);
+    await writeCSV(REGISTRATIONS_CSV, studentHeaders, registrations);
+}
+
 const leaveHeaders = [
     { id: "id", title: "id" },
     { id: "student_id", title: "student_id" },
@@ -247,6 +295,7 @@ async function initDB() {
     if (!fs.existsSync(dbDir)) {
         fs.mkdirSync(dbDir, { recursive: true });
     }
+    await migrateStudentBedColumn();
 
     // 1. Check students.csv & registrations.csv
     let students = [];
