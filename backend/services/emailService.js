@@ -119,6 +119,66 @@ const sendStudentApprovalEmail = async (student) => {
 
 
 // ============================================================
+// Send Student Registration Rejection Email
+// ============================================================
+
+const sendStudentRejectionEmail = async (student) => {
+    requireEmailConfiguration();
+
+    const mailOptions = {
+        from: `"Hostel Management ERP" <${process.env.EMAIL_USER}>`,
+        to: student.email,
+        subject: "Hostel Registration Rejected",
+        html: `
+            <div style="font-family:Arial,sans-serif;line-height:1.6;color:#222;">
+                <h2 style="color:#dc2626;">
+                    Hostel Registration Rejected
+                </h2>
+
+                <p>Dear ${student.full_name},</p>
+
+                <p>
+                    Your hostel registration has been
+                    <strong style="color:red;">rejected</strong>
+                    by the Warden.
+                </p>
+
+                <p>
+                    <strong>Admission Number:</strong>
+                    ${student.admission_no || "Not Available"}
+                </p>
+
+                <p>
+                    <strong>Roll Number:</strong>
+                    ${student.roll_no}
+                </p>
+
+                <p>
+                    <strong>Rejection Reason:</strong>
+                    ${student.rejection_reason || "Not specified"}
+                </p>
+
+                <p>
+                    If you have any questions, please contact the
+                    Hostel Office.
+                </p>
+
+                <p>
+                    Regards,<br>
+                    <strong>Hostel Management Team</strong>
+                </p>
+            </div>
+        `
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+
+    console.log("student rejection email sent",info.messageId);
+    return info;
+};
+
+
+// ============================================================
 // Send Outpass Approval Email
 // ============================================================
 
@@ -802,6 +862,8 @@ const sendWardenPasswordResetEmail = async ({ email, resetLink }) => {
 module.exports = {
 
     sendStudentApprovalEmail,
+
+    sendStudentRejectionEmail,
 
     sendOutpassApprovalEmail,
 
