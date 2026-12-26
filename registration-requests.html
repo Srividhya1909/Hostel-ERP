@@ -200,8 +200,7 @@
         <div class="rc-actions">
           <button class="btn btn-success" ${r.status === "Approved" ? "disabled" : ""} onclick="handleApprove(${r.id})"><i class="fa-solid fa-check"></i> Approve</button>
           <button class="btn btn-danger" ${r.status === "Rejected" ? "disabled" : ""} onclick="handleReject(${r.id})"><i class="fa-solid fa-xmark"></i> Reject</button>
-          <button class="btn btn-ghost" onclick="viewDetails(${r.id})"><i class="fa-solid fa-eye"></i></button>
-        </div>
+<button class="btn btn-primary" onclick="viewDetails(${r.id})"><i class="fa-solid fa-eye"></i> View</button>        </div>
       </div>`).join("");
 
       buildPagination(document.getElementById("pagination"), filtered.length, PER_PAGE, currentPage, (p) => { currentPage = p; render(); window.scrollTo({ top: 0, behavior: "smooth" }); });

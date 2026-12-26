@@ -1,6 +1,9 @@
 const path = require("path");
 const bcrypt = require("bcrypt");
-const { sendStudentApprovalEmail } = require("../services/emailService");
+const {
+    sendStudentApprovalEmail,
+    sendStudentRejectionEmail
+} = require("../services/emailService");
 const { readCSV, appendCSV, writeCSV } = require("../services/csvService");
 const { studentBelongsToWardenHostel } = require("../middleware/wardenHostelAccess");
 const { permanentlyRemoveStudentRecord } = require("../services/studentRemovalService");
@@ -439,6 +442,7 @@ const approveStudent = async (req, res) => {
     }
 };
 
+
 const rejectStudent = async (req, res) => {
     try {
         const { roll_no } = req.params;
@@ -458,26 +462,41 @@ const rejectStudent = async (req, res) => {
                 message: "Student not found."
             });
         }
-                if (!studentBelongsToWardenHostel(req, students[index])) {
+
+        if (!studentBelongsToWardenHostel(req, students[index])) {
             return res.status(403).json({
                 success: false,
                 message: "This student does not belong to your hostel."
             });
         }
 
-        students[index].status = "Rejected";
-        students[index].rejection_reason = reason || rejection_reason || "Rejected by Warden";
-        students[index].approved_by = "";
-        students[index].approved_date = "";
+        // Keep student details for the rejection email
+        const rejectedStudent = {
+            ...students[index],
+            rejection_reason: reason || rejection_reason || "Rejected by Warden"
+        };
 
-        await writeCSV(csvFile, header, students);
-        await syncRegistrationsCSV(students);
+        // Remove the rejected student from the active records
+        const remainingStudents = students.filter(
+            (_, studentIndex) => studentIndex !== index
+        );
 
-        const { password, ...safeStudent } = students[index];
+        // Update both CSV files
+        await writeCSV(csvFile, header, remainingStudents);
+        await writeCSV(regCsvFile, header, remainingStudents);
+        // Send rejection email without delaying the response
+        sendStudentRejectionEmail(rejectedStudent).catch(emailError => {
+            console.error(
+                "Could not send student rejection email:",
+                emailError.message
+            );
+        });
+
+        const { password, ...safeStudent } = rejectedStudent;
 
         return res.status(200).json({
             success: true,
-            message: "Student registration rejected.",
+            message: "Student registration rejected and removed successfully.",
             student: safeStudent
         });
 
@@ -489,6 +508,7 @@ const rejectStudent = async (req, res) => {
         });
     }
 };
+
 
 
 const removeStudentPermanently = async (req, res) => {
