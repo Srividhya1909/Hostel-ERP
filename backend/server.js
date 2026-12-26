@@ -158,6 +158,7 @@ app.use(
 
 const PORT = process.env.PORT || 3000;
 
+const LATE_RETURN_CHECK_INTERVAL_MS = 10 * 1000;
 let lateOutpassAlertInterval = null;
 
 async function runLateOutpassAlertChecker() {
@@ -188,10 +189,10 @@ async function startServer() {
         if (!lateOutpassAlertInterval) {
             lateOutpassAlertInterval = setInterval(
                 runLateOutpassAlertChecker,
-                30 * 1000
+                LATE_RETURN_CHECK_INTERVAL_MS
             );
             console.log(
-                "Automatic late outpass alert checker started. Runs every 30 seconds."
+                "Automatic late outpass alert checker started. Runs every 10 seconds."
             );
         }
 

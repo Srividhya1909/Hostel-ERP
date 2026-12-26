@@ -4,7 +4,11 @@
    Connected to Node.js Express REST APIs & CSV persistence.
    ============================================================ */
 
-const REG_API_BASE = (window.location.port === "3000") ? "" : "http://localhost:3000";
+const REG_API_BASE = window.location.port === "3000"
+    ? ""
+    : ["localhost", "127.0.0.1"].includes(window.location.hostname)
+        ? "http://localhost:3000"
+        : window.location.origin;
 
 let backendRegistrations = [];
 

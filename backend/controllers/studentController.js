@@ -1,4 +1,5 @@
 const path = require("path");
+const fs = require("fs");
 const bcrypt = require("bcrypt");
 const {
     sendStudentApprovalEmail,
@@ -137,9 +138,20 @@ if (!allowedGenders.includes(String(student.gender || "").trim())) {
     });
 }
 
-        // Uploaded file paths supplied by multer middleware
+        const passportPhoto = req.files?.passportPhoto?.[0];
+        if (
+            !passportPhoto?.filename ||
+            !passportPhoto.path ||
+            !fs.existsSync(passportPhoto.path)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "A valid passport photo upload is required."
+            });
+        }
+
         student.id_proof = req.files?.idProof?.[0]?.filename || req.body.id_proof || "";
-        student.passport_photo = req.files?.passportPhoto?.[0]?.filename || req.body.passport_photo || "";
+        student.passport_photo = path.basename(passportPhoto.filename);
 
         const rollExists = students.find(
     s => String(s.roll_no || "").trim().toLowerCase() === String(student.roll_no || "").trim().toLowerCase()

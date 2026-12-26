@@ -51,7 +51,7 @@ function renderTransferRoomOptions() {
   const currentRoom = String(selectedTransferStudent.room_no || "").trim().toUpperCase();
   const allowedBlock = expectedTransferBlock(selectedTransferStudent.gender);
   const eligible = transferRooms.filter(room =>
-    String(room.block || "").trim().toUpperCase() === allowedBlock &&
+    String(room.room_id || "").trim().toUpperCase().startsWith(allowedBlock) &&
     !room.maintenance &&
     String(room.status || "").toLowerCase() !== "maintenance" &&
     Number(room.available) > 0 &&
@@ -93,7 +93,7 @@ async function searchTransferStudents(query, sequence) {
       expectedTransferBlock(student.gender) &&
       transferRooms.some(room =>
         String(room.room_id || "").trim().toUpperCase() === String(student.room_no || "").trim().toUpperCase() &&
-        String(room.block || "").trim().toUpperCase() === expectedTransferBlock(student.gender)
+        String(room.room_id || "").trim().toUpperCase().startsWith(expectedTransferBlock(student.gender))
       )
     );
     results.innerHTML = roomTransferMatches.map((student, index) => `

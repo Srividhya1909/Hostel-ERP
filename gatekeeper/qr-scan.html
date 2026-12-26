@@ -173,7 +173,11 @@
   if (session) {
     initShell("qr-scan", { showSearch: false });
 
-    const QR_API_BASE = (window.location.port === "3000") ? "" : "http://localhost:3000";
+    const QR_API_BASE = window.location.port === "3000"
+      ? ""
+      : ["localhost", "127.0.0.1"].includes(window.location.hostname)
+        ? "http://localhost:3000"
+        : window.location.origin;
     const CAM_PREF_KEY = "gatekeeper_preferred_camera";
 
     const gatekeeperId = session.staffCode || "";
@@ -458,6 +462,38 @@
       renderResult(data);
     }
 
+    function getStudentPhotoUrl(photo) {
+      const filename = String(photo || "").replace(/\\/g, "/").split("/").pop();
+      if (!filename) return "";
+      return new URL(
+        `/uploads/students/${encodeURIComponent(filename)}`,
+        QR_API_BASE || window.location.origin
+      ).href;
+    }
+
+    function renderStudentPhoto(student) {
+      const photoUrl = getStudentPhotoUrl(student.passport_photo);
+      const fallback = `
+        <span class="mini-avatar" style="display:flex;align-items:center;justify-content:center;width:64px;height:64px;flex:none;">
+          <i class="fa-solid fa-user" aria-hidden="true"></i>
+        </span>
+      `;
+
+      if (!photoUrl) return fallback;
+
+      return `
+        <span style="display:inline-grid;width:64px;height:64px;flex:none;">
+          <img src="${photoUrl}" alt="Student photo" onclick="showStudentPhoto(this.src)"
+            title="Click to view full photo"
+            style="width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid #ddd;cursor:pointer;"
+            onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+          <span class="mini-avatar" hidden style="display:flex;align-items:center;justify-content:center;width:64px;height:64px;">
+            <i class="fa-solid fa-user" aria-hidden="true"></i>
+          </span>
+        </span>
+      `;
+    }
+
     function renderResult(data) {
       const s = data.student;
       const r = data.request;
@@ -471,7 +507,8 @@
 
       resultBox.innerHTML = `
         <div class="person-summary">
-          ${s.passport_photo ? `<img src="${QR_API_BASE}/uploads/students/${encodeURIComponent(s.passport_photo)}" alt="Student photo" onclick="showStudentPhoto(this.src)" title="Click to view full photo" style="width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid #ddd;cursor:pointer;" onerror="this.style.display='none';">` : `<div class="mini-avatar">${(s.full_name || "??").split(" ").map(w => w[0]).slice(0,2).join("").toUpperCase()}</div>`}          <div>
+          ${renderStudentPhoto(s)}
+          <div>
             <h3>${s.full_name}</h3>
             <p>${s.roll_no} · ${s.department || "—"} · Room ${s.room_no || "—"}</p>
           </div>
