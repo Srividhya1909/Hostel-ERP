@@ -129,28 +129,125 @@ function validatePassportPhoto(fileInput, alertBox) {
   return true;
 }
 
+
 function initPassportPhotoPreview() {
-  const input = document.getElementById("regPassportPhoto");
-  const preview = document.getElementById("passportPhotoPreview");
-  if (!input || !preview) return;
+  const photoInput = document.getElementById("regPassportPhoto");
+  const photoPreview = document.getElementById("passportPhotoPreview");
 
-  input.addEventListener("change", () => {
-    preview.innerHTML = "";
-    const file = input.files && input.files[0];
-    if (!file) return;
+  const idInput = document.getElementById("regIdProof");
+  const idPreview = document.getElementById("idProofPreview");
 
-    if (!validatePassportPhoto(input, document.getElementById("registerAlert"))) {
-      input.value = "";
-      return;
-    }
+  if (photoInput && photoPreview) {
+    let photoUrl = null;
 
-    const img = document.createElement("img");
-    img.alt = "Passport photo preview";
-    img.src = URL.createObjectURL(file);
-    img.onload = () => URL.revokeObjectURL(img.src);
-    preview.appendChild(img);
-  });
+    photoInput.addEventListener("change", () => {
+      photoPreview.innerHTML = "";
+
+      if (photoUrl) {
+        URL.revokeObjectURL(photoUrl);
+        photoUrl = null;
+      }
+
+      const file = photoInput.files?.[0];
+      if (!file) return;
+
+      if (!validatePassportPhoto(
+        photoInput,
+        document.getElementById("registerAlert")
+      )) {
+        photoInput.value = "";
+        return;
+      }
+
+      photoUrl = URL.createObjectURL(file);
+
+      const img = document.createElement("img");
+      img.src = photoUrl;
+      img.alt = "Passport photo preview";
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.textContent = "Remove Photo";
+      removeBtn.className = "file-remove-btn";
+
+      removeBtn.addEventListener("click", () => {
+        photoInput.value = "";
+        photoPreview.innerHTML = "";
+
+        if (photoUrl) {
+          URL.revokeObjectURL(photoUrl);
+          photoUrl = null;
+        }
+      });
+
+      photoPreview.append(img, removeBtn);
+    });
+  }
+
+  if (idInput && idPreview) {
+    let idUrl = null;
+
+    idInput.addEventListener("change", () => {
+      idPreview.innerHTML = "";
+
+      if (idUrl) {
+        URL.revokeObjectURL(idUrl);
+        idUrl = null;
+      }
+
+      const file = idInput.files?.[0];
+      if (!file) return;
+
+      if (!validateFileInput(
+        idInput,
+        document.getElementById("registerAlert")
+      )) {
+        idInput.value = "";
+        return;
+      }
+
+      idUrl = URL.createObjectURL(file);
+
+      const fileName = document.createElement("p");
+      fileName.textContent = file.name;
+
+      const previewContent = document.createElement("div");
+
+      if (file.type === "application/pdf" ||
+          file.name.toLowerCase().endsWith(".pdf")) {
+        const pdf = document.createElement("iframe");
+        pdf.src = idUrl;
+        pdf.width = "100%";
+        pdf.height = "250";
+        pdf.title = "ID proof PDF preview";
+        previewContent.appendChild(pdf);
+      } else {
+        const img = document.createElement("img");
+        img.src = idUrl;
+        img.alt = "ID proof preview";
+        previewContent.appendChild(img);
+      }
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.textContent = "Remove ID Proof";
+      removeBtn.className = "file-remove-btn";
+
+      removeBtn.addEventListener("click", () => {
+        idInput.value = "";
+        idPreview.innerHTML = "";
+
+        if (idUrl) {
+          URL.revokeObjectURL(idUrl);
+          idUrl = null;
+        }
+      });
+
+      idPreview.append(fileName, previewContent, removeBtn);
+    });
+  }
 }
+
 
 /* ---------------------------------------------------------
    Role card navigation (index.html)
@@ -281,6 +378,10 @@ function handleStudentRegistration() {
 const idVal = document.getElementById("regRollNo").value.trim();  
 const name = document.getElementById("regName").value.trim();
   const dept = document.getElementById("regDept").value;
+  if (!dept) {
+    showAlert(alertBox, "Please select an active department. If none are available, refresh the page or contact the administrator.", "error");
+    return;
+  }
   const year = document.getElementById("regYear").value;
   const gender = document.getElementById("regGender").value;
   const phone = document.getElementById("regStudentContact").value.trim();
@@ -387,7 +488,10 @@ const result = await submitRegistration({
     // Clear every form field and the uploaded-photo preview after a successful submission.
     form.reset();
     const photoPreview = document.getElementById("passportPhotoPreview");
-    if (photoPreview) photoPreview.innerHTML = "";
+const idPreview = document.getElementById("idProofPreview");
+
+if (photoPreview) photoPreview.innerHTML = "";
+if (idPreview) idPreview.innerHTML = "";
 
   } catch (error) {
 
@@ -645,13 +749,6 @@ ${student.department ? " • " + escapeHtml(student.department) : ""}
                   String(student.department || "").trim().toLowerCase()
       );
       if (option) dept.value = option.value;
-      else if (student.department) {
-        // Keep the CSV value visible even if it is not one of
-        // the existing predefined department options.
-        const newOption = new Option(student.department, student.department);
-        dept.add(newOption);
-        dept.value = student.department;
-      }
     }
 
     const year = document.getElementById("regYear");

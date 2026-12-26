@@ -12,6 +12,76 @@ const REG_API_BASE = window.location.port === "3000"
 
 let backendRegistrations = [];
 
+function updateRegistrationYears() {
+    const deptSelect = document.getElementById("regDept");
+    const yearSelect = document.getElementById("regYear");
+
+    if (!deptSelect || !yearSelect) return;
+
+    const department = deptSelect.value.trim().toLowerCase();
+
+    const isMasters = /\b(master|masters|m\.?sc|m\.?ca|m\.?com|m\.?a|m\.?tech|mba)\b/i.test(department);
+
+    const years = isMasters
+        ? ["1st Year", "2nd Year"]
+        : ["1st Year", "2nd Year", "3rd Year"];
+
+    yearSelect.replaceChildren(
+        new Option("Select year", "")
+    );
+
+    years.forEach(year => {
+        yearSelect.add(new Option(year, year));
+    });
+
+    yearSelect.value = "";
+}
+
+async function loadRegistrationDepartments() {
+    const select = document.getElementById("regDept");
+    const message = document.getElementById("departmentLoadMessage");
+    select.addEventListener("change", updateRegistrationYears);
+    if (!select) return;
+
+    select.disabled = true;
+    select.replaceChildren(new Option("Loading departments...", ""));
+    if (message) message.textContent = "Loading available departments...";
+
+    try {
+        const response = await fetch(`${REG_API_BASE}/api/students/departments`);
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Unable to load departments.");
+        }
+
+        const departments = (result.departments || []).filter(department =>
+            String(department.status || "").trim().toLowerCase() === "active" &&
+            String(department.department_name || "").trim()
+        );
+        select.replaceChildren(new Option("Select department", ""));
+        departments.forEach(department => {
+            const name = String(department.department_name).trim();
+            select.add(new Option(name, name));
+        });
+        select.disabled = departments.length === 0;
+        if (message) {
+            message.textContent = departments.length
+                ? ""
+                : "No active departments are currently available.";
+        }
+        if (!departments.length) {
+            select.options[0].textContent = "No active departments available";
+        }
+    } catch (error) {
+        console.error("Failed to load departments:", error);
+        select.replaceChildren(new Option("Unable to load departments", ""));
+        select.disabled = true;
+        if (message) {
+            message.textContent = "Departments could not be loaded. Check your connection and refresh the page.";
+        }
+    }
+}
+
 async function fetchRegistrationsFromBackend() {
     try {
         const regToken = sessionStorage.getItem("wardenAuthToken");
@@ -308,3 +378,5 @@ function refreshRegBadge() {
 fetchRegistrationsFromBackend().then(() => {
     refreshRegBadge();
 });
+
+loadRegistrationDepartments();

@@ -9,6 +9,7 @@ const { permanentlyRemoveStudentRecord } = require("../services/studentRemovalSe
 const csvFile = path.join(__dirname, "../database/students.csv");
 const regCsvFile = path.join(__dirname, "../database/registrations.csv");
 const vacatedCsvFile = path.join(__dirname, "../database/vacated_students.csv");
+const departmentsCsvFile = path.join(__dirname, "../database/departments.csv");
 
 const header = [
     { id: "roll_no", title: "roll_no" },
@@ -41,6 +42,34 @@ async function syncRegistrationsCSV(students) {
 }
 
 // GET all students (supports filtering by status, dept, year, query)
+const getActiveDepartments = async (req, res) => {
+    try {
+        const departments = await readCSV(departmentsCsvFile);
+        const seenNames = new Set();
+        const activeDepartments = departments
+            .map(department => ({
+                department_name: String(department.department_name || department.name || "").trim(),
+                status: String(department.status || "").trim()
+            }))
+            .filter(department => {
+                const key = department.department_name.toLowerCase();
+                if (!key || department.status.toLowerCase() !== "active" || seenNames.has(key)) {
+                    return false;
+                }
+                seenNames.add(key);
+                return true;
+            });
+
+        return res.status(200).json({ success: true, departments: activeDepartments });
+    } catch (error) {
+        console.error("Get active departments error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to load departments."
+        });
+    }
+};
+
 const getAllStudents = async (req, res) => {
     try {
         const { status, dept, year, q } = req.query;
@@ -126,7 +155,7 @@ if (!rollNo) {
 }
 
 student.roll_no = rollNo;
-        const allowedGenders = ["Male", "Female"];
+         const allowedGenders = ["Male", "Female", "Other"];
 
 if (!allowedGenders.includes(String(student.gender || "").trim())) {
     return res.status(400).json({
@@ -353,17 +382,30 @@ const searchStudentsByName = async (req, res) => {
     }
 };
 
+
 const getStudentRegistrations = async (req, res) => {
     try {
-                const students = await readCSV(csvFile);
+        const students = await readCSV(csvFile);
         let safeStudents = students.map(({ password, ...student }) => student);
 
         // Restrict Warden registration list to their assigned hostel
         if (req.wardenAllowedGender) {
-            safeStudents = safeStudents.filter(s =>
-                String(s.gender || "").trim().toLowerCase() ===
-                req.wardenAllowedGender.toLowerCase()
-            );
+            const allowedGender = req.wardenAllowedGender
+                .trim()
+                .toLowerCase();
+
+            safeStudents = safeStudents.filter(s => {
+                const studentGender = String(s.gender || "")
+                    .trim()
+                    .toLowerCase();
+
+                if (allowedGender === "female") {
+                    return studentGender === "female" ||
+                           studentGender === "other";
+                }
+
+                return studentGender === allowedGender;
+            });
         }
 
         return res.status(200).json({
@@ -629,6 +671,7 @@ const getVacatedStudents = async (req, res) => {
 
 
 module.exports = {
+    getActiveDepartments,
     getAllStudents,
     getStudentById,
     approveStudent,

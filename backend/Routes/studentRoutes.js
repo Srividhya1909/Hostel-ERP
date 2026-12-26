@@ -54,6 +54,7 @@ const upload = multer({
 
 const {
     getAllStudents,
+    getActiveDepartments,
     getStudentById,
     registerStudent,
     loginStudent,
@@ -72,6 +73,7 @@ const {
 } = require("../controllers/studentPasswordResetController");
 
 // Static / specialized routes first
+router.get("/departments", getActiveDepartments);
 router.get("/registrations", getStudentRegistrations);
 router.get("/search", searchStudentsByName);
 router.get("/profile/:login_id", getStudentProfile);

@@ -98,6 +98,19 @@ const DEFINITIONS = {
     formFields: ['room_id', 'block', 'floor', 'capacity'],
     statuses: ['Available', 'Partially Filled', 'Full', 'Maintenance']
   },
+  departments: {
+    title: 'Department Management',
+    icon: 'fa-building-columns',
+    key: 'department_name',
+    type: 'entity',
+    searchHint: 'Search by department name...',
+    cols: [
+      { k: 'department_name', t: 'Department Name' },
+      { k: 'status', t: 'Status', pill: true }
+    ],
+    formFields: ['department_name', 'status'],
+    statuses: ['Active', 'Inactive']
+  },
   audit: {
     title: 'Audit Logs',
     icon: 'fa-clipboard-list',
@@ -328,6 +341,7 @@ function renderTable() {
 
   el('tbody').innerHTML = rows.map(row => {
     const id = row[def.key] || row.id || '';
+    const jsId = esc(JSON.stringify(String(id)));
     const cells = def.cols.map(c => {
       let value = row[c.k];
       if (c.date) return `<td>${fmtDate(value)}</td>`;
@@ -346,7 +360,7 @@ function renderTable() {
     if (def.type === 'users') {
       const state = String(row.status || 'Active').toLowerCase();
       const inactive = state === 'inactive';
-      actions = `<button class="btn-small" onclick="viewDetails('${esc(id)}')">
+      actions = `<button class="btn-small" onclick="viewDetails(${jsId})">
                    <i class="fa-regular fa-eye"></i> View Details</button>`;
       if (SECTION === 'security') {
         actions += gatekeeperActionButtons(id, inactive);
@@ -355,16 +369,15 @@ function renderTable() {
                       <i class="fa-solid fa-user-check"></i> Approve</a>`;
       } else {
         actions += `<button class="status-btn ${inactive ? 'inactive' : 'active'}"
-                      onclick="toggleStatus('${esc(id)}')">${inactive ? 'Activate' : 'Deactivate'}</button>`;
+                      onclick="toggleStatus(${jsId})">${inactive ? 'Activate' : 'Deactivate'}</button>`;
       }
     } else if (def.type === 'entity') {
-      actions = `<button class="btn-small" onclick="viewDetails('${esc(id)}')">
+      actions = `<button class="btn-small" onclick="viewDetails(${jsId})">
                    <i class="fa-regular fa-eye"></i> View Details</button>
-                 <button class="btn-small" onclick="editRecord('${esc(id)}')">Edit</button>`;
-                 
-      actions += `<button class="btn-small" onclick="deleteRecord('${esc(id)}')">Delete</button>`;
+                 <button class="btn-small" onclick="editRecord(${jsId})">Edit</button>`;
+      actions += `<button class="btn-small" onclick="deleteRecord(${jsId})">Delete</button>`;
     } else if (SECTION === 'audit') {
-      actions = `<button class="btn-small" onclick="viewDetails('${esc(id)}')">
+      actions = `<button class="btn-small" onclick="viewDetails(${jsId})">
                    <i class="fa-regular fa-eye"></i> View</button>`;
     }
 
@@ -507,6 +520,8 @@ function openForm(item = {}) {
   el('formTitle').textContent = `${item[def.key] ? 'Edit' : 'Add'} ${def.title.replace(/ Details$/, '')}`;
   el('formFields').dataset.originalRoomId =
   SECTION === 'rooms' ? (item.room_id || '') : '';
+  el('formFields').dataset.originalDepartmentName =
+    SECTION === 'departments' ? (item.department_name || '') : '';
   el('formFields').innerHTML = fields.map(f => {
     if (SECTION === 'rooms' && f === 'block') {
       const blocks = (data.blocks || []).filter(block => String(block.status || 'Active').toLowerCase() !== 'inactive');
@@ -515,9 +530,28 @@ function openForm(item = {}) {
         return `<option value="${esc(identifier)}" ${String(item.block || '').toUpperCase() === String(identifier).toUpperCase() ? 'selected' : ''}>${esc(identifier)} — ${esc(block.name || '')}</option>`;
       }).join('')}</select></div>`;
     }
-    const inputType = f === 'capacity' ? 'number' : 'text';
-    return `<div><label>${esc(f.replace(/_/g, ' '))}</label>
-      <input name="${esc(f)}" type="${inputType}" ${inputType === 'number' ? 'min="1" step="1"' : ''} value="${esc(item[f] || '')}" ${item[def.key] && f === def.key && SECTION !== 'rooms' ? 'readonly' : ''} required></div>`;
+    if (SECTION === 'departments' && f === 'status') {
+  const status = item.status || 'Active';
+
+  return `
+    <div>
+      <label>Status</label>
+      <select name="status" required>
+        <option value="Active" ${status === 'Active' ? 'selected' : ''}>Active</option>
+        <option value="Inactive" ${status === 'Inactive' ? 'selected' : ''}>Inactive</option>
+      </select>
+    </div>`;
+}
+
+const inputType = f === 'capacity' ? 'number' : 'text';
+
+return `<div><label>${esc(f.replace(/_/g, ' '))}</label>
+  <input name="${esc(f)}" type="${inputType}"
+    ${inputType === 'number' ? 'min="1" step="1"' : ''}
+    value="${esc(item[f] || '')}"
+    ${item[def.key] && f === def.key && SECTION !== 'rooms' && SECTION !== 'departments' ? 'readonly' : ''}
+    required>
+</div>`;
   }).join('');
   el('formModal').classList.add('show');
 }
@@ -553,6 +587,9 @@ async function saveRecord(event) {
         body: JSON.stringify(payload)
       });
     } else {
+      if (SECTION === 'departments') {
+        payload.original_department_name = el('formFields').dataset.originalDepartmentName;
+      }
       await api(`/api/admin-management/entity/${SECTION}`, {
         method: 'POST',
         body: JSON.stringify(payload)
@@ -565,6 +602,30 @@ async function saveRecord(event) {
     notify('success', 'Saved', 'The record was saved successfully.');
   } catch (e) {
     notify('error', 'Could not save', e.message);
+  }
+}
+
+async function toggleDepartmentStatus(departmentName) {
+  const department = (data.departments || []).find(
+    row => String(row.department_name).toLowerCase() === String(departmentName).toLowerCase()
+  );
+  if (!department) return;
+
+  const status = String(department.status).toLowerCase() === 'active' ? 'Inactive' : 'Active';
+  try {
+    await api('/api/admin-management/entity/departments', {
+      method: 'POST',
+      body: JSON.stringify({
+        department_name: department.department_name,
+        original_department_name: department.department_name,
+        status
+      })
+    });
+    await loadManagement();
+    renderTable();
+    notify('success', 'Status updated', `${department.department_name} is now ${status.toLowerCase()}.`);
+  } catch (error) {
+    notify('error', 'Could not update department status', error.message);
   }
 }
 

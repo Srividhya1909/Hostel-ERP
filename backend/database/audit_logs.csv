@@ -1,4 +1,17 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1798292961416,admin,CREATE,departments,MSc Computer Science,"{""department_name"":""MSc Computer Science"",""status"":""Active""}",2026-12-26T13:49:21.416Z
+AUD-1798292868668,admin,UPDATE,departments,BCA,"{""department_name"":""BCA"",""status"":""Active""}",2026-12-26T13:47:48.668Z
+AUD-1798292854843,admin,UPDATE,departments,BCA,"{""department_name"":""BCA"",""status"":""Inactive""}",2026-12-26T13:47:34.843Z
+AUD-1798292667954,admin,DELETE,departments,B.Com  A&F,Record deleted,2026-12-26T13:44:27.954Z
+AUD-1798292656331,admin,UPDATE,departments,Bsc Computer Science with Artificial Intelligence,"{""department_name"":""Bsc Computer Science with Artificial Intelligence"",""status"":""Active""}",2026-12-26T13:44:16.331Z
+AUD-1798292593672,admin,CREATE,departments,B.Com  A&F,"{""department_name"":""B.Com  A&F"",""status"":""Active""}",2026-12-26T13:43:13.672Z
+AUD-1798292212065,admin,LOGIN,admin,admin,Admin login,2026-12-26T13:36:52.065Z
+AUD-1798291585714,admin,UPDATE,departments,BSc Computer Science with Artificial Intelligence,"{""department_name"":""BSc Computer Science with Artificial Intelligence"",""status"":""Active""}",2026-12-26T13:26:25.714Z
+AUD-1798291583832,admin,UPDATE,departments,BSc Computer Science with Artificial Intelligence,"{""department_name"":""BSc Computer Science with Artificial Intelligence"",""status"":""Inactive""}",2026-12-26T13:26:23.832Z
+AUD-1798291458049,admin,LOGIN,admin,admin,Admin login,2026-12-26T13:24:18.049Z
+AUD-1798290022211,admin,DELETE,departments,DEP-CS,Record deleted,2026-12-26T13:00:22.211Z
+AUD-1798289476808,admin,LOGIN,admin,admin,Admin login,2026-12-26T12:51:16.808Z
+AUD-1798263955888,admin,LOGIN,admin,admin,Admin login,2026-12-26T05:45:55.888Z
 AUD-1798000485810,admin,UPDATE,blocks,BLK-C,Block 3 saved,2026-12-23T04:34:45.810Z
 AUD-1798000475962,admin,UPDATE,blocks,BLK-A,Block 1 saved,2026-12-23T04:34:35.962Z
 AUD-1798000460366,admin,UPDATE,blocks,BLK-B,Block 2 saved,2026-12-23T04:34:20.366Z
