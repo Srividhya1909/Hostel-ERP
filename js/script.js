@@ -1126,31 +1126,27 @@ if (wardenRegisterForm) {
 
     try {
 
-      const response = await fetch(
-        "http://localhost:3000/api/wardens/register",
-        {
-          method: "POST",
+      const formData = new FormData();
 
-          headers: {
-            "Content-Type": "application/json"
-          },
+formData.append("employee_id", employeeId);
+formData.append("full_name", fullName);
+formData.append("department", department);
+formData.append("shift", shift);
+formData.append("email", email);
+formData.append("phone_no", phone);
+formData.append("address", address);
+formData.append("password", password);
+formData.append("idProof", fileInput.files[0]);
 
-          body: JSON.stringify({
-          employee_id: employeeId,
-          full_name: fullName,
-          department: department,
-          shift: shift,
-          email: email,
-          phone_no: phone,
-          address: address,
-          password: password,
-          id_proof: fileInput.files[0].name
-})
-        }
-      );
+const response = await fetch(
+    "http://localhost:3000/api/wardens/register",
+    {
+        method: "POST",
+        body: formData
+    }
+);
 
-      const result = await response.json();
-
+const result = await response.json();
 
       if (!response.ok || !result.success) {
 
