@@ -1,0 +1,138 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Department Management | HostelERP Admin Portal</title>
+
+  <link rel="stylesheet" href="warden_dashboard.css">
+  <link rel="stylesheet" href="admin-section.css">
+  <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+
+<body>
+  <div class="app-shell">
+    <div id="sidebar-root"></div>
+
+    <div class="main-content">
+      <div id="topbar-root"></div>
+
+      <main class="page">
+
+        <div class="breadcrumb">
+          <a href="admin-dashboard.html">Dashboard</a>
+          <i class="fa-solid fa-chevron-right"></i>
+          <span>Department Management</span>
+        </div>
+
+        <section class="greeting-banner">
+          <div>
+            <h1 id="pageTitle">Department Management</h1>
+            <p>Manage the departments available in the institution.</p>
+          </div>
+          <i id="pageIcon" class="fa-solid fa-building-columns greet-icon"></i>
+        </section>
+
+        <div id="statStrip" class="admin-stat-strip" style="display:none;"></div>
+
+        <section class="card panel" id="tablePanel">
+          <div class="panel-title">
+            <div>
+              <h2>Departments</h2>
+              <p>View, add, edit and delete departments.</p>
+            </div>
+
+            <button
+  type="button"
+  class="btn-primary"
+  id="addButton"
+  onclick="openForm()"
+>
+              <i class="fa-solid fa-plus"></i>
+              Add Department
+            </button>
+          </div>
+
+          <div class="filter-row">
+            <input
+              type="text"
+              id="search"
+              placeholder="Search departments..."
+            >
+
+            <select id="statusFilter" style="display:none;">
+              <option value="all">All statuses</option>
+            </select>
+
+            <select id="extraFilter" style="display:none;">
+              <option value="all">All</option>
+            </select>
+
+            <span id="resultCount"></span>
+          </div>
+
+          <div class="table-responsive">
+            <table>
+              <thead id="thead"></thead>
+              <tbody id="tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- View Details Modal -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalTitle">Department Details</h2>
+        <button type="button" onclick="closeModal()">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Department Modal -->
+  <div class="modal-overlay" id="formModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="formTitle">Add Department</h2>
+        <button type="button" onclick="closeForm()">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveRecord(event)">
+        <div id="formFields" class="form-grid"></div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" onclick="closeForm()">
+            Cancel
+          </button>
+
+          <button type="submit" class="btn-primary">
+            Save Department
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+  <script src="warden_dashboard.js"></script>
+  <script src="admin-shell.js"></script>
+
+  <script>
+    window.ADMIN_SECTION = "departments";
+  </script>
+
+  <script src="admin-section.js"></script>
+</body>
+</html>

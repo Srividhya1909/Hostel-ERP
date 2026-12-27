@@ -65,3 +65,31 @@
   .modal-panel>#modalBody{font-size:14px}
 }
 .form-grid select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d1d5db;border-radius:8px;background:var(--card-bg,#fff);color:inherit}
+
+/* Department form modal fix */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 9999;
+}
+
+.modal-overlay.show {
+    display: flex !important;
+}
+
+.modal-overlay .modal {
+    display: block;
+    position: relative;
+    inset: auto;
+    background: var(--card-bg, #fff);
+    border-radius: 16px;
+    padding: 22px;
+    width: min(600px, 100%);
+    max-height: 85vh;
+    overflow-y: auto;
+}

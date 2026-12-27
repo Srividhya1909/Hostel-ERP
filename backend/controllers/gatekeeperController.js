@@ -8,6 +8,7 @@ const path = require("path");
 const { readCSV, writeCSV } = require("../services/csvService");
 const { notificationHeaders, movementHeaders } = require("../services/dbInit");
 const { verifyQrPayload } = require("../services/qrService");
+const { sendReturnQrEmail } = require("../services/emailService");
 const { withLock } = require("../services/asyncLock");
 const qrTokenStore = require("../services/qrTokenStore");
 const { getAllowedGender } = require("../middleware/wardenHostelAccess");
@@ -18,6 +19,7 @@ const outpassCsv = path.join(__dirname, "../database/outpass_requests.csv");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
 const movementsCsv = path.join(__dirname, "../database/movements.csv");
 const wardenCsv = path.join(__dirname, "../database/warden.csv");
+const gatekeeperCsv = path.join(__dirname, "../database/gatekeeper.csv");
 
 // ------------------------------------------------------------
 // NOTIFICATION HELPER
@@ -535,17 +537,85 @@ function isWithinValidityWindow(kind, request) {
     return false;
 }
 
+function getExitQrDeadline(kind, request) {
+    if (kind === "outpass") {
+        const outDate = parseFlexibleDate(request.out_date);
+        const returnMinutes = parseTimeToMinutes(request.return_time);
+        const outMinutes = parseTimeToMinutes(request.out_time);
+
+        if (!outDate || returnMinutes === null) return null;
+
+        const deadline = new Date(outDate);
+        deadline.setHours(
+            Math.floor(returnMinutes / 60),
+            returnMinutes % 60,
+            0,
+            0
+        );
+        if (outMinutes !== null && returnMinutes <= outMinutes) {
+            deadline.setDate(deadline.getDate() + 1);
+        }
+        return deadline;
+    }
+
+    if (kind === "leave") {
+        const returnDate = parseFlexibleDate(request.to_date);
+        if (!returnDate) return null;
+        return new Date(
+            returnDate.getFullYear(),
+            returnDate.getMonth(),
+            returnDate.getDate() + 1
+        );
+    }
+
+    return null;
+}
+
+function isExitQrWithinValidityWindow(kind, request) {
+    const now = new Date();
+    const startDate = parseFlexibleDate(
+        kind === "outpass" ? request.out_date : request.from_date
+    );
+    const deadline = getExitQrDeadline(kind, request);
+
+    if (!startDate || !deadline) return false;
+
+    const start = new Date(
+        startDate.getFullYear(),
+        startDate.getMonth(),
+        startDate.getDate()
+    );
+    return now >= start && now < deadline;
+}
+
 // ------------------------------------------------------------
 // MOVEMENT HELPERS
 // ------------------------------------------------------------
 
-async function findOpenMovement(requestType, requestId) {
+function matchesWhenPresent(left, right, field) {
+    const leftValue = String(left[field] || "").trim();
+    const rightValue = String(right[field] || "").trim();
+    return !leftValue || !rightValue ||
+        leftValue.toLowerCase() === rightValue.toLowerCase();
+}
+
+function movementMatchesRequest(movement, requestType, request) {
+    return (
+        String(movement.request_type || "").toLowerCase() ===
+            String(requestType || "").toLowerCase() &&
+        String(movement.request_id || "") === String(request.id || "") &&
+        matchesWhenPresent(movement, request, "student_id") &&
+        matchesWhenPresent(movement, request, "roll_no") &&
+        matchesWhenPresent(movement, request, "token_no")
+    );
+}
+
+async function findOpenMovement(requestType, request) {
     const movements = await readCSV(movementsCsv);
 
     const idx = movements.findIndex(m =>
-        String(m.request_type) === String(requestType) &&
-        String(m.request_id) === String(requestId) &&
-        String(m.status).toUpperCase() === "OUT"
+        movementMatchesRequest(m, requestType, request) &&
+        String(m.status || "").toUpperCase() === "OUT"
     );
 
     return { movements, idx };
@@ -861,7 +931,7 @@ const verifyQr = async (req, res) => {
             });
         }
 
-        if (!isWithinValidityWindow(kind, request)) {
+        if (!isExitQrWithinValidityWindow(kind, request)) {
             return res.status(400).json({
                 success: false,
                 message: "This QR code has expired."
@@ -898,7 +968,7 @@ const verifyQr = async (req, res) => {
 
         const { idx: openIdx } = await findOpenMovement(
             kind,
-            request.id
+            request
         );
 
         const gateStatus = openIdx !== -1 ? "OUT" : "IN";
@@ -967,6 +1037,27 @@ async function previewReturnQr(token, qr, res) {
 
     const request = rows[idx];
 
+    const movements = await readCSV(movementsCsv);
+    const movementIndex = findMovementByMovementId(
+        movements,
+        row.movement_id
+    );
+    const linkedMovement = movements[movementIndex];
+    if (
+        movementIndex === -1 ||
+        String(linkedMovement.status || "").toUpperCase() !== "OUT" ||
+        !movementMatchesRequest(linkedMovement, kind, request) ||
+        !matchesWhenPresent(row, request, "student_id") ||
+        !matchesWhenPresent(row, request, "roll_no") ||
+        !matchesWhenPresent(linkedMovement, row, "student_id") ||
+        !matchesWhenPresent(linkedMovement, row, "roll_no")
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "This return QR is not linked to a current OUT movement."
+        });
+    }
+
     const student = await findStudentByIdOrRoll(
         row.student_id,
         row.roll_no
@@ -984,7 +1075,7 @@ async function previewReturnQr(token, qr, res) {
         gate_status: "OUT",
         qr_type: "return",
         qr_status: "ACTIVE",
-        valid_until: row.expires_at,
+        valid_until: row.expires_at || null,
         student: {
             full_name: student.full_name,
             roll_no: student.roll_no,
@@ -1069,7 +1160,7 @@ const studentOut = async (req, res) => {
             });
         }
 
-        if (!isWithinValidityWindow(kind, request)) {
+        if (!isExitQrWithinValidityWindow(kind, request)) {
             return res.status(400).json({
                 success: false,
                 message: "This QR code has expired."
@@ -1088,13 +1179,21 @@ const studentOut = async (req, res) => {
             });
         }
 
+        const exitToken = await qrTokenStore.previewToken(tokenNo);
+        if (exitToken.found && exitToken.status !== "ACTIVE") {
+            return res.status(400).json({
+                success: false,
+                message: "This QR code has already been used."
+            });
+        }
+
         const newMovement = await withLock(
             movementsCsv,
             async () => {
                 const {
                     movements,
                     idx: openIdx
-                } = await findOpenMovement(kind, request.id);
+                } = await findOpenMovement(kind, request);
 
                 if (openIdx !== -1) {
                     return { alreadyOut: true };
@@ -1123,7 +1222,11 @@ const studentOut = async (req, res) => {
                     token_no: request.token_no,
                     status: "OUT",
                     expected_return: display.expected_return_time,
-                    out_date: now.toISOString().split("T")[0],
+                    out_date: [
+                        now.getFullYear(),
+                        String(now.getMonth() + 1).padStart(2, "0"),
+                        String(now.getDate()).padStart(2, "0")
+                    ].join("-"),
                     out_time: now.toLocaleTimeString("en-IN", {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -1170,7 +1273,15 @@ const studentOut = async (req, res) => {
                     };
                 }
 
-                return movement;
+                const returnQr = await qrTokenStore.issueReturnToken({
+                    requestType: kind,
+                    requestId: request.id,
+                    studentId: movement.student_id,
+                    rollNo: movement.roll_no,
+                    movementId: movement.movement_id
+                });
+
+                return { movement, returnQr };
             }
         );
 
@@ -1195,12 +1306,13 @@ const studentOut = async (req, res) => {
             });
         }
 
+        const movement = newMovement.movement;
         const display = buildDisplayRequest(kind, request);
         const roll = request.roll_no || student.roll_no;
 
         if (kind === "outpass") {
             await addOutpassExitNotifications({
-                movement: newMovement,
+                movement,
                 request,
                 student,
                 display
@@ -1208,7 +1320,7 @@ const studentOut = async (req, res) => {
         } else {
             const noteBody =
                 `${student.full_name} has exited the hostel. ` +
-                `Out Time: ${newMovement.out_time} · ${display.request_type} · ` +
+                `Out Time: ${movement.out_time} · ${display.request_type} · ` +
                 `Expected Return: ${display.expected_return_time || "N/A"}`;
 
             await addNotification(
@@ -1222,19 +1334,34 @@ const studentOut = async (req, res) => {
             await addNotification(
                 "info",
                 "Student Exited Hostel",
-                `${student.full_name} (${roll}, Room ${newMovement.room_no}) has exited the hostel. ` +
-                `${display.request_type} · Out: ${newMovement.out_time} · ` +
+                `${student.full_name} (${roll}, Room ${movement.room_no}) has exited the hostel. ` +
+                `${display.request_type} · Out: ${movement.out_time} · ` +
                 `Expected Return: ${display.expected_return_time || "N/A"}`,
                 roll,
                 "warden"
             );
         }
 
+        try {
+            await sendReturnQrEmail(
+                student,
+                request,
+                movement,
+                newMovement.returnQr.qrDataUrl
+            );
+        } catch (emailError) {
+            console.error("Return QR email error:", emailError);
+            return res.status(500).json({
+                success: false,
+                message: "Student was marked OUT, but the return QR email could not be sent."
+            });
+        }
+
         return res.status(200).json({
             success: true,
-            message: "Student marked OUT. The same QR code can be scanned once more when the student returns.",
-            movement: newMovement,
-            qr_mode: "same_qr_out_in"
+            message: "Student marked OUT. The return QR was sent to the registered email.",
+            movement,
+            qr_mode: "email_return_qr"
         });
     } catch (error) {
         console.error("Student out error:", error);
@@ -1276,20 +1403,23 @@ const studentIn = async (req, res) => {
 
         // DYNAMIC RETURN QR PATH
         if (verification.data.t === "return") {
-            const redemption = await qrTokenStore.redeemToken({
-                token: verification.data.tok,
-                gatekeeperId: gatekeeper_id,
-                gatekeeperName: gatekeeper_name
-            });
-
-            if (!redemption.ok) {
+            const preview = await qrTokenStore.previewToken(
+                verification.data.tok
+            );
+            if (!preview.found || preview.status !== "ACTIVE") {
                 return res.status(400).json({
                     success: false,
-                    message: redemption.message
+                    message: "QR Code Expired or Already Used."
                 });
             }
 
-            const tokenRow = redemption.row;
+            const tokenRow = preview.row;
+            if (!String(tokenRow.movement_id || "").trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "This return QR is not linked to a movement."
+                });
+            }
 
             const { rows, idx, kind } = await findRequest(
                 tokenRow.request_type,
@@ -1337,6 +1467,43 @@ const studentIn = async (req, res) => {
                         return { alreadyIn: true };
                     }
 
+                    const currentMovement = movements[openIdx];
+                    if (
+                        String(currentMovement.request_type || "").toLowerCase() !==
+                            String(tokenRow.request_type || "").toLowerCase() ||
+                        String(currentMovement.request_id || "") !==
+                            String(tokenRow.request_id || "") ||
+                        !movementMatchesRequest(currentMovement, kind, request) ||
+                        !matchesWhenPresent(tokenRow, request, "student_id") ||
+                        !matchesWhenPresent(tokenRow, request, "roll_no") ||
+                        (
+                            tokenRow.student_id &&
+                            currentMovement.student_id &&
+                            String(currentMovement.student_id) !==
+                                String(tokenRow.student_id)
+                        ) ||
+                        (
+                            tokenRow.roll_no &&
+                            currentMovement.roll_no &&
+                            String(currentMovement.roll_no) !==
+                                String(tokenRow.roll_no)
+                        )
+                    ) {
+                        return { movementMismatch: true };
+                    }
+
+                    const redemption = await qrTokenStore.redeemToken({
+                        token: verification.data.tok,
+                        gatekeeperId: gatekeeper_id,
+                        gatekeeperName: gatekeeper_name
+                    });
+                    if (!redemption.ok) {
+                        return {
+                            qrError: true,
+                            qrMessage: redemption.message
+                        };
+                    }
+
                     const movement = await finalizeStudentIn({
                         movements,
                         openIdx,
@@ -1365,9 +1532,24 @@ const studentIn = async (req, res) => {
                 });
             }
 
+            if (movementResult.movementMismatch) {
+                return res.status(400).json({
+                    success: false,
+                    message: "This return QR is not linked to the current movement."
+                });
+            }
+
+            if (movementResult.qrError) {
+                return res.status(400).json({
+                    success: false,
+                    message: movementResult.qrMessage ||
+                        "QR Code Expired or Already Used."
+                });
+            }
+
             return res.status(200).json({
                 success: true,
-                message: "Entry verified successfully. QR code has expired.",
+                message: "Entry verified successfully.",
                 movement: movementResult.movement
             });
         }
@@ -1418,10 +1600,33 @@ const studentIn = async (req, res) => {
                 const {
                     movements,
                     idx: openIdx
-                } = await findOpenMovement(kind, request.id);
+                } = await findOpenMovement(kind, request);
 
                 if (openIdx === -1) {
                     return { alreadyIn: true };
+                }
+
+                const movementId = movements[openIdx].movement_id;
+                if (
+                    await qrTokenStore.hasReturnTokenForMovement(movementId)
+                ) {
+                    return { dynamicQrRequired: true };
+                }
+
+                const consumed = await qrTokenStore.consumeExitTokenAfterIn({
+                    token: request.token_no,
+                    requestType: kind,
+                    requestId: request.id,
+                    movementId,
+                    gatekeeperId: gatekeeper_id,
+                    gatekeeperName: gatekeeper_name
+                });
+
+                if (!consumed.ok) {
+                    return {
+                        qrConsumeError: true,
+                        qrMessage: consumed.message
+                    };
                 }
 
                 const movement = await finalizeStudentIn({
@@ -1434,26 +1639,16 @@ const studentIn = async (req, res) => {
                     request
                 });
 
-                const consumed = await qrTokenStore.consumeExitTokenAfterIn({
-                    token: request.token_no,
-                    requestType: kind,
-                    requestId: request.id,
-                    movementId: movement.movement_id,
-                    gatekeeperId: gatekeeper_id,
-                    gatekeeperName: gatekeeper_name
-                });
-
-                if (!consumed.ok) {
-                    return {
-                        qrConsumeError: true,
-                        qrMessage: consumed.message,
-                        movement
-                    };
-                }
-
                 return { movement };
             }
         );
+
+        if (legacyResult.dynamicQrRequired) {
+            return res.status(400).json({
+                success: false,
+                message: "This movement requires its separate return QR."
+            });
+        }
 
         if (legacyResult.qrConsumeError) {
             console.error(
@@ -1730,10 +1925,59 @@ const currentlyIn = Array.from(latestMovements.values()).filter(
 };
 
 // ------------------------------------------------------------
+// GET /api/gatekeeper/profile/:gatekeeper_id
+// ------------------------------------------------------------
+
+const getGatekeeperProfile = async (req, res) => {
+    try {
+        const gatekeeperId = String(req.params.gatekeeper_id || "").trim();
+        if (!gatekeeperId) {
+            return res.status(400).json({
+                success: false,
+                message: "Gatekeeper ID is required."
+            });
+        }
+
+        const gatekeepers = await readCSV(gatekeeperCsv);
+        const gatekeeper = gatekeepers.find(record =>
+            String(record.gatekeeper_id || "").trim().toLowerCase() ===
+            gatekeeperId.toLowerCase()
+        );
+
+        if (!gatekeeper) {
+            return res.status(404).json({
+                success: false,
+                message: "Gatekeeper profile not found."
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            gatekeeper: {
+                gatekeeper_id: gatekeeper.gatekeeper_id || "",
+                full_name: gatekeeper.full_name || "",
+                role: gatekeeper.role || "",
+                shift: gatekeeper.shift || "",
+                gate: gatekeeper.gate || "",
+                phone_no: gatekeeper.phone_no || "",
+                status: gatekeeper.status || ""
+            }
+        });
+    } catch (error) {
+        console.error("Get gatekeeper profile error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Server Error"
+        });
+    }
+};
+
+// ------------------------------------------------------------
 // EXPORTS
 // ------------------------------------------------------------
 
 module.exports = {
+    getGatekeeperProfile,
     verifyQr,
     studentOut,
     studentIn,

@@ -757,9 +757,7 @@ async function initDB() {
             { id: "status", title: "status" }
         ],
         departments: [
-            { id: "department_id", title: "department_id" },
-            { id: "name", title: "name" },
-            { id: "hod", title: "hod" },
+            { id: "department_name", title: "department_name" },
             { id: "status", title: "status" }
         ],
         roles: [
@@ -802,11 +800,7 @@ async function initDB() {
             { block_id: "BLK-C", identifier: "C", name: "Block C", hostel_type: "", description: "Girls Hostel Block A", status: "Active" },
             { block_id: "BLK-D", identifier: "D", name: "Block D", hostel_type: "", description: "Girls Hostel Block B", status: "Active" }
         ],
-        departments: [
-            { department_id: "DEP-CS", name: "Computer Science", hod: "", status: "Active" },
-            { department_id: "DEP-AI", name: "Artificial Intelligence", hod: "", status: "Active" },
-            { department_id: "DEP-BCA", name: "BCA", hod: "", status: "Active" }
-        ],
+        departments: [],
         roles: [
             { role_id: "ROLE-ADMIN", name: "Admin", description: "Full system management", status: "Active" },
             { role_id: "ROLE-WARDEN", name: "Warden", description: "Hostel and student management", status: "Active" },
@@ -836,6 +830,18 @@ async function initDB() {
         if (!fs.existsSync(file)) {
             await writeCSV(file, adminManagementHeaders[key], seed[key]);
         }
+    }
+
+    const departmentRows = await readCSV(DEPARTMENTS_CSV);
+    const departmentHeader = fs.readFileSync(DEPARTMENTS_CSV, "utf8")
+        .split(/\r?\n/, 1)[0]
+        .replace(/^\uFEFF/, "")
+        .split(",");
+    if (departmentHeader.join(",") !== "department_name,status") {
+        await writeCSV(DEPARTMENTS_CSV, adminManagementHeaders.departments, departmentRows.map(row => ({
+            department_name: String(row.department_name || row.name || "").trim(),
+            status: String(row.status || "Active").trim()
+        })));
     }
 
     // Backward-compatible migration for the existing A/B hostel assignment.

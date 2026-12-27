@@ -21,6 +21,7 @@
 const ADMIN_NAV_ITEMS = [
   { key: "dashboard", label: "Dashboard", icon: "fa-gauge-high", href: "admin-dashboard.html" },
   { key: "students", label: "Students", icon: "fa-users", href: "admin-students.html" },
+  { key: "departments", label: "Department Management", icon: "fa-building-columns", href: "admin-departments.html" },
   { key: "wardens", label: "Wardens", icon: "fa-user-tie", href: "admin-wardens-management.html" },
   { key: "approvals", label: "Warden Approvals", icon: "fa-user-check", href: "admin-warden-approvals.html", badgeId: "navPendingWardens" },
   { key: "security", label: "Gate Staff", icon: "fa-shield-halved", href: "admin-gate-staff.html" },

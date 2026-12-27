@@ -1,4 +1,16 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1798305945845,admin,LOGIN,admin,admin,Admin login,2026-12-26T17:25:45.845Z
+AUD-1798305885853,admin,LOGIN,admin,admin,Admin login,2026-12-26T17:24:45.853Z
+AUD-1798305813181,admin,LOGIN,admin,admin,Admin login,2026-12-26T17:23:33.181Z
+AUD-1798303637036,admin,LOGIN,admin,admin,Admin login,2026-12-26T16:47:17.036Z
+AUD-1798302231512,admin,UPDATE,departments,Msc mathematics,"{""department_name"":""Msc mathematics"",""status"":""Inactive""}",2026-12-26T16:23:51.512Z
+AUD-1798302216190,admin,UPDATE,departments,Msc physics,"{""department_name"":""Msc physics"",""status"":""Inactive""}",2026-12-26T16:23:36.190Z
+AUD-1798302187344,admin,CREATE,departments,Msc physics,"{""department_name"":""Msc physics"",""status"":""Active""}",2026-12-26T16:23:07.344Z
+AUD-1798302146699,admin,CREATE,departments,Msc mathematics,"{""department_name"":""Msc mathematics"",""status"":""Active""}",2026-12-26T16:22:26.699Z
+AUD-1798302109598,admin,UPDATE,departments,Bsc visual communication,"{""department_name"":""Bsc visual communication"",""status"":""Active""}",2026-12-26T16:21:49.598Z
+AUD-1798302084552,admin,UPDATE,departments,Bsc visual communication,"{""department_name"":""Bsc visual communication"",""status"":""Active""}",2026-12-26T16:21:24.552Z
+AUD-1798302077578,admin,CREATE,departments,Bsc visual communication,"{""department_name"":""Bsc visual communication"",""status"":""Active""}",2026-12-26T16:21:17.578Z
+AUD-1798302033619,admin,LOGIN,admin,admin,Admin login,2026-12-26T16:20:33.619Z
 AUD-1798000485810,admin,UPDATE,blocks,BLK-C,Block 3 saved,2026-12-23T04:34:45.810Z
 AUD-1798000475962,admin,UPDATE,blocks,BLK-A,Block 1 saved,2026-12-23T04:34:35.962Z
 AUD-1798000460366,admin,UPDATE,blocks,BLK-B,Block 2 saved,2026-12-23T04:34:20.366Z

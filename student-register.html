@@ -77,6 +77,44 @@
       border-radius: 8px;
       border: 1px solid #dbe3ef;
       display: block;
+      .file-remove-btn {
+  margin-top: 10px;
+  padding: 7px 14px;
+  background: #dc3545;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.file-remove-btn:hover {
+  background: #b02a37;
+}
+
+.id-proof-preview {
+  margin-top: 12px;
+}
+
+.id-proof-preview img {
+  width: 180px;
+  max-height: 220px;
+  object-fit: contain;
+  display: block;
+  border: 1px solid #dbe3ef;
+  border-radius: 8px;
+}
+
+.id-proof-preview iframe {
+  max-width: 100%;
+  border: 1px solid #dbe3ef;
+  border-radius: 8px;
+}
+
+.id-proof-preview p {
+  font-size: 14px;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
     }
   </style>
 
@@ -206,38 +244,12 @@
                 disabled
                 selected
               >
-                Select department
+                Loading departments...
               </option>
-
-              <option>
-                B.Com General
-              </option>
-
-              <option>
-                B.Com CS
-              </option>
-
-              <option>
-                BBA
-              </option>
-
-              <option>
-                B.Sc Computer Science
-              </option>
-
-              <option>
-                B.Sc Mathematics
-              </option>
-
-              <option>
-                BCA
-              </option>
-
-              <option>
-                M.Com
-              </option>
-
             </select>
+            <p id="departmentLoadMessage" class="field-hint" role="status" aria-live="polite">
+              Loading available departments...
+            </p>
 
           </div>
 
@@ -300,6 +312,7 @@
 
     <option value="Male">Male</option>
     <option value="Female">Female</option>
+    <option value="Other">Other</option>
 
   </select>
 
@@ -528,6 +541,11 @@
             accept=".jpg,.jpeg,.png,.pdf"
             required
           >
+          <div
+  id="idProofPreview"
+  class="id-proof-preview"
+  aria-live="polite"
+></div>
 
           <span class="field-hint">
             JPG, PNG, or PDF — max size 2 MB

@@ -46,8 +46,18 @@ function optionalWardenHostel(req, res, next) {
 // True for Admin (no restriction) or when the student's gender matches the Warden's hostel.
 function studentBelongsToWardenHostel(req, student) {
     if (!req.wardenAllowedGender) return true;
-    return String(student.gender || "").trim().toLowerCase() ===
-        req.wardenAllowedGender.toLowerCase();
+
+    const studentGender = String(student.gender || "")
+        .trim()
+        .toLowerCase();
+
+    const allowedGender = req.wardenAllowedGender.toLowerCase();
+
+    if (allowedGender === "female") {
+        return studentGender === "female" || studentGender === "other";
+    }
+
+    return studentGender === allowedGender;
 }
 
 // Set of admission_no / roll_no (lowercase) of students in the Warden's hostel.
@@ -58,13 +68,21 @@ async function getHostelStudentIds(req) {
     const allowed = req.wardenAllowedGender.toLowerCase();
     const ids = new Set();
     students.forEach(s => {
-        if (String(s.gender || "").trim().toLowerCase() === allowed) {
-            [s.admission_no, s.roll_no].forEach(v => {
-                const id = String(v || "").trim().toLowerCase();
-                if (id) ids.add(id);
-            });
-        }
-    });
+    const studentGender = String(s.gender || "")
+        .trim()
+        .toLowerCase();
+
+    const belongsToHostel = allowed === "female"
+        ? studentGender === "female" || studentGender === "other"
+        : studentGender === allowed;
+
+    if (belongsToHostel) {
+        [s.admission_no, s.roll_no].forEach(v => {
+            const id = String(v || "").trim().toLowerCase();
+            if (id) ids.add(id);
+        });
+    }
+});
     return ids;
 }
 

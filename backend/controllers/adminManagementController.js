@@ -25,7 +25,7 @@ const FILES = {
 
 const HEADERS = {
   blocks: [{id:'block_id',title:'block_id'},{id:'identifier',title:'identifier'},{id:'name',title:'name'},{id:'hostel_type',title:'hostel_type'},{id:'description',title:'description'},{id:'status',title:'status'}],
-  departments: [{id:'department_id',title:'department_id'},{id:'name',title:'name'},{id:'hod',title:'hod'},{id:'status',title:'status'}],
+  departments: [{id:'department_name',title:'department_name'},{id:'status',title:'status'}],
   roles: [{id:'role_id',title:'role_id'},{id:'name',title:'name'},{id:'description',title:'description'},{id:'status',title:'status'}],
   permissions: [{id:'permission_id',title:'permission_id'},{id:'name',title:'name'},{id:'description',title:'description'},{id:'status',title:'status'}],
   audit: [{id:'id',title:'id'},{id:'admin_id',title:'admin_id'},{id:'action',title:'action'},{id:'entity',title:'entity'},{id:'entity_id',title:'entity_id'},{id:'details',title:'details'},{id:'created_at',title:'created_at'}],
@@ -75,6 +75,7 @@ function identityKey(entity, row) {
     entity === 'wardens' ? row.employee_id :
     entity === 'security' ? row.gatekeeper_id :
     entity === 'supervisors' ? row.supervisor_id :
+    entity === 'departments' ? row.department_name :
     entity === 'rooms' ? row.room_id : row[`${entity.slice(0,-1)}_id`] || row.id;
 }
 
@@ -83,12 +84,45 @@ async function listUsers(entity) {
   return rows.map(safe);
 }
 
+async function readDepartments() {
+  await ensureFile('departments');
+  const records = await readCSV(FILES.departments);
+  const rows = records.map(row => ({
+    department_name: clean(row.department_name || row.name),
+    status: clean(row.status) || 'Active'
+  }));
+  const names = new Set();
+
+  for (const row of rows) {
+    const name = row.department_name.toLowerCase();
+    if (!name) throw new Error('Department records must have a department name.');
+    if (names.has(name)) throw new Error(`Duplicate department name found: ${row.department_name}`);
+    names.add(name);
+  }
+
+  const contents = fs.readFileSync(FILES.departments, 'utf8');
+  const headers = contents.split(/\r?\n/, 1)[0].replace(/^\uFEFF/, '').split(',');
+  const needsMigration = headers.join(',') !== 'department_name,status' ||
+    records.some(row =>
+      Object.keys(row).join(',') !== 'department_name,status' ||
+      row.department_name !== clean(row.department_name || row.name) ||
+      row.status !== (clean(row.status) || 'Active')
+    );
+
+  if (needsMigration) await writeCSV(FILES.departments, HEADERS.departments, rows);
+  return rows;
+}
+
+async function listDepartments() {
+  return withLock('departments', readDepartments);
+}
+
 async function getManagement(req, res) {
   try {
     await ensureFile('rolePermissions');
     const [students, wardens, security, supervisors, rooms, blocks, departments, roles, permissions, rolePermissions, audit] = await Promise.all([
       listUsers('students'), listUsers('wardens'), listUsers('security'), listUsers('supervisors'), listUsers('rooms'),
-      listUsers('blocks'), listUsers('departments'), listUsers('roles'), listUsers('permissions'), listUsers('rolePermissions'), listUsers('audit')
+      listUsers('blocks'), listDepartments(), listUsers('roles'), listUsers('permissions'), listUsers('rolePermissions'), listUsers('audit')
     ]);
     let config = {}, settings = {};
     try { config = JSON.parse(fs.readFileSync(FILES.config, 'utf8')); } catch {}
@@ -116,6 +150,29 @@ async function saveEntity(req,res){
   try{
     const entity=req.params.entity;
     if(!['blocks','departments','roles','permissions','rooms'].includes(entity)) return res.status(400).json({success:false,message:'Unsupported entity.'});
+    if(entity==='departments'){
+      const departmentName=clean(req.body?.department_name);
+      const originalName=clean(req.body?.original_department_name);
+      if(!departmentName) return res.status(400).json({success:false,message:'Department name is required.'});
+      const result=await withLock('departments',async()=>{
+        const rows=await readDepartments();
+        const idx=originalName
+          ? rows.findIndex(row=>row.department_name.toLowerCase()===originalName.toLowerCase())
+          : -1;
+        if(originalName && idx<0) return {status:404,body:{success:false,message:'Department not found.'}};
+        if(rows.some((row,index)=>index!==idx&&row.department_name.toLowerCase()===departmentName.toLowerCase())){
+          return {status:409,body:{success:false,message:'A department with this name already exists.'}};
+        }
+        const status=clean(req.body?.status)||(idx>=0?rows[idx].status:'Active');
+        if(!['Active','Inactive'].includes(status)) return {status:400,body:{success:false,message:'Department status must be Active or Inactive.'}};
+        const item={department_name:departmentName,status};
+        if(idx>=0) rows[idx]=item; else rows.push(item);
+        await writeCSV(FILES.departments,HEADERS.departments,rows);
+        await logAudit(req.admin.admin_id,idx>=0?'UPDATE':'CREATE','departments',departmentName,JSON.stringify(item));
+        return {status:200,body:{success:true,item}};
+      });
+      return res.status(result.status).json(result.body);
+    }
     await ensureFile(entity);
     const rows=await readCSV(FILES[entity]);
     const data={}; Object.keys(req.body||{}).forEach(k=>data[k]=clean(req.body[k]));
@@ -149,7 +206,29 @@ async function saveConfig(req,res){
 }
 
 async function deleteEntity(req,res){
-  try{const entity=req.params.entity; if(!['blocks','departments','roles','permissions','rooms'].includes(entity)) return res.status(400).json({success:false,message:'Unsupported entity.'}); const rows=await readCSV(FILES[entity]); const key=entity==='rooms'?'room_id':`${entity.slice(0,-1)}_id`; const next=rows.filter(r=>String(r[key]).toLowerCase()!==String(req.params.id).toLowerCase()); if(next.length===rows.length)return res.status(404).json({success:false,message:'Record not found.'}); await writeCSV(FILES[entity],Object.keys(rows[0]||{}).map(k=>({id:k,title:k})),next); await logAudit(req.admin.admin_id,'DELETE',entity,req.params.id,'Record deleted'); res.json({success:true});}catch(e){console.error(e);res.status(500).json({success:false,message:'Unable to delete record.'});}
+  try{
+    const entity=req.params.entity;
+    if(!['blocks','departments','roles','permissions','rooms'].includes(entity)) return res.status(400).json({success:false,message:'Unsupported entity.'});
+    if(entity==='departments'){
+      const result=await withLock('departments',async()=>{
+        const rows=await readDepartments();
+        const idx=rows.findIndex(row=>row.department_name.toLowerCase()===String(req.params.id).toLowerCase());
+        if(idx<0) return {status:404,body:{success:false,message:'Record not found.'}};
+        const [deleted]=rows.splice(idx,1);
+        await writeCSV(FILES.departments,HEADERS.departments,rows);
+        await logAudit(req.admin.admin_id,'DELETE',entity,deleted.department_name,'Record deleted');
+        return {status:200,body:{success:true}};
+      });
+      return res.status(result.status).json(result.body);
+    }
+    const rows=await readCSV(FILES[entity]);
+    const key=entity==='rooms'?'room_id':`${entity.slice(0,-1)}_id`;
+    const next=rows.filter(r=>String(r[key]).toLowerCase()!==String(req.params.id).toLowerCase());
+    if(next.length===rows.length)return res.status(404).json({success:false,message:'Record not found.'});
+    await writeCSV(FILES[entity],Object.keys(rows[0]||{}).map(k=>({id:k,title:k})),next);
+    await logAudit(req.admin.admin_id,'DELETE',entity,req.params.id,'Record deleted');
+    res.json({success:true});
+  }catch(e){console.error(e);res.status(500).json({success:false,message:'Unable to delete record.'});}
 }
 
 async function updateRolePermissions(req,res){

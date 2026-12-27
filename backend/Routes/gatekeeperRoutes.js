@@ -8,6 +8,7 @@ const express = require("express");
 const router = express.Router();
 
 const {
+    getGatekeeperProfile,
     verifyQr,
     studentOut,
     studentIn,
@@ -17,6 +18,7 @@ const {
     getStats
 } = require("../controllers/gatekeeperController");
 
+router.get("/profile/:gatekeeper_id", getGatekeeperProfile);
 router.post("/verify-qr", verifyQr);
 router.post("/student-out", studentOut);
 router.post("/student-in", studentIn);
