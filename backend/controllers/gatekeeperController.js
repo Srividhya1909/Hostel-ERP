@@ -18,6 +18,7 @@ const outpassCsv = path.join(__dirname, "../database/outpass_requests.csv");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
 const movementsCsv = path.join(__dirname, "../database/movements.csv");
 const wardenCsv = path.join(__dirname, "../database/warden.csv");
+const gatekeeperCsv = path.join(__dirname, "../database/gatekeeper.csv");
 
 // ------------------------------------------------------------
 // NOTIFICATION HELPER
@@ -1730,10 +1731,59 @@ const currentlyIn = Array.from(latestMovements.values()).filter(
 };
 
 // ------------------------------------------------------------
+// GET /api/gatekeeper/profile/:gatekeeper_id
+// ------------------------------------------------------------
+
+const getGatekeeperProfile = async (req, res) => {
+    try {
+        const gatekeeperId = String(req.params.gatekeeper_id || "").trim();
+        if (!gatekeeperId) {
+            return res.status(400).json({
+                success: false,
+                message: "Gatekeeper ID is required."
+            });
+        }
+
+        const gatekeepers = await readCSV(gatekeeperCsv);
+        const gatekeeper = gatekeepers.find(record =>
+            String(record.gatekeeper_id || "").trim().toLowerCase() ===
+            gatekeeperId.toLowerCase()
+        );
+
+        if (!gatekeeper) {
+            return res.status(404).json({
+                success: false,
+                message: "Gatekeeper profile not found."
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            gatekeeper: {
+                gatekeeper_id: gatekeeper.gatekeeper_id || "",
+                full_name: gatekeeper.full_name || "",
+                role: gatekeeper.role || "",
+                shift: gatekeeper.shift || "",
+                gate: gatekeeper.gate || "",
+                phone_no: gatekeeper.phone_no || "",
+                status: gatekeeper.status || ""
+            }
+        });
+    } catch (error) {
+        console.error("Get gatekeeper profile error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Server Error"
+        });
+    }
+};
+
+// ------------------------------------------------------------
 // EXPORTS
 // ------------------------------------------------------------
 
 module.exports = {
+    getGatekeeperProfile,
     verifyQr,
     studentOut,
     studentIn,

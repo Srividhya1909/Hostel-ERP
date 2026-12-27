@@ -68,7 +68,7 @@ function gkRenderTopbar(showSearch, session) {
         <button class="icon-btn" id="darkToggle" title="Toggle dark mode">
           <i class="fa-solid fa-moon"></i>
         </button>
-        <a href="#" class="warden-chip" id="staffChip" title="${session ? session.role : ""}">
+        <a href="profile.html" class="warden-chip" id="staffChip" title="${session ? session.role : ""}">
           <div class="warden-avatar">${session ? session.avatarInitials : "?"}</div>
           <div>
             <div class="name">${session ? session.name : "Guest"}</div>

@@ -1,4 +1,45 @@
 id,type,title,text,time,read,roll,audience
+259,alert,Student Late Return Alert,"The student has not returned to the hostel within one minute after the expected return time.
+Student Name: Lavanya
+Roll Number: 26AI015
+Gender: Female
+Department: B.Sc Computer Science
+Year: 1st Year
+Hostel: Girls Hostel
+Room Number: A102
+Contact Number: 9806745123
+Approved Expected Return Time: 24/12/2026, 11:45:00 am
+Current Overdue Duration: 59 hour(s) 22 minute(s)
+Late-return status: Not Yet Returned
+Outpass ID: 36
+Outpass Details: ashopo
+Movement ID: 21",2026-12-24T08:23:36.140Z,true,26AI015,warden
+258,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261223-499,2026-12-23T10:31:29.623Z,true,24AI089,student
+257,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-23T10:31:10.851Z,true,24AI089,student
+256,info,New Outpass Application,"Application ID: 36
+Student Name: nithya
+Roll Number: 24AI089
+Department: M.Com
+Year: 1st Year
+Room Number: B101
+Outpass Date: 23/12/2026
+Expected Departure Time: 04:02 PM
+Expected Return Date and Time: 23/12/2026 04:06 PM
+Reason for Outpass: ashopo
+Application Submission Date and Time: 23/12/2026, 4:01:10 pm",2026-12-23T10:31:10.843Z,false,24AI089,warden
+255,alert,Outpass Rejected,Your Outpass Request was rejected: Insufficient Reason Provided,2026-12-23T10:28:43.592Z,true,24AI089,student
+254,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-23T10:28:19.120Z,true,24AI089,student
+253,info,New Outpass Application,"Application ID: 35
+Student Name: nithya
+Roll Number: 24AI089
+Department: M.Com
+Year: 1st Year
+Room Number: B101
+Outpass Date: 23/12/2026
+Expected Departure Time: 03:59 PM
+Expected Return Date and Time: 23/12/2026 04:03 PM
+Reason for Outpass: Shop
+Application Submission Date and Time: 23/12/2026, 3:58:19 pm",2026-12-23T10:28:19.110Z,false,24AI089,warden
 252,success,Student Returned to Hostel,"zara (24AI010, Room B201) has returned. In: 11:27 pm · Out was: 23:25",2026-12-22T17:57:55.292Z,false,24AI010,warden
 251,success,Student Returned to Hostel,zara has returned to the hostel. In Time: 11:27 pm · Outpass · Out Time: 23:25,2026-12-22T17:57:55.279Z,true,24AI010,student
 250,info,Student Exited Hostel,"zara (24AI010, Room B201) has exited the hostel. Outpass · Out: 23:25 · Expected Return: 23:30",2026-12-22T17:55:25.966Z,true,24AI010,warden

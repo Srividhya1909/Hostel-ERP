@@ -27,16 +27,16 @@ A301,1,Boys Hostel,3,4,0,Available,false,
 A302,1,Boys Hostel,3,4,0,Available,false,
 A303,1,Boys Hostel,3,4,0,Available,false,
 A304,1,Boys Hostel,3,4,0,Available,false,
-A305,1,Boys Hostel,3,4,0,Available,false,
-B101,2,Girls Hostel,1,4,2,Partially Filled,false,AMJ201;AMJ203
+A305,1,Boys Hostel,3,4,1,Partially Filled,false,24AI079
+B101,2,Girls Hostel,1,4,3,Partially Filled,false,AMJ201;AMJ203;24AI089
 B102,2,Girls Hostel,1,4,0,Available,false,
 B103,2,Girls Hostel,1,4,0,Available,false,
 B104,2,Girls Hostel,1,4,0,Available,false,
 B105,2,Girls Hostel,1,4,0,Available,false,
-B201,2,Girls Hostel,2,4,1,Partially Filled,false,24AI010
+B201,2,Girls Hostel,2,4,0,Available,false,
 B202,2,Girls Hostel,2,4,0,Available,false,
 B203,2,Girls Hostel,2,4,0,Available,false,
-B204,2,Girls Hostel,2,4,0,Available,false,
+B204,2,Girls Hostel,2,4,1,Partially Filled,false,24AI010
 B205,2,Girls Hostel,2,4,0,Available,false,
 B301,2,Girls Hostel,3,4,0,Available,false,
 B302,2,Girls Hostel,3,4,0,Available,false,
