@@ -360,8 +360,8 @@ function renderTable() {
     if (def.type === 'users') {
       const state = String(row.status || 'Active').toLowerCase();
       const inactive = state === 'inactive';
-      actions = `<button class="btn-small" onclick="viewDetails(${jsId})">
-                   <i class="fa-regular fa-eye"></i> View Details</button>`;
+    actions = `<button class="btn-primary" onclick="viewDetails(${jsId})">
+             <i class="fa-solid fa-eye"></i> View</button>`;
       if (SECTION === 'security') {
         actions += gatekeeperActionButtons(id, inactive);
       } else if (SECTION === 'wardens' && state === 'pending') {
@@ -372,13 +372,13 @@ function renderTable() {
                       onclick="toggleStatus(${jsId})">${inactive ? 'Activate' : 'Deactivate'}</button>`;
       }
     } else if (def.type === 'entity') {
-      actions = `<button class="btn-small" onclick="viewDetails(${jsId})">
-                   <i class="fa-regular fa-eye"></i> View Details</button>
-                 <button class="btn-small" onclick="editRecord(${jsId})">Edit</button>`;
+     actions = `<button class="btn-primary" onclick="viewDetails(${jsId})">
+             <i class="fa-solid fa-eye"></i> View</button>
+           <button class="btn-small" onclick="editRecord(${jsId})">Edit</button>`;
       actions += `<button class="btn-small" onclick="deleteRecord(${jsId})">Delete</button>`;
     } else if (SECTION === 'audit') {
-      actions = `<button class="btn-small" onclick="viewDetails(${jsId})">
-                   <i class="fa-regular fa-eye"></i> View</button>`;
+     actions = `<button class="btn-primary" onclick="viewDetails(${jsId})">
+             <i class="fa-solid fa-eye"></i> View</button>`;
     }
 
     return `<tr>${cells}<td><div class="actions">${actions}</div></td></tr>`;

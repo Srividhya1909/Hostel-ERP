@@ -188,8 +188,9 @@
           <td>${isOut ? '<span class="badge badge-pending"><i></i>OUT</span>' : '<span class="badge badge-approved"><i></i>IN</span>'}</td>
           <td>${m.gatekeeper_out_name || m.gatekeeper_in_name || "—"}</td>
           <td class="action-cell">
-            <button class="btn btn-ghost btn-sm view-btn" data-id="${m.movement_id}"><i class="fa-solid fa-eye"></i></button>
-          </td>
+<button class="btn btn-primary btn-sm view-btn" data-id="${m.movement_id}">
+    <i class="fa-solid fa-eye"></i> View
+</button>          </td>
         </tr>`;
       }).join("");
 

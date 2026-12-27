@@ -185,8 +185,14 @@
           ${room.occupants.length ? room.occupants.map(o => occupantRow(o, room.id)).join("") : `<p class="no-occupants">No students allocated to this room yet.</p>`}
         </div>
         <div class="room-card-actions">
-          <button class="btn btn-outline" onclick="viewRoomDetails('${room.id}')"><i class="fa-solid fa-eye"></i> View Details</button>
-          <button class="btn btn-primary" ${disallowAllocate ? "disabled" : ""} onclick="openAllocateStudentModal('${room.id}')"><i class="fa-solid fa-user-plus"></i> ${room.status === "Full" ? "Room Full" : "Allocate Student"}</button>
+<button class="btn btn-primary" onclick="viewRoomDetails('${room.id}')">
+    <i class="fa-solid fa-eye"></i> View
+</button>
+
+<button class="btn btn-primary" ${disallowAllocate ? "disabled" : ""} onclick="openAllocateStudentModal('${room.id}')">
+    <i class="fa-solid fa-user-plus"></i>
+    ${room.status === "Full" ? "Room Full" : "Allocate Student"}
+</button>
         </div>
       </div>`;
   }
