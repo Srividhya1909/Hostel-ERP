@@ -6,13 +6,9 @@
    Responsible for:
      - Issuing a fresh, cryptographically random, single-use
        return-QR token the moment a student is marked OUT.
-     - Storing it in qr_tokens.csv with generatedAt / expiresAt
-       (both computed from SERVER time only) and status ACTIVE.
+     - Storing it in qr_tokens.csv with generatedAt and status ACTIVE.
      - Validating + atomically redeeming that token when the
        student returns and the same QR is scanned again.
-     - Never trusting client-supplied timestamps: all expiry
-       checks compare the server's Date.now() against the
-       server-computed expires_at stored at issue time.
 
    Does not touch students.csv / leave_requests.csv /
    outpass_requests.csv / movements.csv directly — the controller
@@ -20,51 +16,13 @@
    life-cycle of the return-QR token itself.
    ============================================================ */
 
-const fs = require("fs");
-const path = require("path");
 const { readCSV, writeCSV } = require("./csvService");
 const { withLock } = require("./asyncLock");
-const { QR_TOKENS_CSV, qrTokenHeaders, HOSTEL_CONFIG_JSON } = require("./dbInit");
+const { QR_TOKENS_CSV, qrTokenHeaders } = require("./dbInit");
 const { generateSecureToken, buildReturnQrPayload, generateQrDataUrl } = require("./qrService");
 
-const DEFAULT_QR_VALIDITY_MINUTES = 120;
-
-// ------------------------------------------------------------
-// Admin-configurable validity window. Reuses the EXISTING Hostel
-// Configuration file/UI (admin-management.html "Configuration"
-// panel already renders one input per key found in this JSON —
-// no new admin page needed) rather than hardcoding the minutes
-// value throughout the code.
-// ------------------------------------------------------------
-function getQrValidityMinutes() {
-    try {
-        const raw = fs.readFileSync(HOSTEL_CONFIG_JSON, "utf8");
-        const cfg = JSON.parse(raw);
-        const minutes = Number(cfg.qrValidityMinutes);
-        if (Number.isFinite(minutes) && minutes > 0) {
-            return minutes;
-        }
-    } catch (e) {
-        // Missing/unreadable/invalid config — fall back to the default
-        // rather than failing exit scans entirely.
-    }
-    return DEFAULT_QR_VALIDITY_MINUTES;
-}
-
-// Lazily resolve a stored row's *effective* status using the
-// SERVER's current clock — a row can be sitting as ACTIVE in the
-// CSV but already past its expires_at if nobody has scanned it
-// since it lapsed.
-function effectiveStatus(row, nowMs) {
-    const stored = String(row.status || "").toUpperCase();
-    if (stored === "ACTIVE") {
-        const expiresMs = Date.parse(row.expires_at);
-        if (Number.isFinite(expiresMs) && nowMs > expiresMs) {
-            return "EXPIRED";
-        }
-        return "ACTIVE";
-    }
-    return stored || "EXPIRED";
+function effectiveStatus(row) {
+    return String(row.status || "").toUpperCase() || "EXPIRED";
 }
 
 /**
@@ -72,14 +30,11 @@ function effectiveStatus(row, nowMs) {
  * marked OUT. Called once per exit, from gatekeeperController.studentOut.
  */
 async function issueReturnToken({ requestType, requestId, studentId, rollNo, movementId }) {
-    const validityMinutes = getQrValidityMinutes();
-
     return withLock(QR_TOKENS_CSV, async () => {
         const rows = await readCSV(QR_TOKENS_CSV);
 
         const token = generateSecureToken(); // cryptographically random, unpredictable
         const now = new Date();
-        const expiresAt = new Date(now.getTime() + validityMinutes * 60000);
 
         const row = {
             token_id: `RTN-${now.getTime()}-${token.slice(0, 6)}`,
@@ -91,24 +46,23 @@ async function issueReturnToken({ requestType, requestId, studentId, rollNo, mov
             movement_id: String(movementId),
             status: "ACTIVE",
             generated_at: now.toISOString(),
-            expires_at: expiresAt.toISOString(),
+            expires_at: "",
             used_at: "",
             gatekeeper_in_id: "",
             gatekeeper_in_name: ""
         };
 
-        rows.unshift(row);
-        await writeCSV(QR_TOKENS_CSV, qrTokenHeaders, rows);
-
         const qrString = buildReturnQrPayload({ token });
         const qrDataUrl = await generateQrDataUrl(qrString);
+
+        rows.unshift(row);
+        await writeCSV(QR_TOKENS_CSV, qrTokenHeaders, rows);
 
         return {
             qrString,
             qrDataUrl,
             generatedAt: row.generated_at,
-            expiresAt: row.expires_at,
-            validityMinutes
+            expiresAt: ""
         };
     });
 }
@@ -155,9 +109,7 @@ async function issueExitToken({ requestType, requestId, studentId, rollNo, token
 }
 
 
-/** Bind the already-issued approval QR to the OUT movement.
- * The QR remains ACTIVE while the student is outside.
- */
+/** Bind and consume the approval QR after a successful OUT movement. */
 async function bindExitTokenToMovement({ token, requestType, requestId, movementId, gatekeeperId, gatekeeperName }) {
     return withLock(QR_TOKENS_CSV, async () => {
         const rows = await readCSV(QR_TOKENS_CSV);
@@ -174,15 +126,16 @@ async function bindExitTokenToMovement({ token, requestType, requestId, movement
             return { ok: false, status: 'USED', message: 'This QR code has already been used.' };
         }
         rows[idx].movement_id = String(movementId);
-        rows[idx].status = 'ACTIVE';
+        rows[idx].status = 'USED';
+        rows[idx].used_at = new Date().toISOString();
         rows[idx].gatekeeper_out_id = gatekeeperId || '';
         rows[idx].gatekeeper_out_name = gatekeeperName || '';
         await writeCSV(QR_TOKENS_CSV, qrTokenHeaders, rows);
-        return { ok: true, status: 'ACTIVE', row: rows[idx] };
+        return { ok: true, status: 'USED', row: rows[idx] };
     });
 }
 
-/** Mark the same approval QR as permanently used after the student returns. */
+/** Preserve same-QR return support for legacy movements without a return token. */
 async function consumeExitTokenAfterIn({ token, requestType, requestId, movementId, gatekeeperId, gatekeeperName }) {
     return withLock(QR_TOKENS_CSV, async () => {
         const rows = await readCSV(QR_TOKENS_CSV);
@@ -232,9 +185,8 @@ async function consumeExitToken({ token, requestType, requestId, gatekeeperId, g
 
 /**
  * Read-only lookup for the "Verify" step (before the gatekeeper taps
- * the action button). Never mutates state — just reports the
- * server-computed current status so the UI can show ACTIVE / EXPIRED
- * / USED clearly.
+ * the action button). Never mutates state — just reports the stored
+ * status so the UI can show whether a token is ACTIVE or USED.
  */
 async function previewToken(token) {
     const rows = await readCSV(QR_TOKENS_CSV);
@@ -242,7 +194,7 @@ async function previewToken(token) {
     if (!row) {
         return { found: false, status: "UNKNOWN" };
     }
-    return { found: true, status: effectiveStatus(row, Date.now()), row };
+    return { found: true, status: effectiveStatus(row), row };
 }
 
 /**
@@ -264,28 +216,22 @@ async function redeemToken({ token, gatekeeperId, gatekeeperName }) {
             return { ok: false, status: "UNKNOWN", message: "QR Code Expired or Already Used." };
         }
 
-        const now = Date.now();
-        const status = effectiveStatus(rows[idx], now);
+        const now = new Date();
+        const status = effectiveStatus(rows[idx]);
 
         if (status === "USED") {
             return { ok: false, status, message: "QR Code Expired or Already Used." };
         }
 
-        if (status === "EXPIRED") {
-            // Persist the lazily-detected expiry so later reads/reports
-            // (dashboards, admin views) see it as EXPIRED too, not ACTIVE.
-            if (String(rows[idx].status || "").toUpperCase() === "ACTIVE") {
-                rows[idx].status = "EXPIRED";
-                await writeCSV(QR_TOKENS_CSV, qrTokenHeaders, rows);
-            }
-            return { ok: false, status, message: "QR Code Expired. Please generate a new QR." };
+        if (status !== "ACTIVE") {
+            return { ok: false, status, message: "QR Code Expired or Already Used." };
         }
 
-        // status === "ACTIVE" and not expired -> redeem it now, before
+        // status === "ACTIVE" -> redeem it now, before
         // releasing the lock, so a second concurrent scan of the same
         // QR (already queued behind this lock) will see USED.
         rows[idx].status = "USED";
-        rows[idx].used_at = new Date(now).toISOString();
+        rows[idx].used_at = now.toISOString();
         rows[idx].gatekeeper_in_id = gatekeeperId || "";
         rows[idx].gatekeeper_in_name = gatekeeperName || "";
         await writeCSV(QR_TOKENS_CSV, qrTokenHeaders, rows);
@@ -309,8 +255,15 @@ async function hasIssuedTokenForMovement(movementId) {
     return rows.some(r => String(r.movement_id) === String(movementId));
 }
 
+async function hasReturnTokenForMovement(movementId) {
+    const rows = await readCSV(QR_TOKENS_CSV);
+    return rows.some(r =>
+        String(r.movement_id) === String(movementId) &&
+        String(r.token_id || "").startsWith("RTN-")
+    );
+}
+
 module.exports = {
-    getQrValidityMinutes,
     issueReturnToken,
     issueExitToken,
     bindExitTokenToMovement,
@@ -318,5 +271,6 @@ module.exports = {
     consumeExitToken,
     previewToken,
     redeemToken,
-    hasIssuedTokenForMovement
+    hasIssuedTokenForMovement,
+    hasReturnTokenForMovement
 };

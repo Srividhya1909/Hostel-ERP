@@ -102,6 +102,7 @@ test("a late student disappears from the active list after the entry scan", () =
 test("a linked used return token clears a stale OUT movement", () => {
     const fixture = makeLateEntryFixture();
     fixture.qrTokens.push({
+        token_id: "RTN-M-1",
         request_type: "outpass",
         movement_id: "M-1",
         status: "USED",
@@ -117,11 +118,12 @@ test("a linked used return token clears a stale OUT movement", () => {
     );
 });
 
-test("an exit token without a linked used return scan does not clear a late alert", () => {
+test("a used exit token does not clear a late alert without a return scan", () => {
     const fixture = makeLateEntryFixture();
     fixture.qrTokens.push({
+        token_id: "EXT-1",
         request_type: "outpass",
-        movement_id: "",
+        movement_id: "M-1",
         status: "USED",
         used_at: "2026-06-15T16:31:00.000Z"
     });

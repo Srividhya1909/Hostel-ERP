@@ -133,6 +133,7 @@ function buildLateEntryAlerts({
         qrTokens
             .filter(token =>
                 normalize(token.request_type) === "outpass" &&
+                String(token.token_id || "").toUpperCase().startsWith("RTN-") &&
                 normalize(token.status) === "used" &&
                 String(token.used_at || "").trim() &&
                 String(token.movement_id || "").trim()

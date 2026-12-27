@@ -184,6 +184,41 @@ test("mail service never simulates reset delivery and requires QR data for appro
     );
 });
 
+test("return QR email uses the existing mail transport and includes the QR attachment", async t => {
+    const restoreEnvironment = setEnvironment({
+        EMAIL_USER: "fixture@example.test",
+        EMAIL_PASS: "fixture-password"
+    });
+    let sentMail;
+    const restoreMailer = mockModule("nodemailer", {
+        createTransport: () => ({
+            sendMail: async options => {
+                sentMail = options;
+                return { messageId: "return-qr-message" };
+            }
+        })
+    });
+    const service = freshModule("../services/emailService");
+    t.after(() => {
+        service.restore();
+        restoreMailer();
+        restoreEnvironment();
+    });
+
+    await service.loaded.sendReturnQrEmail(
+        { email: "student@example.test", full_name: "Test Student" },
+        { id: "LEV-1" },
+        { movement_id: "MOV-1", request_type: "leave" },
+        "data:image/png;base64,YWJj"
+    );
+
+    assert.equal(sentMail.to, "student@example.test");
+    assert.equal(sentMail.subject, "Hostel Leave Return QR Code");
+    assert.match(sentMail.html, /valid until it is successfully scanned/);
+    assert.equal(sentMail.attachments[0].filename, "return-qr.png");
+    assert.equal(sentMail.attachments[0].content.toString(), "abc");
+});
+
 test("reset email failure returns an error and removes the unusable Student token", async t => {
     const restoreEnvironment = setEnvironment({
         EMAIL_USER: "fixture@example.test",

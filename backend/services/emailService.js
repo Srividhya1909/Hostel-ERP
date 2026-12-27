@@ -629,6 +629,54 @@ const sendLeaveApprovalEmail = async (
     return info;
 };
 
+const sendReturnQrEmail = async (student, request, movement, qrDataUrl) => {
+    requireEmailConfiguration();
+    if (!student.email) {
+        throw new Error("Student email is missing.");
+    }
+
+    const qrImage = getQrPngBuffer(qrDataUrl);
+    const requestType =
+        String(movement.request_type || "").toLowerCase() === "leave"
+            ? "Leave"
+            : "Outpass";
+    const qrContentId = `returnqr-${movement.movement_id}@hostelerp`;
+    const mailOptions = {
+        from: `"Hostel Management System" <${process.env.EMAIL_USER}>`,
+        to: student.email,
+        subject: `Hostel ${requestType} Return QR Code`,
+        html: `
+            <div style="font-family:Arial,sans-serif;line-height:1.6;color:#222;">
+                <h2>${requestType} Return QR Code</h2>
+                <p>Dear ${student.full_name || "Student"},</p>
+                <p>
+                    You have been marked OUT at the hostel gate. Use the
+                    attached QR code when you return to scan IN.
+                </p>
+                <p>
+                    This QR code is linked to your current movement and remains
+                    valid until it is successfully scanned at the gate.
+                </p>
+                <img src="cid:${qrContentId}" alt="Return QR code">
+                <p>${requestType} ID: ${request.id}</p>
+                <p>Movement ID: ${movement.movement_id}</p>
+                <p>Regards,<br><strong>Hostel Management Team</strong></p>
+            </div>
+        `,
+        attachments: [{
+            filename: "return-qr.png",
+            content: qrImage,
+            contentType: "image/png",
+            contentDisposition: "inline",
+            cid: qrContentId
+        }]
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    console.log("Return QR email sent:", info.messageId);
+    return info;
+};
+
 
 // ============================================================
 // Send Leave Rejection Email
@@ -868,6 +916,8 @@ module.exports = {
     sendOutpassApprovalEmail,
 
     sendLeaveApprovalEmail,
+
+    sendReturnQrEmail,
 
     sendLeaveRejectionEmail,
 

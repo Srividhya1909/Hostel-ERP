@@ -12,7 +12,8 @@ const {
 
 const {
     outpassHeaders,
-    notificationHeaders
+    notificationHeaders,
+    qrTokenHeaders
 } = require("../services/dbInit");
 
 const {
@@ -32,16 +33,19 @@ const {
 } = require("./leaveController");
 
 const outpassCsv = path.join(__dirname, "../database/outpass_requests.csv");
+const leaveCsv = path.join(__dirname, "../database/leave_requests.csv");
 const notifCsv = path.join(__dirname, "../database/notifications.csv");
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 const movementsCsv = path.join(__dirname, "../database/movements.csv");
 const qrTokensCsv = path.join(__dirname, "../database/qr_tokens.csv");
 
-const LATE_RETURN_GRACE_MS = 60 * 1000;
 const CAMPUS_TIME_ZONE = process.env.APP_TIME_ZONE || "Asia/Kolkata";
+const DID_NOT_EXIT_ALERT_TITLE = "Student Did Not Exit Alert";
+const DID_NOT_EXIT_ALERT_MESSAGE =
+    "Student did not exit college at the approved time.";
 const LATE_RETURN_ALERT_TITLE = "Student Late Return Alert";
 const LATE_RETURN_ALERT_MESSAGE =
-    "The student has not returned to the hostel within one minute after the expected return time.";
+    "The student has not returned to the hostel by the approved expected return time.";
 
 // Prevent overlapping checker executions.
 let lateOutpassCheckRunning = false;
@@ -296,10 +300,19 @@ function formatLateDuration(durationMs) {
 }
 
 // Calculate deadline using the actual gate OUT movement.
-function getMovementReturnDateTime(movement, outpass) {
-    const expectedReturnDate = outpass.out_date || movement.out_date;
+function getMovementReturnDateTime(movement, request) {
+    if (
+        String(movement.request_type || "").trim().toLowerCase() === "leave"
+    ) {
+        const returnDate = nextCalendarDate(request.to_date);
+        return returnDate
+            ? parseDateTimeInCampusTimeZone(returnDate, "00:00")
+            : null;
+    }
+
+    const expectedReturnDate = request.out_date || movement.out_date;
     const expectedReturnTime =
-        movement.expected_return || outpass.return_time;
+        movement.expected_return || request.return_time;
     const expectedReturn = parseDateTimeInCampusTimeZone(
         expectedReturnDate,
         expectedReturnTime
@@ -428,20 +441,22 @@ async function addNotification(
 // AUTOMATIC LATE OUTPASS ALERT CHECKER
 // --------------------------------------------------
 
-function getLatestOutpassMovements(movements) {
+function getLatestRequestMovements(movements) {
     const latestByRequest = new Map();
 
     movements.forEach((movement, index) => {
         const requestId = String(movement.request_id || "").trim();
+        const requestType = String(movement.request_type || "")
+            .trim()
+            .toLowerCase();
         if (
             !requestId ||
-            String(movement.request_type || "").trim().toLowerCase() !==
-                "outpass"
+            !["outpass", "leave"].includes(requestType)
         ) {
             return;
         }
 
-        const key = requestId;
+        const key = `${requestType}:${requestId}`;
         const parsedTimestamp = Date.parse(
             movement.updated_at || movement.created_at || ""
         );
@@ -470,26 +485,246 @@ function getLatestOutpassMovements(movements) {
     return Array.from(latestByRequest.values(), entry => entry.movement);
 }
 
+function normalizeRequestDate(dateValue) {
+    const text = String(dateValue || "").trim();
+    let match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    let year;
+    let month;
+    let day;
+
+    if (match) {
+        year = Number(match[1]);
+        month = Number(match[2]);
+        day = Number(match[3]);
+    } else {
+        match = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+        if (!match) return null;
+        day = Number(match[1]);
+        month = Number(match[2]);
+        year = Number(match[3]);
+    }
+
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (
+        date.getUTCFullYear() !== year ||
+        date.getUTCMonth() + 1 !== month ||
+        date.getUTCDate() !== day
+    ) {
+        return null;
+    }
+
+    return date.toISOString().slice(0, 10);
+}
+
+function parseRequestDateTime(dateValue, timeValue) {
+    const date = normalizeRequestDate(dateValue);
+    return date
+        ? parseDateTimeInCampusTimeZone(date, timeValue)
+        : null;
+}
+
+function getRequestExpectedReturnDateTime(requestType, request) {
+    if (requestType === "leave") {
+        const returnDate = nextCalendarDate(
+            normalizeRequestDate(request.to_date)
+        );
+        return returnDate
+            ? parseDateTimeInCampusTimeZone(returnDate, "00:00")
+            : null;
+    }
+
+    const outDate = normalizeRequestDate(request.out_date);
+    const outDateTime = parseRequestDateTime(
+        outDate,
+        request.out_time
+    );
+    let returnDate = outDate;
+    let returnDateTime = parseRequestDateTime(
+        returnDate,
+        request.return_time
+    );
+
+    if (!outDateTime || !returnDateTime) return null;
+
+    if (returnDateTime <= outDateTime) {
+        returnDate = nextCalendarDate(returnDate);
+        returnDateTime = returnDate
+            ? parseDateTimeInCampusTimeZone(returnDate, request.return_time)
+            : null;
+    }
+
+    return returnDateTime;
+}
+
+function requestFieldsMatch(record, request) {
+    return ["student_id", "roll_no", "token_no"].every(field => {
+        const recordValue = String(record[field] || "").trim();
+        const requestValue = String(request[field] || "").trim();
+        return !recordValue || !requestValue ||
+            recordValue.toLowerCase() === requestValue.toLowerCase();
+    });
+}
+
+function findRequestStudent(request, students) {
+    const identifiers = [
+        request.student_id,
+        request.roll_no,
+        request.admission_no
+    ]
+        .map(value => String(value || "").trim().toLowerCase())
+        .filter(Boolean);
+
+    return students.find(student =>
+        [
+            student.admission_no,
+            student.student_id,
+            student.roll_no
+        ].some(identifier =>
+            identifiers.includes(String(identifier || "").trim().toLowerCase())
+        )
+    );
+}
+
+function expireUnusedExitQrTokens({
+    outpasses,
+    leaves = [],
+    movements,
+    students,
+    qrTokens,
+    now = new Date()
+}) {
+    const approvedRequests = [
+        ...outpasses.map(request => ({ ...request, request_type: "outpass" })),
+        ...leaves.map(request => ({ ...request, request_type: "leave" }))
+    ].filter(request =>
+        String(request.status || "").trim().toLowerCase() === "approved"
+    );
+    const alerts = [];
+    let changed = false;
+
+    for (const request of approvedRequests) {
+        const requestType = String(request.request_type || "").toLowerCase();
+        const requestId = String(request.id || "");
+        const requestLabel = requestType === "leave" ? "Leave" : "Outpass";
+        const expectedReturn = getRequestExpectedReturnDateTime(
+            requestType,
+            request
+        );
+        if (!requestId || !request.token_no || !expectedReturn ||
+            now.getTime() < expectedReturn.getTime()) {
+            continue;
+        }
+
+        const exitTokens = qrTokens.filter(token =>
+            String(token.request_type || "").trim().toLowerCase() === requestType &&
+            String(token.request_id || "") === requestId &&
+            String(token.token || "") === String(request.token_no) &&
+            !String(token.token_id || "").toUpperCase().startsWith("RTN-")
+        );
+        if (!exitTokens.length) continue;
+
+        const hasSuccessfulOut = movements.some(movement =>
+            String(movement.movement_id || "").trim() &&
+            ["OUT", "IN"].includes(
+                String(movement.status || "").trim().toUpperCase()
+            ) &&
+            String(movement.request_type || "").trim().toLowerCase() === requestType &&
+            String(movement.request_id || "") === requestId &&
+            requestFieldsMatch(movement, request)
+        );
+        const exitTokenUsed = exitTokens.some(token =>
+            String(token.status || "").trim().toUpperCase() === "USED" ||
+            String(token.used_at || "").trim() ||
+            String(token.movement_id || "").trim()
+        );
+        if (hasSuccessfulOut || exitTokenUsed) continue;
+
+        let expiredTokenFound = false;
+        for (const token of exitTokens) {
+            const status = String(token.status || "").trim().toUpperCase();
+            if (status && status !== "ACTIVE" && status !== "EXPIRED") {
+                continue;
+            }
+
+            if (status !== "EXPIRED") {
+                token.status = "EXPIRED";
+                changed = true;
+            }
+            if (!String(token.expires_at || "").trim()) {
+                token.expires_at = expectedReturn.toISOString();
+                changed = true;
+            }
+            expiredTokenFound = true;
+        }
+        if (!expiredTokenFound) continue;
+
+        const student = findRequestStudent(request, students);
+        const studentName =
+            (student && student.full_name) ||
+            request.name ||
+            "Student";
+        const studentRoll =
+            request.roll_no ||
+            (student && student.roll_no) ||
+            request.student_id ||
+            "";
+        const approvedOutTime = requestType === "outpass"
+            ? parseRequestDateTime(request.out_date, request.out_time)
+                ?.toLocaleString("en-IN", { timeZone: CAMPUS_TIME_ZONE }) ||
+                "Not available"
+            : normalizeRequestDate(request.from_date) ||
+                request.from_date ||
+                "Not available";
+        const expectedReturnText = expectedReturn.toLocaleString("en-IN", {
+            timeZone: CAMPUS_TIME_ZONE
+        });
+        const details = request.purpose || request.reason || requestLabel;
+        const alertText = [
+            DID_NOT_EXIT_ALERT_MESSAGE,
+            `Student Name: ${studentName}`,
+            `Roll Number: ${studentRoll}`,
+            `Request Type: ${requestLabel}`,
+            `Approved Out Time/Date: ${approvedOutTime}`,
+            `Approved Expected Return Time: ${expectedReturnText}`,
+            `${requestLabel} ID: ${requestId}`,
+            `${requestLabel} Details: ${details}`
+        ].join("\n");
+
+        alerts.push({
+            requestId,
+            requestLabel,
+            studentRoll,
+            alertText
+        });
+    }
+
+    return { alerts, changed };
+}
+
 function buildLateReturnAlerts({
     outpasses,
+    leaves = [],
     movements,
     students,
     qrTokens = [],
     now = new Date()
 }) {
-    const approvedOutpasses = new Map(
-        outpasses
-            .filter(outpass =>
-                String(outpass.status || "").trim().toLowerCase() ===
-                    "approved"
-            )
-            .map(outpass => [String(outpass.id || ""), outpass])
-    );
+    const approvedRequests = new Map();
+    [
+        ...outpasses.map(request => ({ ...request, request_type: "outpass" })),
+        ...leaves.map(request => ({ ...request, request_type: "leave" }))
+    ]
+        .filter(request =>
+            String(request.status || "").trim().toLowerCase() === "approved"
+        )
+        .forEach(request => approvedRequests.set(
+            `${request.request_type}:${String(request.id || "")}`,
+            request
+        ));
     const entryScannedMovements = new Set(
         qrTokens
             .filter(token =>
-                String(token.request_type || "").trim().toLowerCase() ===
-                    "outpass" &&
+                String(token.token_id || "").toUpperCase().startsWith("RTN-") &&
                 String(token.status || "").trim().toLowerCase() === "used" &&
                 String(token.used_at || "").trim() &&
                 String(token.movement_id || "").trim()
@@ -498,7 +733,7 @@ function buildLateReturnAlerts({
     );
     const alerts = [];
 
-    for (const movement of getLatestOutpassMovements(movements)) {
+    for (const movement of getLatestRequestMovements(movements)) {
         if (
             String(movement.status || "").trim().toUpperCase() !== "OUT" ||
             String(movement.in_time || "").trim() ||
@@ -508,16 +743,18 @@ function buildLateReturnAlerts({
             continue;
         }
 
-        const outpass = approvedOutpasses.get(
-            String(movement.request_id || "")
+        const requestType = String(movement.request_type || "")
+            .trim()
+            .toLowerCase();
+        const request = approvedRequests.get(
+            `${requestType}:${String(movement.request_id || "")}`
         );
-        if (!outpass) continue;
+        if (!request) continue;
 
-        const expectedReturn = getMovementReturnDateTime(movement, outpass);
+        const expectedReturn = getMovementReturnDateTime(movement, request);
         if (
             !expectedReturn ||
-            now.getTime() <
-                expectedReturn.getTime() + LATE_RETURN_GRACE_MS
+            now.getTime() < expectedReturn.getTime()
         ) {
             continue;
         }
@@ -528,8 +765,8 @@ function buildLateReturnAlerts({
         const identifiers = new Set([
             movement.student_id,
             movement.roll_no,
-            outpass.student_id,
-            outpass.roll_no
+            request.student_id,
+            request.roll_no
         ]
             .map(value => String(value || "").trim().toLowerCase())
             .filter(Boolean));
@@ -545,16 +782,16 @@ function buildLateReturnAlerts({
         const studentName =
             student?.full_name ||
             movement.name ||
-            outpass.name ||
+            request.name ||
             "Student";
         const studentRoll =
             movement.roll_no ||
-            outpass.roll_no ||
-            outpass.student_id ||
+            request.roll_no ||
+            request.student_id ||
             "";
         const roomNumber =
             movement.room_no ||
-            outpass.room_no ||
+            request.room_no ||
             student?.room_no ||
             "Not available";
         const gender = student?.gender || "Not available";
@@ -568,7 +805,7 @@ function buildLateReturnAlerts({
                     : "Not available";
         const contactNumber =
             student?.phone_no ||
-            outpass.phone_no ||
+            request.phone_no ||
             movement.phone_no ||
             "Not available";
         const overdueMinutes = Math.floor(
@@ -579,6 +816,7 @@ function buildLateReturnAlerts({
         const overdueDuration = overdueHours
             ? `${overdueHours} hour(s) ${remainingOverdueMinutes} minute(s)`
             : `${remainingOverdueMinutes} minute(s)`;
+        const requestLabel = requestType === "leave" ? "Leave" : "Outpass";
         const alertText = [
             LATE_RETURN_ALERT_MESSAGE,
             `Student Name: ${studentName}`,
@@ -594,20 +832,59 @@ function buildLateReturnAlerts({
             })}`,
             `Current Overdue Duration: ${overdueDuration}`,
             "Late-return status: Not Yet Returned",
-            `Outpass ID: ${outpass.id}`,
-            `Outpass Details: ${outpass.purpose || outpass.reason || "Outpass"}`,
+            `${requestLabel} ID: ${request.id}`,
+            `${requestLabel} Details: ${request.purpose || request.reason || requestLabel}`,
             `Movement ID: ${movementId}`
         ].join("\n");
 
         alerts.push({
             movementId,
-            outpassId: String(outpass.id || ""),
+            requestId: String(request.id || ""),
+            requestLabel,
             studentRoll,
             alertText
         });
     }
 
     return alerts;
+}
+
+function upsertDidNotExitAlerts(notifications, alerts, now = new Date()) {
+    let changed = false;
+
+    for (const alert of alerts) {
+        const requestLine = `${alert.requestLabel} ID: ${alert.requestId}`;
+        const existing = notifications.some(notification =>
+            String(notification.audience || "").trim().toLowerCase() === "warden" &&
+            String(notification.title || "").trim().toLowerCase() ===
+                DID_NOT_EXIT_ALERT_TITLE.toLowerCase() &&
+            String(notification.text || "").split(/\r?\n/).some(line =>
+                line.trim() === requestLine
+            )
+        );
+        if (existing) continue;
+
+        const nextId = String(
+            notifications.reduce(
+                (max, notification) =>
+                    Math.max(max, parseInt(notification.id || 0, 10) || 0),
+                0
+            ) + 1
+        );
+        notifications.unshift({
+            id: nextId,
+            type: "alert",
+            title: DID_NOT_EXIT_ALERT_TITLE,
+            text: alert.alertText,
+            time: now.toISOString(),
+            read: "false",
+            roll: alert.studentRoll,
+            audience: "warden"
+        });
+        changed = true;
+    }
+
+    return changed;
 }
 
 function upsertLateReturnAlerts(notifications, alerts, now = new Date()) {
@@ -620,17 +897,17 @@ function upsertLateReturnAlerts(notifications, alerts, now = new Date()) {
             const pendingLegacyAlert =
                 title.startsWith("late outpass return") &&
                 !title.includes("returned");
-            const matchesOutpass =
-                alert.outpassId &&
+            const matchesRequest =
+                alert.requestId &&
                 text.split(/\r?\n/).some(line =>
-                    line.trim() === `Outpass ID: ${alert.outpassId}`
+                    line.trim() === `${alert.requestLabel} ID: ${alert.requestId}`
                 );
 
             return (
                 String(notification.audience || "").trim().toLowerCase() ===
                     "warden" &&
                 (
-                    matchesOutpass ||
+                    matchesRequest ||
                     text.includes(`Movement ID: ${alert.movementId}`)
                 ) &&
                 (
@@ -693,39 +970,68 @@ async function checkLateOutpassAlerts() {
     try {
         await withLock(outpassCsv, async () => {
             await withLock(movementsCsv, async () => {
-                const [outpasses, movements, students, qrTokens] =
-                    await Promise.all([
-                        readCSV(outpassCsv),
-                        readCSV(movementsCsv),
-                        readCSV(studentsCsv),
-                        readCSV(qrTokensCsv)
-                    ]);
-                const now = new Date();
-                const alerts = buildLateReturnAlerts({
-                    outpasses,
-                    movements,
-                    students,
-                    qrTokens,
-                    now
-                });
+                await withLock(qrTokensCsv, async () => {
+                    const [outpasses, leaves, movements, students, qrTokens] =
+                        await Promise.all([
+                            readCSV(outpassCsv),
+                            readCSV(leaveCsv),
+                            readCSV(movementsCsv),
+                            readCSV(studentsCsv),
+                            readCSV(qrTokensCsv)
+                        ]);
+                    const now = new Date();
+                    const didNotExitResult = expireUnusedExitQrTokens({
+                        outpasses,
+                        leaves,
+                        movements,
+                        students,
+                        qrTokens,
+                        now
+                    });
+                    const lateReturnAlerts = buildLateReturnAlerts({
+                        outpasses,
+                        leaves,
+                        movements,
+                        students,
+                        qrTokens,
+                        now
+                    });
 
-                if (!alerts.length) return;
-
-                await withLock(notifCsv, async () => {
-                    const notifications = await readCSV(notifCsv);
-                    if (
-                        upsertLateReturnAlerts(
-                            notifications,
-                            alerts,
-                            now
-                        )
-                    ) {
+                    if (didNotExitResult.changed) {
                         await writeCSV(
-                            notifCsv,
-                            notificationHeaders,
-                            notifications
+                            qrTokensCsv,
+                            qrTokenHeaders,
+                            qrTokens
                         );
                     }
+
+                    if (
+                        !didNotExitResult.alerts.length &&
+                        !lateReturnAlerts.length
+                    ) {
+                        return;
+                    }
+
+                    await withLock(notifCsv, async () => {
+                        const notifications = await readCSV(notifCsv);
+                        const didNotExitChanged = upsertDidNotExitAlerts(
+                            notifications,
+                            didNotExitResult.alerts,
+                            now
+                        );
+                        const lateReturnChanged = upsertLateReturnAlerts(
+                            notifications,
+                            lateReturnAlerts,
+                            now
+                        );
+                        if (didNotExitChanged || lateReturnChanged) {
+                            await writeCSV(
+                                notifCsv,
+                                notificationHeaders,
+                                notifications
+                            );
+                        }
+                    });
                 });
             });
         });
@@ -1409,6 +1715,8 @@ module.exports = {
     getStudentOutpasses,
     updateOutpassStatus,
     checkLateOutpassAlerts,
+    expireUnusedExitQrTokens,
     buildLateReturnAlerts,
+    upsertDidNotExitAlerts,
     upsertLateReturnAlerts
 };
