@@ -6,10 +6,17 @@ Gender: Female
 Department: B.Sc Computer Science
 Year: 2nd Year
 Hostel: Girls Hostel
+<<<<<<< HEAD
 Room Number: B101
 Contact Number: 1234598766
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
 Current Overdue Duration: 2 hour(s) 4 minute(s)
+=======
+Room Number: A102
+Contact Number: 9806745123
+Approved Expected Return Time: 24/12/2026, 11:45:00 am
+Current Overdue Duration: 77 hour(s) 49 minute(s)
+>>>>>>> 9d0fee9 (Update Hostel ERP changes)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
