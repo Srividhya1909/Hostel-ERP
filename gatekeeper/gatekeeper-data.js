@@ -172,7 +172,7 @@ function gkStartSessionFromAccount(account) {
   if (!account || !account.gatekeeper_id) {
     return { ok: false, error: "Login response was incomplete. Please try again." };
   }
-  const name = account.full_name || account.gatekeeper_id;
+  const name = String(account.full_name || "").trim() || account.gatekeeper_id;
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "GK";
   const session = {
     staffId: account.gatekeeper_id,
@@ -181,6 +181,9 @@ function gkStartSessionFromAccount(account) {
     role: account.role || GK_ROLES_DEFAULT,
     avatarInitials: initials,
     gate: account.gate || "",
+    shift: account.shift || "",
+    phone: account.phone_no || "",
+    status: account.status || "",
     loginTime: new Date().toISOString(),
     expiresAt: new Date(Date.now() + GK_SESSION_TTL_MS).toISOString()
   };

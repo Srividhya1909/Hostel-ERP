@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile | GateKeeper</title>
+<link rel="stylesheet" href="gatekeeper-style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebar-root"></div>
+    <div class="main-content">
+      <div id="topbar-root"></div>
+
+      <main class="page">
+        <div class="breadcrumb"><a href="dashboard.html">Dashboard</a> <i class="fa-solid fa-chevron-right"></i> Profile</div>
+        <div class="page-header">
+          <h2>My Profile</h2>
+          <p>Your Gatekeeper account details.</p>
+        </div>
+
+        <section class="card panel">
+          <h3 class="panel-title">Gatekeeper Details</h3>
+          <div class="detail-grid">
+            <div class="d-item"><span>Gatekeeper ID</span><p id="profileId">—</p></div>
+            <div class="d-item"><span>Gatekeeper Name</span><p id="profileName">—</p></div>
+            <div class="d-item"><span>Role</span><p id="profileRole">—</p></div>
+            <div class="d-item"><span>Shift</span><p id="profileShift">—</p></div>
+            <div class="d-item"><span>Assigned Gate</span><p id="profileGate">—</p></div>
+            <div class="d-item"><span>Phone Number</span><p id="profilePhone">—</p></div>
+            <div class="d-item"><span>Status</span><p id="profileStatus">—</p></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+<script src="gatekeeper-auth-adapter.js"></script>
+<script src="gatekeeper-data.js"></script>
+<script src="gatekeeper.js"></script>
+<script>
+  const session = requireAuth();
+  if (session) {
+    initShell("profile", { showSearch: false });
+
+    document.getElementById("profileId").textContent =
+      session.staffId || session.staffCode || "—";
+    document.getElementById("profileName").textContent =
+      String(session.name || "").trim() || "—";
+    document.getElementById("profileRole").textContent = session.role || "—";
+    document.getElementById("profileGate").textContent = session.gate || "—";
+
+    const gatekeeperId = session.staffId || session.staffCode;
+    if (gatekeeperId) {
+      const apiBase = window.location.port === "3000" ? "" : "http://localhost:3000";
+      fetch(`${apiBase}/api/gatekeeper/profile/${encodeURIComponent(gatekeeperId)}`)
+        .then(async response => {
+          const data = await response.json();
+          if (!response.ok || !data.success || !data.gatekeeper) {
+            throw new Error(data.message || "Could not load gatekeeper profile.");
+          }
+          document.getElementById("profileShift").textContent = data.gatekeeper.shift || "—";
+          document.getElementById("profilePhone").textContent = data.gatekeeper.phone_no || "—";
+          document.getElementById("profileStatus").textContent = data.gatekeeper.status || "—";
+        })
+        .catch(error => {
+          console.error("Gatekeeper profile retrieval failed:", error);
+        });
+    }
+  }
+</script>
+</body>
+</html>
