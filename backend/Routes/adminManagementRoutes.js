@@ -7,7 +7,6 @@ const {
   getManagement,
   toggleUser,
   saveEntity,
-  saveSupervisor,
   saveConfig,
   deleteEntity,
   report,
@@ -76,6 +75,5 @@ router.delete('/infrastructure/rooms/:id', deleteInfrastructureRoom);
 router.put('/role-permissions',updateRolePermissions);
 router.post('/entity/:entity',saveEntity);
 router.delete('/entity/:entity/:id',deleteEntity);
-router.post('/supervisor',saveSupervisor);
 router.put('/settings/:type',saveConfig);
 module.exports=router;

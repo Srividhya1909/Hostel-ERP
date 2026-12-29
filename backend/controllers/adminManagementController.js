@@ -10,7 +10,6 @@ const FILES = {
   students: path.join(DB, 'students.csv'),
   wardens: path.join(DB, 'warden.csv'),
   security: path.join(DB, 'gatekeeper.csv'),
-  supervisors: path.join(DB, 'supervisors.csv'),
   registrations: path.join(DB, 'registrations.csv'),
   rooms: path.join(DB, 'rooms.csv'),
   blocks: path.join(DB, 'blocks.csv'),
@@ -30,7 +29,6 @@ const HEADERS = {
   permissions: [{id:'permission_id',title:'permission_id'},{id:'name',title:'name'},{id:'description',title:'description'},{id:'status',title:'status'}],
   audit: [{id:'id',title:'id'},{id:'admin_id',title:'admin_id'},{id:'action',title:'action'},{id:'entity',title:'entity'},{id:'entity_id',title:'entity_id'},{id:'details',title:'details'},{id:'created_at',title:'created_at'}],
   rolePermissions: [{id:'role_id',title:'role_id'},{id:'permission_id',title:'permission_id'},{id:'status',title:'status'}],
-  supervisors: [{id:'supervisor_id',title:'supervisor_id'},{id:'full_name',title:'full_name'},{id:'email',title:'email'},{id:'phone_no',title:'phone_no'},{id:'department',title:'department'},{id:'password',title:'password'},{id:'status',title:'status'},{id:'created_at',title:'created_at'}]
 };
 
 function safe(row) { const { password, ...rest } = row || {}; return rest; }
@@ -74,7 +72,6 @@ function identityKey(entity, row) {
   return entity === 'students' ? (row.admission_no || row.roll_no) :
     entity === 'wardens' ? row.employee_id :
     entity === 'security' ? row.gatekeeper_id :
-    entity === 'supervisors' ? row.supervisor_id :
     entity === 'departments' ? row.department_name :
     entity === 'rooms' ? row.room_id : row[`${entity.slice(0,-1)}_id`] || row.id;
 }
@@ -120,21 +117,21 @@ async function listDepartments() {
 async function getManagement(req, res) {
   try {
     await ensureFile('rolePermissions');
-    const [students, wardens, security, supervisors, rooms, blocks, departments, roles, permissions, rolePermissions, audit] = await Promise.all([
-      listUsers('students'), listUsers('wardens'), listUsers('security'), listUsers('supervisors'), listUsers('rooms'),
+    const [students, wardens, security, rooms, blocks, departments, roles, permissions, rolePermissions, audit] = await Promise.all([
+      listUsers('students'), listUsers('wardens'), listUsers('security'), listUsers('rooms'),
       listUsers('blocks'), listDepartments(), listUsers('roles'), listUsers('permissions'), listUsers('rolePermissions'), listUsers('audit')
     ]);
     let config = {}, settings = {};
     try { config = JSON.parse(fs.readFileSync(FILES.config, 'utf8')); } catch {}
     try { settings = JSON.parse(fs.readFileSync(FILES.settings, 'utf8')); } catch {}
-    res.json({ success:true, students, wardens, security, supervisors, rooms, blocks, departments, roles, permissions, rolePermissions, config, settings, audit });
+    res.json({ success:true, students, wardens, security, rooms, blocks, departments, roles, permissions, rolePermissions, config, settings, audit });
   } catch (e) { console.error(e); res.status(500).json({success:false,message:'Unable to load admin management data.'}); }
 }
 
 async function toggleUser(req, res) {
   try {
     const { entity, id } = req.params;
-    if (!FILES[entity] || !['students','wardens','security','supervisors'].includes(entity)) return res.status(400).json({success:false,message:'Unsupported user type.'});
+    if (!FILES[entity] || !['students','wardens','security'].includes(entity)) return res.status(400).json({success:false,message:'Unsupported user type.'});
     const rows = await readCSV(FILES[entity]);
     const row = rows.find(r => String(identityKey(entity,r)).toLowerCase() === String(id).toLowerCase());
     if (!row) return res.status(404).json({success:false,message:'User not found.'});
@@ -185,20 +182,6 @@ async function saveEntity(req,res){
     await logAudit(req.admin.admin_id, idx>=0?'UPDATE':'CREATE', entity, data[key], JSON.stringify(safe(data)));
     res.json({success:true,item:safe(data)});
   }catch(e){console.error(e);res.status(500).json({success:false,message:'Unable to save data.'});}
-}
-
-async function saveSupervisor(req,res){
-  try{
-    await ensureFile('supervisors'); const rows=await readCSV(FILES.supervisors); const d={...req.body};
-    if(!d.supervisor_id||!d.full_name) return res.status(400).json({success:false,message:'Supervisor ID and name are required.'});
-    const idx=rows.findIndex(r=>r.supervisor_id===d.supervisor_id);
-    if(d.password && !d.password.startsWith('$2b$') && !d.password.startsWith('$2a$')) d.password=await bcrypt.hash(d.password,10);
-    else if(idx>=0 && !d.password) d.password=rows[idx].password;
-    d.status=d.status||'Active'; d.created_at=d.created_at||new Date().toLocaleDateString('en-IN');
-    if(idx>=0) rows[idx]={...rows[idx],...d}; else rows.push(d);
-    await writeCSV(FILES.supervisors,HEADERS.supervisors,rows); await logAudit(req.admin.admin_id,idx>=0?'UPDATE':'CREATE','supervisors',d.supervisor_id,'Supervisor record updated');
-    res.json({success:true,item:safe(d)});
-  }catch(e){console.error(e);res.status(500).json({success:false,message:'Unable to save supervisor.'});}
 }
 
 async function saveConfig(req,res){
@@ -727,7 +710,7 @@ async function deleteInfrastructureRoom(req, res) {
 }
 
 async function report(req,res){
-  try{const [students,wardens,security,supervisors,rooms]=await Promise.all(['students','wardens','security','supervisors','rooms'].map(e=>readCSV(FILES[e]))); res.json({success:true,report:{generated_at:new Date().toISOString(),students:{total:students.length,active:students.filter(x=>String(x.status).toLowerCase()!=='inactive').length},wardens:{total:wardens.length,active:wardens.filter(x=>String(x.status||'active').toLowerCase()!=='inactive').length},security:{total:security.length,active:security.filter(x=>String(x.status||'active').toLowerCase()!=='inactive').length},supervisors:{total:supervisors.length,active:supervisors.filter(x=>String(x.status||'active').toLowerCase()!=='inactive').length},rooms:{total:rooms.length,available:rooms.filter(x=>String(x.status).toLowerCase()==='available').length,occupied:rooms.filter(x=>parseInt(x.occupied||0)>0).length}}});}catch(e){console.error(e);res.status(500).json({success:false,message:'Unable to generate report.'});}
+  try{const [students,wardens,security,rooms]=await Promise.all(['students','wardens','security','rooms'].map(e=>readCSV(FILES[e]))); res.json({success:true,report:{generated_at:new Date().toISOString(),students:{total:students.length,active:students.filter(x=>String(x.status).toLowerCase()!=='inactive').length},wardens:{total:wardens.length,active:wardens.filter(x=>String(x.status||'active').toLowerCase()!=='inactive').length},security:{total:security.length,active:security.filter(x=>String(x.status||'active').toLowerCase()!=='inactive').length},rooms:{total:rooms.length,available:rooms.filter(x=>String(x.status).toLowerCase()==='available').length,occupied:rooms.filter(x=>parseInt(x.occupied||0)>0).length}}});}catch(e){console.error(e);res.status(500).json({success:false,message:'Unable to generate report.'});}
 }
 
 async function authAudit(req,res){
@@ -747,7 +730,6 @@ module.exports={
   getManagement,
   toggleUser,
   saveEntity,
-  saveSupervisor,
   saveConfig,
   deleteEntity,
   report,
