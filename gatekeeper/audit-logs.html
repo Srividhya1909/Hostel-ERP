@@ -110,8 +110,11 @@
             <td><span class="badge badge-hostel"><i></i>${a.action.replace(/_/g, " ")}</span></td>
             <td>${a.entityType || "—"} · ${a.entityId ?? "—"}</td>
             <td>${fmtDateTime(a.timestamp)}</td>
-            <td class="action-cell"><button class="btn btn-ghost btn-sm view-btn" data-id="${a.id}"><i class="fa-solid fa-eye"></i></button></td>
-          </tr>`).join("");
+<td class="action-cell">
+    <button class="btn btn-primary btn-sm view-btn" data-id="${a.id}">
+        <i class="fa-solid fa-eye"></i> View
+    </button>
+</td>          </tr>`).join("");
 
         tbody.querySelectorAll(".view-btn").forEach(btn => {
           btn.addEventListener("click", () => {

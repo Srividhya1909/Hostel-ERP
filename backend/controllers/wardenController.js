@@ -26,6 +26,14 @@ const registerWarden = async (req, res) => {
     try {
         const wardens = await readCSV(csvFile);
         const warden = req.body;
+        if (!req.file) {
+    return res.status(400).json({
+        success: false,
+        message: "Please upload your ID proof."
+    });
+}
+
+warden.id_proof = req.file.filename;
 
         if (
             !warden.employee_id ||

@@ -2,6 +2,41 @@
 const express = require("express");
 const router = express.Router();
 
+const multer = require("multer");
+const path = require("path");
+const fs = require("fs");
+
+const uploadDir = path.join(__dirname, "../uploads/wardens");
+
+if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => cb(null, uploadDir),
+
+    filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        cb(null, `warden_${Date.now()}${ext}`);
+    }
+});
+
+const uploadWardenProof = multer({
+    storage,
+    limits: {
+        fileSize: 1 * 1024 * 1024
+    },
+    fileFilter: (req, file, cb) => {
+        const allowed = ["image/jpeg", "image/png", "application/pdf"];
+
+        if (!allowed.includes(file.mimetype)) {
+            return cb(new Error("ID proof must be JPG, PNG, or PDF."));
+        }
+
+        cb(null, true);
+    }
+});
+
 const { requireWardenHostel } = require("../middleware/wardenHostelAccess");
 const { requireWarden } = require("../services/wardenSession");
 
@@ -39,8 +74,11 @@ const {
 } = require("../controllers/wardenLateEntryController");
 
 // Registration and login
-router.post("/register", registerWarden);
-router.post("/login", loginWarden);
+router.post(
+    "/register",
+    uploadWardenProof.single("idProof"),
+    registerWarden
+);router.post("/login", loginWarden);
 
 // Password reset
 router.post("/forgot-password", requestWardenPasswordReset);

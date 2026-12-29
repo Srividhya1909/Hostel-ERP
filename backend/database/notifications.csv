@@ -1,91 +1,110 @@
 id,type,title,text,time,read,roll,audience
-295,warning,Early Return Notification,"Student: zara
-Roll Number: 24AI010
-Room Number: B201
-Leave ID: 13
-Current Approved Return Date: 30-12-2026
-Requested Early Return Date: 29-12-2026
-Expected Arrival Time: 14:33
-Additional Information: Not provided",2026-12-28T09:03:55.824Z,false,24AI010,warden
-294,info,Student Exited Hostel,"zara (24AI010, Room B201) has exited the hostel. Leave · Out: 14:33 · Expected Return: 30-12-2026",2026-12-28T09:03:07.335Z,true,24AI010,warden
-293,info,Student Exited Hostel,zara has exited the hostel. Out Time: 14:33 · Leave · Expected Return: 30-12-2026,2026-12-28T09:03:07.324Z,true,24AI010,student
-NaN,success,Leave Approved,Your Leave Request has been approved by the Warden. Token: LEV-261228-492,2026-12-28T09:02:36.953Z,true,24AI010,student
-NaN,info,Leave Submitted,Your leave request has been submitted and is awaiting warden approval.,2026-12-28T09:02:08.662Z,false,24AI010,student
-NaN,info,New Leave Application,"Application ID: 13
-Student Name: zara
-Roll Number: 24AI010
-Department: BBA
-Year: 2nd Year
-Room Number: B201
-Leave Start Date: 28/12/2026
-Leave End Date: 30/12/2026
-Number of Leave Days: 3
-Reason for Leave: Going to temple
-Application Submission Date and Time: 28/12/2026, 2:32:08 pm",2026-12-28T09:02:08.649Z,false,24AI010,warden
-292,success,Student Returned to Hostel,"zara (24AI010, Room B201) has returned. In: 02:25 pm · Out was: 14:22",2026-12-28T08:55:44.651Z,false,24AI010,warden
-291,success,Student Returned to Hostel,"zara has returned to the hostel. In Time: 02:25 pm · Outpass · Out Time: 14:22
-Outpass ID: 39
-Movement ID: 23",2026-12-28T08:55:44.634Z,false,24AI010,student
-290,warning,Late Outpass Return — Returned,"Student Name: zara
-Roll Number: 24AI010
+300,alert,Student Did Not Exit Alert,"Student did not exit college at the approved time.
+Student Name: maya
+Roll Number: 24AI013
+Request Type: Outpass
+Approved Out Time/Date: 28/12/2026, 10:50:00 am
+Approved Expected Return Time: 28/12/2026, 10:51:00 am
+Outpass ID: 41
+Outpass Details: SHOP",2026-12-28T05:21:05.137Z,false,24AI013,warden
+299,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261228-714,2026-12-28T05:19:53.201Z,true,24AI013,student
+298,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-28T05:19:42.332Z,true,24AI013,student
+297,info,New Outpass Application,"Application ID: 41
+Student Name: maya
+Roll Number: 24AI013
+Department: BCA
+Year: 3rd Year
+Room Number: B104
+Outpass Date: 28/12/2026
+Expected Departure Time: 10:50 AM
+Expected Return Date and Time: 28/12/2026 10:51 AM
+Reason for Outpass: SHOP
+Application Submission Date and Time: 28/12/2026, 10:49:42 am",2026-12-28T05:19:42.321Z,false,24AI013,warden
+296,success,Student Returned to Hostel,"maya (24AI013, Room B104) has returned. In: 10:48 am · Out was: 10:45",2026-12-28T05:18:00.547Z,false,24AI013,warden
+295,success,Student Returned to Hostel,"maya has returned to the hostel. In Time: 10:48 am · Outpass · Out Time: 10:45
+Outpass ID: 40
+Movement ID: 23",2026-12-28T05:18:00.535Z,false,24AI013,student
+294,warning,Late Outpass Return — Returned,"Student Name: maya
+Roll Number: 24AI013
 Gender: Female
 Hostel: Girls Hostel
-Room Number: B201
-Approved Expected Return Time: 28/12/2026, 2:25:00 pm
-Actual Return Time: 28/12/2026, 2:25:44 pm
-Total Delay Duration: 1 minute(s)
+Room Number: B104
+Approved Expected Return Time: 28/12/2026, 10:47:00 am
+Actual Return Time: 28/12/2026, 10:48:00 am
+Total Delay Duration: 2 minute(s)
 Current Status: Late Outpass Return - Returned
-Outpass ID: 39
-Movement ID: 23",2026-12-28T08:55:44.600Z,false,WRD104,warden
-289,warning,Late Outpass Return — Returned,"Student Name: zara
-Roll Number: 24AI010
+Outpass ID: 40
+Movement ID: 23",2026-12-28T05:18:00.509Z,false,WRD104,warden
+293,warning,Late Outpass Return — Returned,"Student Name: maya
+Roll Number: 24AI013
 Gender: Female
 Hostel: Girls Hostel
-Room Number: B201
-Approved Expected Return Time: 28/12/2026, 2:25:00 pm
-Actual Return Time: 28/12/2026, 2:25:44 pm
-Total Delay Duration: 1 minute(s)
+Room Number: B104
+Approved Expected Return Time: 28/12/2026, 10:47:00 am
+Actual Return Time: 28/12/2026, 10:48:00 am
+Total Delay Duration: 2 minute(s)
 Current Status: Late Outpass Return - Returned
-Outpass ID: 39
-Movement ID: 23",2026-12-28T08:55:44.600Z,true,WRD103,warden
-288,alert,Student Late Return Alert,"The student returned to the hostel after the approved expected return time.
-Student Name: zara
-Roll Number: 24AI010
+Outpass ID: 40
+Movement ID: 23",2026-12-28T05:18:00.509Z,true,WRD103,warden
+292,alert,Student Late Return Alert,"The student returned to the hostel after the approved expected return time.
+Student Name: maya
+Roll Number: 24AI013
 Gender: Female
-Department: BBA
-Year: 2nd Year
+Department: BCA
+Year: 3rd Year
 Hostel: Girls Hostel
-Room Number: B201
-Contact Number: 9876543210
-Approved Expected Return Time: 28/12/2026, 2:25:00 pm
-Outpass ID: 39
+Room Number: B104
+Contact Number: 3312424556
+Approved Expected Return Time: 28/12/2026, 10:47:00 am
+Outpass ID: 40
 Outpass Details: shop
 Movement ID: 23
 Late-return status: Returned Late
-Actual Return Time: 28/12/2026, 2:25:44 pm
-Final Delay Duration: 1 minute(s)",2026-12-28T08:55:03.280Z,true,24AI010,warden
-287,info,Student Exited Hostel,"Student Name: zara
-Roll Number: 24AI010
+Actual Return Time: 28/12/2026, 10:48:00 am
+Final Delay Duration: 2 minute(s)",2026-12-28T05:17:04.989Z,true,24AI013,warden
+291,info,Student Exited Hostel,"Student Name: maya
+Roll Number: 24AI013
 Gender: Female
 Hostel: Girls Hostel
-Room Number: B201
-Actual Exit Time: 28/12/2026, 2:22:34 pm
-Outpass ID: 39
-Movement ID: 23",2026-12-28T08:52:34.510Z,false,WRD104,warden
-286,info,Student Exited Hostel,"Student Name: zara
-Roll Number: 24AI010
+Room Number: B104
+Actual Exit Time: 28/12/2026, 10:45:43 am
+Outpass ID: 40
+Movement ID: 23",2026-12-28T05:15:43.339Z,false,WRD104,warden
+290,info,Student Exited Hostel,"Student Name: maya
+Roll Number: 24AI013
 Gender: Female
 Hostel: Girls Hostel
-Room Number: B201
-Actual Exit Time: 28/12/2026, 2:22:34 pm
+Room Number: B104
+Actual Exit Time: 28/12/2026, 10:45:43 am
+Outpass ID: 40
+Movement ID: 23",2026-12-28T05:15:43.339Z,true,WRD103,warden
+289,info,Student Exited Hostel,"You have exited the hostel. Actual Exit Time: 28/12/2026, 10:45:43 am
+Outpass · Expected Return: 10:47
+Outpass ID: 40
+Movement ID: 23",2026-12-28T05:15:43.339Z,false,24AI013,student
+288,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261228-990,2026-12-28T05:14:52.800Z,true,24AI013,student
+287,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-28T05:14:35.852Z,true,24AI013,student
+286,info,New Outpass Application,"Application ID: 40
+Student Name: maya
+Roll Number: 24AI013
+Department: BCA
+Year: 3rd Year
+Room Number: B104
+Outpass Date: 28/12/2026
+Expected Departure Time: 10:46 AM
+Expected Return Date and Time: 28/12/2026 10:47 AM
+Reason for Outpass: shop
+Application Submission Date and Time: 28/12/2026, 10:44:35 am",2026-12-28T05:14:35.839Z,false,24AI013,warden
+285,alert,Student Did Not Exit Alert,"Student did not exit college at the approved time.
+Student Name: zara
+Roll Number: 24AI010
+Request Type: Outpass
+Approved Out Time/Date: 28/12/2026, 10:02:00 am
+Approved Expected Return Time: 28/12/2026, 10:03:00 am
 Outpass ID: 39
-Movement ID: 23",2026-12-28T08:52:34.510Z,true,WRD103,warden
-285,info,Student Exited Hostel,"You have exited the hostel. Actual Exit Time: 28/12/2026, 2:22:34 pm
-Outpass · Expected Return: 14:25
-Outpass ID: 39
-Movement ID: 23",2026-12-28T08:52:34.510Z,false,24AI010,student
-284,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261228-277,2026-12-28T08:50:33.888Z,true,24AI010,student
-283,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-28T08:49:49.260Z,true,24AI010,student
+Outpass Details: sship",2026-12-28T04:33:09.724Z,false,24AI010,warden
+284,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261228-731,2026-12-28T04:31:49.296Z,false,24AI010,student
+283,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-28T04:31:15.904Z,false,24AI010,student
 282,info,New Outpass Application,"Application ID: 39
 Student Name: zara
 Roll Number: 24AI010
@@ -93,21 +112,21 @@ Department: BBA
 Year: 2nd Year
 Room Number: B201
 Outpass Date: 28/12/2026
-Expected Departure Time: 02:22 PM
-Expected Return Date and Time: 28/12/2026 02:25 PM
-Reason for Outpass: shop
-Application Submission Date and Time: 28/12/2026, 2:19:49 pm",2026-12-28T08:49:49.250Z,false,24AI010,warden
+Expected Departure Time: 10:02 AM
+Expected Return Date and Time: 28/12/2026 10:03 AM
+Reason for Outpass: sship
+Application Submission Date and Time: 28/12/2026, 10:01:15 am",2026-12-28T04:31:15.896Z,false,24AI010,warden
 281,alert,Student Late Return Alert,"The student has not returned to the hostel by the approved expected return time.
-Student Name: Radha
+Student Name: zara
 Roll Number: AMJ203
 Gender: Female
-Department: B.Sc Computer Science
+Department: BBA
 Year: 2nd Year
 Hostel: Girls Hostel
 Room Number: B101
-Contact Number: 1234598766
+Contact Number: 9876543210
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
-Current Overdue Duration: 47 hour(s) 18 minute(s)
+Current Overdue Duration: 23 hour(s) 55 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
@@ -292,7 +311,7 @@ Hostel: Not available
 Room Number: A104
 Contact Number: Not available
 Approved Expected Return Time: 19/9/2026, 12:00:00 am
-Current Overdue Duration: 2434 hour(s) 43 minute(s)
+Current Overdue Duration: 2411 hour(s) 20 minute(s)
 Late-return status: Not Yet Returned
 Leave ID: 8
 Leave Details: Family function

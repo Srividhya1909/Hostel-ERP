@@ -92,8 +92,9 @@
           <td><span class="badge ${w.status === "Inactive" ? "badge-rejected" : "badge-approved"}"><i></i>${w.status || "Active"}</span></td>
           <td>
             <div class="wd-actions">
-              <button class="btn btn-outline" onclick="viewWarden('${w.employeeId}')"><i class="fa-solid fa-eye"></i> View</button>
-              <button class="btn ${w.status === "Inactive" ? "btn-success" : "btn-danger"}" onclick="toggleWardenStatus('${w.employeeId}')">
+<button class="btn btn-primary" onclick="viewWarden('${w.employeeId}')">
+    <i class="fa-solid fa-eye"></i> View
+</button>              <button class="btn ${w.status === "Inactive" ? "btn-success" : "btn-danger"}" onclick="toggleWardenStatus('${w.employeeId}')">
                 <i class="fa-solid ${w.status === "Inactive" ? "fa-toggle-on" : "fa-toggle-off"}"></i> ${w.status === "Inactive" ? "Activate" : "Deactivate"}
               </button>
             </div>

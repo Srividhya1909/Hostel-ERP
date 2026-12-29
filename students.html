@@ -161,8 +161,10 @@ async function loadDepartments() {
         <td>${s.phone}</td>
         <td>
           <div class="action-cell">
-            <button class="btn btn-ghost icon-only" title="View profile" onclick="location.href='student-profile.html?roll=${encodeURIComponent(s.roll)}&admissionNo=${encodeURIComponent(s.admissionNo)}'"><i class="fa-solid fa-eye"></i></button>
-          </div>
+<button class="btn btn-primary" title="View profile" onclick="location.href='student-profile.html?roll=${encodeURIComponent(s.roll)}&admissionNo=${encodeURIComponent(s.admissionNo)}'">
+    <i class="fa-solid fa-eye"></i> View
+</button>          
+</div>
         </td>
       </tr>`).join("");
 
