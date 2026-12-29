@@ -153,6 +153,7 @@
 
   <script src="students.js"></script>
   <script src="registrations.js"></script>
+  <script src="js/file-viewer.js"></script>
   <script src="rooms.js"></script>
   <script src="warden_dashboard.js"></script>
   <script>
@@ -224,7 +225,7 @@
         bodyHtml: `
         <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:16px; padding-bottom:14px; border-bottom:1px dashed rgba(11,61,145,0.14);">
           <div style="width:78px;height:96px;border-radius:10px;overflow:hidden;background:var(--grey-bg);display:flex;align-items:center;justify-content:center;flex:none;border:1px solid rgba(11,61,145,0.10);">
-            ${r.passportPhoto ? `<img src="${String(r.passportPhoto).startsWith("/") ? r.passportPhoto : `${REG_API_BASE}/uploads/students/${encodeURIComponent(String(r.passportPhoto).split("/").pop())}`}" alt="Student Photo" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">` : ""}
+            ${r.passportPhoto ? `<img src="${String(r.passportPhoto).startsWith("/") ? r.passportPhoto : `${REG_API_BASE}/uploads/students/${encodeURIComponent(String(r.passportPhoto).split("/").pop())}`}" alt="Student Photo" id="vdPhoto" title="Click to view"style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">` : ""}
             <span style="display:${r.passportPhoto ? "none" : "flex"};align-items:center;justify-content:center;width:100%;height:100%;font-size:24px;color:var(--grey-light);"><i class="fa-solid fa-user"></i></span>
           </div>
           <div style="flex:1;">
@@ -243,6 +244,7 @@
           <div class="d-item"><span>Parent Contact</span><p>${r.parentPhone}</p></div>
           <div class="d-item"><span>Email</span><p>${r.email}</p></div>
           <div class="d-item"><span>Room Number</span><p id="vdRoomNumber">${r.room || "Not Allocated"}</p></div>
+          <div class="d-item"><span>ID Proof</span><p>${r.idProof ? `<button type="button" class="btn btn-primary" id="vdProofBtn">View Proof</button>` : "Not Uploaded"}</p></div>
           <div class="d-item" style="grid-column:1/-1;"><span>Address</span><p>${r.address}</p></div>
           <div class="d-item"><span>Registration Status</span><p>${r.status}</p></div>
           ${r.status === "Rejected" ? `<div class="d-item"><span>Rejection Reason</span><p>${r.rejectionReason}</p></div>` : ""}
@@ -290,7 +292,18 @@
           ? `<button class="btn btn-ghost" onclick="closeDetailsModal()">Cancel</button><button class="btn btn-primary" id="vdAllocateBtn" disabled><i class="fa-solid fa-door-closed"></i> Allocate Room &amp; Approve</button>`
           : `<button class="btn btn-primary" onclick="closeDetailsModal()">Close</button>`
       });
+document.getElementById("vdPhoto")?.addEventListener("click", e => {
+  openFileViewer(e.target.src, false, "Student photo");
+});
 
+document.getElementById("vdProofBtn")?.addEventListener("click", () => {
+  const file = String(r.idProof).split("/").pop();
+  openFileViewer(
+    `${REG_API_BASE}/uploads/students/${encodeURIComponent(file)}`,
+    file.toLowerCase().endsWith(".pdf"),
+    "ID proof"
+  );
+});
       if (!needsAllocation) return;
 
       const blockSel = document.getElementById("vdBlock");

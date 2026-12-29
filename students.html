@@ -88,9 +88,19 @@
       /* Only show students who are registered AND approved by the warden */
       return getStudents().filter(s => String(s.status).toLowerCase() === "approved");
     }
+let departments = [];
 
+async function loadDepartments() {
+  try {
+    const res = await fetch(`${STU_API_BASE}/api/students/departments`);
+    const data = await res.json();
+    departments = (data.departments || []).map(d => d.department_name);
+  } catch (error) {
+    console.error("Could not load departments:", error);
+  }
+}
     function populateDeptFilter() {
-      const depts = [...new Set(getApprovedStudents().map(s => s.dept))].filter(Boolean).sort();
+      const depts = [...departments].sort();
       const current = deptFilter.value;
       deptFilter.innerHTML = '<option value="">All Departments</option>';
       depts.forEach(d => {
@@ -168,7 +178,7 @@
     });
 
     /* Load students from backend first, then render */
-    fetchStudentsFromBackend().then(() => render());
+    Promise.all([fetchStudentsFromBackend(), loadDepartments()]).then(() => render());
   </script>
 </body>
 
