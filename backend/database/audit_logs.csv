@@ -1,4 +1,14 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1798529774421,admin,LOGIN,admin,admin,Admin login,2026-12-29T07:36:14.421Z
+AUD-1798447082468,admin,ACTIVATE,wardens,WRD101,Account changed to Active,2026-12-28T08:38:02.468Z
+AUD-1798445917610,admin,APPROVE_WARDEN,wardens,WRD003,Warden registration approved,2026-12-28T08:18:37.610Z
+AUD-1798445579631,admin,DEACTIVATE,wardens,WRD101,Account changed to Inactive,2026-12-28T08:12:59.631Z
+AUD-1798444285588,admin,DELETE,rooms,A102,Room deleted; 3 student allocations moved to Room Not Allocated,2026-12-28T07:51:25.588Z
+AUD-1798441082180,admin,DELETE,rooms,B101,Room deleted; 2 student allocations moved to Room Not Allocated,2026-12-28T06:58:02.180Z
+AUD-1798440759003,admin,CREATE,departments,B com cs,"{""department_name"":""B com cs"",""status"":""Active""}",2026-12-28T06:52:39.003Z
+AUD-1798440546419,admin,LOGIN,admin,admin,Admin login,2026-12-28T06:49:06.419Z
+AUD-1798379292922,admin,UPDATE,departments,Msc mathematics,"{""department_name"":""Msc mathematics"",""status"":""Active""}",2026-12-27T13:48:12.922Z
+AUD-1798379246878,admin,LOGIN,admin,admin,Admin login,2026-12-27T13:47:26.878Z
 AUD-1798305945845,admin,LOGIN,admin,admin,Admin login,2026-12-26T17:25:45.845Z
 AUD-1798305885853,admin,LOGIN,admin,admin,Admin login,2026-12-26T17:24:45.853Z
 AUD-1798305813181,admin,LOGIN,admin,admin,Admin login,2026-12-26T17:23:33.181Z

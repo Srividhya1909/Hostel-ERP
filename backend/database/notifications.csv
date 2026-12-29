@@ -1,15 +1,143 @@
 id,type,title,text,time,read,roll,audience
-281,alert,Student Late Return Alert,"The student has not returned to the hostel by the approved expected return time.
+302,alert,Student Late Return Alert,"The student has not returned to the hostel by the approved expected return time.
+Student Name: Ram
+Roll Number: AMJ204
+Gender: Male
+Department: MSc Computer Science
+Year: 2nd Year
+Hostel: Boys Hostel
+Room Number: A105
+Contact Number: 6789543210
+Approved Expected Return Time: 28/12/2026, 2:12:00 pm
+Current Overdue Duration: 25 hour(s) 31 minute(s)
+Late-return status: Not Yet Returned
+Outpass ID: 40
+Outpass Details: fever
+Movement ID: 24",2026-12-28T08:42:07.389Z,true,AMJ204,warden
+301,info,Student Exited Hostel,"Student Name: Ram
+Roll Number: AMJ204
+Gender: Male
+Hostel: Boys Hostel
+Room Number: A105
+Actual Exit Time: 28/12/2026, 2:10:02 pm
+Outpass ID: 40
+Movement ID: 24",2026-12-28T08:40:02.067Z,false,WRD102,warden
+300,info,Student Exited Hostel,"Student Name: Ram
+Roll Number: AMJ204
+Gender: Male
+Hostel: Boys Hostel
+Room Number: A105
+Actual Exit Time: 28/12/2026, 2:10:02 pm
+Outpass ID: 40
+Movement ID: 24",2026-12-28T08:40:02.067Z,true,WRD101,warden
+299,info,Student Exited Hostel,"You have exited the hostel. Actual Exit Time: 28/12/2026, 2:10:02 pm
+Outpass · Expected Return: 14:12
+Outpass ID: 40
+Movement ID: 24",2026-12-28T08:40:02.067Z,false,AMJ204,student
+298,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261228-126,2026-12-28T08:39:20.075Z,true,AMJ204,student
+297,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-28T08:39:02.075Z,true,AMJ204,student
+296,info,New Outpass Application,"Application ID: 40
+Student Name: Ram
+Roll Number: AMJ204
+Department: MSc Computer Science
+Year: 2nd Year
+Room Number: A105
+Outpass Date: 28/12/2026
+Expected Departure Time: 02:10 PM
+Expected Return Date and Time: 28/12/2026 02:12 PM
+Reason for Outpass: fever
+Application Submission Date and Time: 28/12/2026, 2:09:02 pm",2026-12-28T08:39:02.065Z,false,AMJ204,warden
+295,warning,New Warden Inspection Grievance,Arun K (WRD101) reported Washbasin in Room A110. Issue: Plumbing.,2026-12-28T07:58:52.152Z,false,,admin
+NOT-1798442706104-E4D24F62,grievance,Grievance Resolved,Your grievance has been marked as Resolved by the Admin. Grievance ID: WGR-1798442651387-0D590A46. Grievance title: Plumbing - Flush.,2026-12-28T07:25:06.104Z,false,WRD104,warden
+294,warning,New Warden Inspection Grievance,Laksmi R (WRD104) reported Flush in Room B202. Issue: Plumbing.,2026-12-28T07:24:11.401Z,false,,admin
+NOT-1798442584792-04B710D3,grievance,Grievance In Progress,Your grievance has been reviewed by the Admin and is now In Progress. Grievance ID: WGR-1798442554825-91E44D0C. Grievance title: Electricity - Bulb.,2026-12-28T07:23:04.792Z,false,WRD104,warden
+293,warning,New Warden Inspection Grievance,Laksmi R (WRD104) reported Bulb in Room B201. Issue: Electricity.,2026-12-28T07:22:34.835Z,false,,admin
+292,success,Student Returned to Hostel,"Radha (AMJ203, Room B101) has returned. In: 07:12 pm · Out was: 19:08",2026-12-27T13:42:22.412Z,false,AMJ203,warden
+291,success,Student Returned to Hostel,"Radha has returned to the hostel. In Time: 07:12 pm · Outpass · Out Time: 19:08
+Outpass ID: 39
+Movement ID: 23",2026-12-27T13:42:22.402Z,false,AMJ203,student
+290,warning,Late Outpass Return — Returned,"Student Name: Radha
+Roll Number: AMJ203
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B101
+Approved Expected Return Time: 27/12/2026, 7:10:00 pm
+Actual Return Time: 27/12/2026, 7:12:22 pm
+Total Delay Duration: 3 minute(s)
+Current Status: Late Outpass Return - Returned
+Outpass ID: 39
+Movement ID: 23",2026-12-27T13:42:22.380Z,true,WRD104,warden
+289,warning,Late Outpass Return — Returned,"Student Name: Radha
+Roll Number: AMJ203
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B101
+Approved Expected Return Time: 27/12/2026, 7:10:00 pm
+Actual Return Time: 27/12/2026, 7:12:22 pm
+Total Delay Duration: 3 minute(s)
+Current Status: Late Outpass Return - Returned
+Outpass ID: 39
+Movement ID: 23",2026-12-27T13:42:22.380Z,false,WRD103,warden
+288,alert,Student Late Return Alert,"The student returned to the hostel after the approved expected return time.
 Student Name: Radha
 Roll Number: AMJ203
 Gender: Female
-Department: B.Sc Computer Science
+Department: B.Com General
 Year: 2nd Year
 Hostel: Girls Hostel
 Room Number: B101
-Contact Number: 1234598766
+Contact Number: 1234567890
+Approved Expected Return Time: 27/12/2026, 7:10:00 pm
+Outpass ID: 39
+Outpass Details: sick
+Movement ID: 23
+Late-return status: Returned Late
+Actual Return Time: 27/12/2026, 7:12:22 pm
+Final Delay Duration: 3 minute(s)",2026-12-27T13:40:06.980Z,true,AMJ203,warden
+287,info,Student Exited Hostel,"Student Name: Radha
+Roll Number: AMJ203
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B101
+Actual Exit Time: 27/12/2026, 7:08:42 pm
+Outpass ID: 39
+Movement ID: 23",2026-12-27T13:38:42.423Z,true,WRD104,warden
+286,info,Student Exited Hostel,"Student Name: Radha
+Roll Number: AMJ203
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B101
+Actual Exit Time: 27/12/2026, 7:08:42 pm
+Outpass ID: 39
+Movement ID: 23",2026-12-27T13:38:42.423Z,false,WRD103,warden
+285,info,Student Exited Hostel,"You have exited the hostel. Actual Exit Time: 27/12/2026, 7:08:42 pm
+Outpass · Expected Return: 19:10
+Outpass ID: 39
+Movement ID: 23",2026-12-27T13:38:42.423Z,false,AMJ203,student
+284,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261227-232,2026-12-27T13:37:59.568Z,true,AMJ203,student
+283,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-27T13:37:25.130Z,true,AMJ203,student
+282,info,New Outpass Application,"Application ID: 39
+Student Name: Radha
+Roll Number: AMJ203
+Department: B.Com General
+Year: 2nd Year
+Room Number: B101
+Outpass Date: 27/12/2026
+Expected Departure Time: 07:08 PM
+Expected Return Date and Time: 27/12/2026 07:10 PM
+Reason for Outpass: sick
+Application Submission Date and Time: 27/12/2026, 7:07:25 pm",2026-12-27T13:37:25.120Z,false,AMJ203,warden
+281,alert,Student Late Return Alert,"The student has not returned to the hostel by the approved expected return time.
+Student Name: zara
+Roll Number: AMJ203
+Gender: Female
+Department: BBA
+Year: 2nd Year
+Hostel: Girls Hostel
+Room Number: B101
+Contact Number: 9876543210
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
-Current Overdue Duration: 2 hour(s) 4 minute(s)
+Current Overdue Duration: 52 hour(s) 18 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
@@ -194,7 +322,7 @@ Hostel: Not available
 Room Number: A104
 Contact Number: Not available
 Approved Expected Return Time: 19/9/2026, 12:00:00 am
-Current Overdue Duration: 2389 hour(s) 29 minute(s)
+Current Overdue Duration: 2439 hour(s) 43 minute(s)
 Late-return status: Not Yet Returned
 Leave ID: 8
 Leave Details: Family function
@@ -216,8 +344,8 @@ Expected Departure Time: 11:25 PM
 Expected Return Date and Time: 22/12/2026 11:30 PM
 Reason for Outpass: Shop
 Application Submission Date and Time: 22/12/2026, 11:23:49 pm",2026-12-22T17:53:49.203Z,false,24AI010,warden
-245,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261222-548,2026-12-22T01:12:40.359Z,false,AMJ203,student
-244,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-22T01:11:40.114Z,false,AMJ203,student
+245,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261222-548,2026-12-22T01:12:40.359Z,true,AMJ203,student
+244,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-22T01:11:40.114Z,true,AMJ203,student
 243,info,New Outpass Request Received,Radha (AMJ203) requested outpass until 06:43. Purpose: movie,2026-12-22T01:11:40.106Z,false,AMJ203,warden
 242,success,Student Returned to Hostel,"jeno (AMJ201, Room B101) has returned. In: 07:46 pm · Out was: 19:46",2026-12-21T14:16:37.801Z,false,AMJ201,warden
 241,success,Student Returned to Hostel,jeno has returned to the hostel. In Time: 07:46 pm · Outpass · Out Time: 19:46,2026-12-21T14:16:37.792Z,true,AMJ201,student
@@ -444,3 +572,7 @@ NOT-1797047063164-2BC6D63A,grievance,New Student Grievance,jeno (AMJ201) submitt
 NOT-1797047117551-FE27B68F,grievance,Grievance Status Updated,Your grievance GRV-1797047063145-8613B801 is now In Progress.,2026-12-12T03:45:17.551Z,true,AMJ201,student
 NOT-1797047140547-D3B6594F,grievance,Grievance Status Updated,Your grievance GRV-1797047063145-8613B801 is now Resolved.,2026-12-12T03:45:40.547Z,true,AMJ201,student
 NOT-1797052793246-CD25F31D,grievance,New Student Grievance,jeno (AMJ201) submitted a grievance.,2026-12-12T05:19:53.246Z,true,,warden
+NOT-1798442831945-8E0AE646,grievance,New Student Grievance,Radha (AMJ203) submitted a grievance.,2026-12-28T07:27:11.945Z,true,,warden
+NOT-1798442895063-07E93C46,grievance,Grievance Status Updated,Your grievance GRV-1798442831934-B79C69D8 is now In Progress.,2026-12-28T07:28:15.063Z,true,AMJ203,student
+NOT-1798444800504-9CC6095B,grievance,New Student Grievance,Ram (AMJ204) submitted a grievance.,2026-12-28T08:00:00.504Z,true,,warden
+NOT-1798444846668-CD09864E,grievance,Grievance Status Updated,Your grievance GRV-1798444800490-54B40941 is now In Progress.,2026-12-28T08:00:46.668Z,true,AMJ204,student

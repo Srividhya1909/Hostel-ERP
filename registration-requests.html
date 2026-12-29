@@ -258,7 +258,7 @@
               <label>Step 1 · Block</label>
               <select id="vdBlock">
                 <option value="">Select Block</option>
-                ${getHostelBlocks().map(b => `<option value="${b}">Block ${b}</option>`).join("")}
+                  ${getHostelBlocks().map(b => `<option value="${b}">${getHostelBlockName(b)}</option>`).join("")}            
               </select>
             </div>
             <div class="form-row">
@@ -362,8 +362,7 @@
           showToast(
             "success",
             "Room Allocated Successfully",
-            `${r.name} assigned to Block ${blockSel.value}, Room ${roomSel.value}, Bed ${bedSel.value}.`
-          );
+           `${r.name} assigned to ${getHostelBlockName(blockSel.value)}, Room ${roomSel.value}, Bed ${bedSel.value}.`          );
 
           await fetchRegistrationsFromBackend();
 
@@ -428,8 +427,7 @@
               <label>Step 1 · Block</label>
               <select id="stepBlock">
                 <option value="">Select Block</option>
-                ${getHostelBlocks().map(b => `<option value="${b}">Block ${b}</option>`).join("")}
-              </select>
+${getHostelBlocks().map(b => `<option value="${b}">${getHostelBlockName(b)}</option>`).join("")}              </select>
             </div>
             <div class="form-row">
               <label>Step 2 · Floor</label>
@@ -531,8 +529,7 @@
           showToast(
             "success",
             "Room Allocated Successfully",
-            `${r.name} assigned to Block ${blockSel.value}, Room ${roomSel.value}, Bed ${bedSel.value}.`
-          );
+`${r.name} assigned to ${getHostelBlockName(blockSel.value)}, Room ${roomSel.value}, Bed ${bedSel.value}.`          );
 
           await fetchRegistrationsFromBackend();
 

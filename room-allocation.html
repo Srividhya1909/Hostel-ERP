@@ -693,8 +693,7 @@
           return;
         }
         overlay.classList.remove("open");
-        showToast("success", "Room Allocated Successfully", `${reg.name} has been allocated Block ${result.reg ? result.reg.block : aBlock.value}, Room ${aRoom.value}, Bed ${aBed.value}.`);
-        render();
+showToast("success", "Room Allocated Successfully", `${reg.name} has been allocated ${getHostelBlockName(result.reg ? result.reg.block : aBlock.value)}, Room ${aRoom.value}, Bed ${aBed.value}.`);        render();
         refreshAllocBadge();
         refreshNotifBadges();
       });
@@ -748,8 +747,7 @@ function searchStudentForAction() {
 
             <p><strong>Student ID:</strong> ${escapeStudentActionHTML(student.roll || student.admissionNo || "—")}</p>
             <p><strong>Department:</strong> ${escapeStudentActionHTML(student.dept || "—")}</p>
-            <p><strong>Block:</strong> ${escapeStudentActionHTML(student.room && student.room !== "Not Allocated" ? student.block || student.room[0] : "—")}</p>
-            <p><strong>Room Number:</strong> ${escapeStudentActionHTML(student.room || "Not Allocated")}</p>
+<p><strong>Block:</strong> ${escapeStudentActionHTML(student.room && student.room !== "Not Allocated" ? getHostelBlockName(student.block || student.room[0]) : "—")}</p>            <p><strong>Room Number:</strong> ${escapeStudentActionHTML(student.room || "Not Allocated")}</p>
             <p><strong>Status:</strong> ${escapeStudentActionHTML(student.status || "—")}</p>
 
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
@@ -866,8 +864,8 @@ async function prepareStudentAction(index) {
     }
 
     const roomDetails = student.room && student.room !== "Not Allocated"
-        ? `\nPrevious block: ${student.block || student.room[0]}\nPrevious room: ${student.room}`
-        : "\nNo room allocation is currently assigned.";
+    ? `\nPrevious block: ${getHostelBlockName(student.block || student.room[0])}\nPrevious room: ${student.room}`
+    : "\nNo room allocation is currently assigned.";;
     if (!confirm(`Permanently vacate ${student.name} (${studentId})?${roomDetails}\nReason: ${reason}\n\nThis cannot be undone.`)) return;
 
     try {

@@ -18,3 +18,8 @@ WGR-1797698003676-DB6FB4D5,room,Room A108 - Mop,A108,A,1,Mop,Cleaning,not cleani
 WGR-1797701516923-D155F630,room,Room A101 - Wi-Fi Router,A101,A,1,Wi-Fi Router,Internet,internet is slow,High,2026-12-19,Karthik Raj,WRD103,2026-12-19T17:31:56.930Z,Resolved
 WGR-1797703050778-D4147BFE,room,Room A103 - Bulb,A103,A,1,Bulb,Electricity,bulb need,Low,2026-12-19,CHITRA,WRD067,2026-12-19T17:57:30.780Z,Resolved
 WGR-1797933732078-35937E74,room,Room A101 - Fan,A101,A,1,Fan,Electricity,not working,Low,2026-12-22,Arun Kumar,WRD101,2026-12-22T10:02:12.078Z,Pending
+WGR-1798442554825-91E44D0C,room,Room B201 - Bulb,B201,2,2,Bulb,Electricity,bulb priya not working,High,2026-12-28,Laksmi R,WRD104,2026-12-28T07:22:34.825Z,In Progress
+WGR-1798442651387-0D590A46,room,Room B202 - Flush,B202,2,2,Flush,Plumbing,flush,Medium,2026-12-28,Laksmi R,WRD104,2026-12-28T07:24:11.388Z,Resolved
+GRV-1798442831934-B79C69D8,common_area,"Block B, Floor 1 - Washing Area",,,,Washing Area,Maintenance,area is not clean,High,,Radha,AMJ203,2026-12-28T07:27:11.934Z,In Progress
+WGR-1798444732146-94B812BF,room,Room A110 - Washbasin,A110,1,1,Washbasin,Plumbing,broken,Medium,2026-12-28,Arun K,WRD101,2026-12-28T07:58:52.147Z,Pending
+GRV-1798444800490-54B40941,room,Room A105 - Electrical Socket,A105,,,Electrical Socket,Electrical,not working,Low,,Ram,AMJ204,2026-12-28T08:00:00.490Z,In Progress
