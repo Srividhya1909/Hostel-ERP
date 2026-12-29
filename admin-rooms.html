@@ -76,8 +76,7 @@
 
     function renderBlockTabs() {
       document.getElementById("blockTabs").innerHTML = HOSTEL_BLOCKS.map(b =>
-        `<button class="block-tab ${b === activeBlock ? "active" : ""}" data-block="${b}">Block ${b}</button>`).join("");
-      document.querySelectorAll(".block-tab").forEach(tab => {
+`<button class="block-tab ${b === activeBlock ? "active" : ""}" data-block="${b}">${getHostelBlockName(b)}</button>`      document.querySelectorAll(".block-tab").forEach(tab => {
         tab.addEventListener("click", () => { activeBlock = tab.dataset.block; renderBlockTabs(); renderRooms(); });
       });
     }

@@ -91,8 +91,8 @@
           <div class="panel-title"><span>Student Details</span></div>
           <div class="detail-grid">
             <div class="d-item"><span><i class="fa-solid fa-graduation-cap"></i> Year</span><p>${student.year || '—'}</p></div>
-            <div class="d-item"><span><i class="fa-solid fa-door-closed"></i> Room Number</span><p>${student.room ? `${student.room} (Block ${student.block || student.room[0]})` : 'Not Allocated'}</p></div>
-            <div class="d-item"><span><i class="fa-solid fa-mobile-screen"></i> Student Contact</span><p>${student.phone || '—'}</p></div>
+<div class="d-item"><span><i class="fa-solid fa-door-closed"></i> Room Number</span><p>${student.room ? `${student.room} (${getHostelBlockName(student.block || student.room[0])})` : 'Not Allocated'}</p></div>            
+<div class="d-item"><span><i class="fa-solid fa-mobile-screen"></i> Student Contact</span><p>${student.phone || '—'}</p></div>
             <div class="d-item"><span><i class="fa-solid fa-phone"></i> Parent Contact</span><p>${student.parentPhone || '—'}</p></div>
             <div class="d-item"><span><i class="fa-solid fa-envelope"></i> Email</span><p>${student.email || '—'}</p></div>
             <div class="d-item" style="grid-column: 1 / -1;"><span><i class="fa-solid fa-location-dot"></i> Address</span><p>${student.address || '—'}</p></div>

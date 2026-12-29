@@ -115,8 +115,7 @@
   const floorFilter = document.getElementById("floorFilter");
   const statusFilter = document.getElementById("statusFilter");
 
-  blockFilter.innerHTML += HOSTEL_BLOCKS.map(b => `<option value="${b}">Block ${b}</option>`).join("");
-  floorFilter.innerHTML += HOSTEL_FLOORS.map(f => `<option value="${f}">Floor ${f}</option>`).join("");
+blockFilter.innerHTML += HOSTEL_BLOCKS.map(b => `<option value="${b}">${getHostelBlockName(b)}</option>`).join("");  floorFilter.innerHTML += HOSTEL_FLOORS.map(f => `<option value="${f}">Floor ${f}</option>`).join("");
 
   function refreshStats() {
     const s = getRoomStats();
@@ -168,8 +167,7 @@
         <div class="room-card-head">
           <div>
             <h4>Room ${room.id}</h4>
-            <p>Block ${room.block} · Floor ${room.floor}</p>
-          </div>
+          <p>${getHostelBlockName(room.block)} · Floor ${room.floor}</p>          </div>
           ${roomStatusBadge(room.status)}
         </div>
         <div class="room-progress-wrap">
@@ -239,8 +237,7 @@
     const room = getRoomInfo(roomId);
     const history = getRoomHistory().filter(e => e.oldRoom === roomId || e.newRoom === roomId).slice(0, 8);
     openDetailsModal({
-      title: `Room ${room.id} · Block ${room.block}, Floor ${room.floor}`,
-      bodyHtml: `
+title: `Room ${room.id} · ${getHostelBlockName(room.block)}, Floor ${room.floor}`,      bodyHtml: `
         <div class="detail-grid" style="grid-template-columns:repeat(3,1fr);">
           <div class="d-item"><span>Capacity</span><p>${room.capacity}</p></div>
           <div class="d-item"><span>Occupied</span><p>${room.occupied}</p></div>
@@ -355,8 +352,8 @@
         <div class="modal-body">
           <div class="validation-msg" id="vacateValidation"></div>
           <div class="detail-grid" style="grid-template-columns:repeat(4,1fr); margin-bottom:16px;">
-            <div class="d-item"><span>Block</span><p>${reg.block}</p></div>
-            <div class="d-item"><span>Floor</span><p>${reg.floor}</p></div>
+          <div class="d-item"><span>Block</span><p>${getHostelBlockName(reg.block)}</p></div>           
+           <div class="d-item"><span>Floor</span><p>${reg.floor}</p></div>
             <div class="d-item"><span>Room</span><p>${reg.room}</p></div>
             <div class="d-item"><span>Bed</span><p>${reg.bed}</p></div>
           </div>
@@ -431,8 +428,7 @@
           <span style="display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:0.4px; color:var(--grey-light); font-weight:700; margin-bottom:8px;">Transfer To</span>
           <div class="form-row-2">
             <div class="form-row"><label>Block</label>
-              <select id="tBlock"><option value="">Select Block</option>${HOSTEL_BLOCKS.map(b => `<option value="${b}">Block ${b}</option>`).join("")}</select>
-            </div>
+<select id="tBlock"><option value="">Select Block</option>${HOSTEL_BLOCKS.map(b => `<option value="${b}">${getHostelBlockName(b)}</option>`).join("")}</select>            </div>
             <div class="form-row"><label>Floor</label><select id="tFloor" disabled><option value="">Select Floor</option></select></div>
           </div>
           <div class="form-row-2">
@@ -499,8 +495,7 @@
       const msgBox = document.getElementById("transferValidation");
       if (result.error) { msgBox.textContent = result.error; msgBox.style.display = "block"; return; }
       overlay.classList.remove("open");
-      showToast("success", "Room Transfer Successful", `${reg.name} moved to Block ${result.reg.block}, Room ${result.reg.room}, Bed ${result.reg.bed}.`);
-      render();
+showToast("success", "Room Transfer Successful", `${reg.name} moved to ${getHostelBlockName(result.reg.block)}, Room ${result.reg.room}, Bed ${result.reg.bed}.`);      render();
     });
 
     overlay.classList.add("open");

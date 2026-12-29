@@ -60,6 +60,32 @@ function getHostelBlocks() {
   return sessionStorage.getItem("wardenAuthToken") ? [] : ["A", "B", "C", "D"];
 }
 
+function getHostelBlockName(identifier) {
+  const value = String(identifier || "").trim();
+
+  const block = backendHostelBlocks.find(item =>
+    String(item.identifier) === value ||
+    String(item.name).toLowerCase() === value.toLowerCase()
+  );
+
+  if (block && block.name) {
+    return block.name;
+  }
+
+  const fallbackNames = {
+    "1": "Block A",
+    "2": "Block B",
+    "3": "Block C",
+    "4": "Block D",
+    "A": "Block A",
+    "B": "Block B",
+    "C": "Block C",
+    "D": "Block D"
+  };
+
+  return fallbackNames[value.toUpperCase()] || `Block ${value}`;
+}
+
 function getFloorsForBlock(block) {
   if (backendRoomsList.length > 0) {
     const floors = backendRoomsList

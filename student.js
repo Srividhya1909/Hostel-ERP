@@ -24,7 +24,22 @@ function getStudentPhotoUrl(photo) {
     API_BASE_URL || window.location.origin
   ).href;
 }
+function getHostelBlockName(identifier) {
+  const value = String(identifier || "").trim().toUpperCase();
 
+  const blockNames = {
+    A: "Block A",
+    B: "Block B",
+    C: "Block C",
+    D: "Block D",
+    "1": "Block A",
+    "2": "Block B",
+    "3": "Block C",
+    "4": "Block D"
+  };
+
+  return blockNames[value] || `Block ${value}`;
+}
 if (
   document.getElementById("leaveSubmitBtn") ||
   document.getElementById("outpassSubmitBtn")
@@ -257,8 +272,7 @@ async function initStudentDashboard() {
   const roomBanner = document.getElementById("roomInfoBanner");
   if (roomBanner) {
     if (reg.room) {
-      roomBanner.innerHTML = `<i class="fa-solid fa-bed"></i> Room Allocated — Block <strong>${reg.block || reg.room[0]}</strong>, Room <strong>${reg.room}</strong>`;
-      roomBanner.style.display = "flex";
+roomBanner.innerHTML = `<i class="fa-solid fa-bed"></i> Room Allocated — <strong>${getHostelBlockName(reg.block || reg.room[0])}</strong>, Room <strong>${reg.room}</strong>`;      roomBanner.style.display = "flex";
     } else {
       roomBanner.innerHTML = `<i class="fa-solid fa-clock"></i> Your room allocation is pending. Please check back later or contact the Hostel Office.`;
       roomBanner.style.display = "flex";
@@ -1836,8 +1850,7 @@ async function initStudentProfile() {
     profileParentPhone: reg.parentPhone,
     profileAddress: reg.address,
     profileRoom: reg.room
-      ? `Room ${reg.room} (Block ${reg.block || reg.room[0]})`
-      : "Not Allocated"
+? `Room ${reg.room} (${getHostelBlockName(reg.block || reg.room[0])})`      : "Not Allocated"
   };
 
   Object.keys(fields).forEach((id) => {
