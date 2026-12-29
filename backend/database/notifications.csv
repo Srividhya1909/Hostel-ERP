@@ -1,15 +1,15 @@
 id,type,title,text,time,read,roll,audience
 311,info,Room Updated,Room B106 in Girls Hostel was updated by the Admin. Block: 2. Floor: 1. Capacity: 4. Previous room number: C101.,2026-12-29T07:16:25.095Z,true,WRD103,warden
 312,info,Room Updated,Room B106 in Girls Hostel was updated by the Admin. Block: 2. Floor: 1. Capacity: 4. Previous room number: C101.,2026-12-29T07:16:25.095Z,false,WRD104,warden
-313,info,Room Updated,Room B106 in Girls Hostel was updated by the Admin. Block: 2. Floor: 1. Capacity: 4. Previous room number: C101.,2026-12-29T07:16:25.095Z,false,WRD003,warden
+313,info,Room Updated,Room B106 in Girls Hostel was updated by the Admin. Block: 2. Floor: 1. Capacity: 4. Previous room number: C101.,2026-12-29T07:16:25.095Z,true,WRD003,warden
 308,info,Room Added,Room B104 in Girls Hostel was added by the Admin. Block: 2. Floor: 1. Capacity: 4.,2026-12-29T07:15:33.402Z,true,WRD103,warden
 309,info,Room Added,Room B104 in Girls Hostel was added by the Admin. Block: 2. Floor: 1. Capacity: 4.,2026-12-29T07:15:33.402Z,false,WRD104,warden
-310,info,Room Added,Room B104 in Girls Hostel was added by the Admin. Block: 2. Floor: 1. Capacity: 4.,2026-12-29T07:15:33.402Z,false,WRD003,warden
+310,info,Room Added,Room B104 in Girls Hostel was added by the Admin. Block: 2. Floor: 1. Capacity: 4.,2026-12-29T07:15:33.402Z,true,WRD003,warden
 306,info,Room Added,Room A101 in Boys Hostel was added by the Admin. Block: 1. Floor: 1. Capacity: 4.,2026-12-29T07:14:31.403Z,false,WRD101,warden
 307,info,Room Added,Room A101 in Boys Hostel was added by the Admin. Block: 1. Floor: 1. Capacity: 4.,2026-12-29T07:14:31.403Z,true,WRD102,warden
 303,warning,Room Deleted,Room B104 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-29T07:01:16.277Z,true,WRD103,warden
 304,warning,Room Deleted,Room B104 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-29T07:01:16.277Z,false,WRD104,warden
-305,warning,Room Deleted,Room B104 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-29T07:01:16.277Z,false,WRD003,warden
+305,warning,Room Deleted,Room B104 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-29T07:01:16.277Z,true,WRD003,warden
 301,warning,Room Deleted,Room A101 in Boys Hostel was deleted by the Admin. Students moved to Room Not Allocated: 0.,2026-12-29T07:00:20.185Z,false,WRD101,warden
 302,warning,Room Deleted,Room A101 in Boys Hostel was deleted by the Admin. Students moved to Room Not Allocated: 0.,2026-12-29T07:00:20.185Z,true,WRD102,warden
 300,alert,Student Did Not Exit Alert,"Student did not exit college at the approved time.
@@ -139,7 +139,7 @@ Hostel: Girls Hostel
 Room Number: B101
 Contact Number: 9876543210
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
-Current Overdue Duration: 49 hour(s) 44 minute(s)
+Current Overdue Duration: 50 hour(s) 2 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
@@ -324,7 +324,7 @@ Hostel: Not available
 Room Number: A104
 Contact Number: Not available
 Approved Expected Return Time: 19/9/2026, 12:00:00 am
-Current Overdue Duration: 2437 hour(s) 9 minute(s)
+Current Overdue Duration: 2437 hour(s) 27 minute(s)
 Late-return status: Not Yet Returned
 Leave ID: 8
 Leave Details: Family function

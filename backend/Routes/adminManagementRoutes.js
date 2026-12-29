@@ -8,6 +8,7 @@ const {
   toggleUser,
   saveEntity,
   saveConfig,
+  deleteWarden,
   deleteEntity,
   report,
   authAudit,
@@ -59,6 +60,7 @@ router.get('/grievances', getAdminGrievances);
 router.patch('/grievances/:grievance_id', adminUpdateGrievanceStatus);
 router.post('/audit/auth',authAudit);
 router.patch('/users/:entity/:id/status',toggleUser);
+router.delete('/wardens/:id',deleteWarden);
 router.post('/gatekeepers',createGatekeeper);
 router.put('/gatekeepers/:id',updateGatekeeper);
 router.patch('/gatekeepers/:id/password',changeGatekeeperPassword);

@@ -371,6 +371,10 @@ function renderTable() {
         actions += `<button class="status-btn ${inactive ? 'inactive' : 'active'}"
                       onclick="toggleStatus(${jsId})">${inactive ? 'Activate' : 'Deactivate'}</button>`;
       }
+            if (SECTION === 'wardens') {
+        actions += `<button class="btn-small" onclick="deleteWarden(${jsId})">
+                      <i class="fa-regular fa-trash-can"></i> Delete</button>`;
+      }
     } else if (def.type === 'entity') {
      actions = `<button class="btn-primary" onclick="viewDetails(${jsId})">
              <i class="fa-solid fa-eye"></i> View</button>
@@ -973,19 +977,18 @@ async function setGatekeeperStatus(id, status) {
   } catch (e) { notify('error', 'Could not update status', e.message); }
 }
 
-function deleteGatekeeper(id) {
-  const row = gatekeeperRow(id);
-  if (!row) return;
+function deleteWarden(id) {
   confirmAction({
-    title: 'Delete this gatekeeper permanently?',
-    message: `${row.full_name || id} (${row.gatekeeper_id}) will be removed from the system and can no longer log in. Past gate activity records are kept. To block login but keep the account, use Deactivate instead.`,
+    title: 'Delete this warden permanently?',
+    message: `${id} will be removed and can no longer log in. Use Deactivate if you want to keep the account.`,
     confirmLabel: 'Delete',
     confirmClass: 'btn-danger',
     onConfirm: async () => {
       try {
-        const result = await api(`/api/admin-management/gatekeepers/${encodeURIComponent(row.gatekeeper_id)}`, { method: 'DELETE' });
-        await refreshGatekeepers();
-        notify('success', 'Gatekeeper deleted', result.message || '');
+        const result = await api(`/api/admin-management/wardens/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        await loadManagement();
+        renderTable();
+        notify('success', 'Warden deleted', result.message || '');
       } catch (e) { notify('error', 'Could not delete', e.message); }
     }
   });

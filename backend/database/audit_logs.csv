@@ -1,4 +1,6 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1798530994130,admin,DELETE,wardens,WRD003,Warden Dhanam permanently deleted,2026-12-29T07:56:34.130Z
+AUD-1798530901380,admin,APPROVE_WARDEN,wardens,WRD003,Warden registration approved,2026-12-29T07:55:01.380Z
 AUD-1798528585083,admin,UPDATE,rooms,B106,Room B106 saved with capacity 4,2026-12-29T07:16:25.083Z
 AUD-1798528533382,admin,CREATE,rooms,B104,Room B104 saved with capacity 4,2026-12-29T07:15:33.382Z
 AUD-1798528471388,admin,CREATE,rooms,A101,Room A101 saved with capacity 4,2026-12-29T07:14:31.388Z

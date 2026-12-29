@@ -183,6 +183,26 @@ async function saveEntity(req,res){
     res.json({success:true,item:safe(data)});
   }catch(e){console.error(e);res.status(500).json({success:false,message:'Unable to save data.'});}
 }
+async function deleteWarden(req, res) {
+  try {
+    const id = clean(req.params.id).toLowerCase();
+    let removed;
+    await withLock('wardens', async () => {
+      const rows = await readCSV(FILES.wardens);
+      removed = rows.find(w => clean(w.employee_id).toLowerCase() === id);
+      if (!removed) return;
+      const columns = Object.keys(rows[0]).map(k => ({ id: k, title: k }));
+      await writeCSV(FILES.wardens, columns, rows.filter(w => w !== removed));
+    });
+    if (!removed) return res.status(404).json({ success: false, message: 'Warden not found.' });
+
+    await logAudit(req.admin.admin_id, 'DELETE', 'wardens', removed.employee_id, `Warden ${removed.full_name} permanently deleted`);
+    res.json({ success: true, message: 'Warden account deleted. Past records were kept.' });
+  } catch (error) {
+    console.error('Delete warden error:', error);
+    res.status(500).json({ success: false, message: 'Unable to delete warden.' });
+  }
+}
 
 async function saveConfig(req,res){
   try{ const key=req.params.type; if(!['config','settings'].includes(key)) return res.status(400).json({success:false,message:'Invalid settings type.'}); fs.writeFileSync(FILES[key],JSON.stringify(req.body||{},null,2)); await logAudit(req.admin.admin_id,'UPDATE',key,'',JSON.stringify(req.body||{})); res.json({success:true,data:req.body||{}}); }catch(e){console.error(e);res.status(500).json({success:false,message:'Unable to save settings.'});}
@@ -393,7 +413,6 @@ async function deleteInfrastructureBlock(req, res) {
         const students = await readCSV(FILES.students);
         const registrations = fs.existsSync(FILES.registrations) ? await readCSV(FILES.registrations) : [];
         let affected = 0;
-        let deletedRoom;
         students.forEach(student => {
           if (deletedRoomIds.includes(String(student.room_no || '').trim().toUpperCase())) {
             student.room_no = 'Not Allocated';
@@ -695,6 +714,7 @@ async function deleteInfrastructureRoom(req, res) {
     const roomId = clean(req.params.id).toUpperCase();
     if (!roomId) return res.status(400).json({ success: false, message: 'Room ID is required.' });
     let affected = 0;
+    let deletedRoom;
     await withLock('infrastructure-management', async () => {
       const snapshots = {
         rooms: snapshotFile(FILES.rooms),
@@ -772,6 +792,7 @@ module.exports={
   toggleUser,
   saveEntity,
   saveConfig,
+  deleteWarden,
   deleteEntity,
   report,
   authAudit,
