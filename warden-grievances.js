@@ -157,7 +157,6 @@ async function loadWardenGrievanceHistory() {
           <td class="grievance-history-description">${escapeGrievanceHtml(grievance.description)}</td>
           <td>${escapeGrievanceHtml(formatGrievanceSubmittedAt(grievance.submitted_at))}</td>
           <td><span class="badge ${statusClass}">${escapeGrievanceHtml(status)}</span></td>
-          <td>${escapeGrievanceHtml(grievance.admin_response || grievance.response || "—")}</td>
         </tr>`;
     }).join("");
   } catch (error) {

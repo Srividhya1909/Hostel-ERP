@@ -27,7 +27,9 @@ function readCSV(filePath) {
                         cleanData[key.trim()] = (data[key] !== undefined && data[key] !== null) ? String(data[key]).trim() : "";
                     }
                 }
-                results.push(cleanData);
+                if (Object.values(cleanData).some(value => String(value).trim() !== "")) {
+                    results.push(cleanData);
+                }
             })
             .on("end", () => {
                 resolve(results);
@@ -61,13 +63,35 @@ async function writeCSV(filePath, header, records) {
         fs.mkdirSync(dir, { recursive: true });
     }
 
+    const temporaryPath = `${filePath}.${process.pid}.tmp`;
+    const backupPath = `${filePath}.${process.pid}.bak`;
     const csvWriter = createObjectCsvWriter({
-        path: filePath,
+        path: temporaryPath,
         header: header,
         append: false
     });
 
-    await csvWriter.writeRecords(records);
+    try {
+        await csvWriter.writeRecords(records);
+
+        if (fs.existsSync(filePath)) {
+            if (fs.existsSync(backupPath)) fs.unlinkSync(backupPath);
+            fs.renameSync(filePath, backupPath);
+        }
+
+        try {
+            fs.renameSync(temporaryPath, filePath);
+        } catch (renameError) {
+            if (fs.existsSync(backupPath)) {
+                fs.renameSync(backupPath, filePath);
+            }
+            throw renameError;
+        }
+
+        if (fs.existsSync(backupPath)) fs.unlinkSync(backupPath);
+    } finally {
+        if (fs.existsSync(temporaryPath)) fs.unlinkSync(temporaryPath);
+    }
 }
 
 module.exports = {

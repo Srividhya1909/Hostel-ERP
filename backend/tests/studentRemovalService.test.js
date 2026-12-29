@@ -256,13 +256,21 @@ test("permanent removal clears only the selected student's active data", async t
         });
         assert.equal(oldLogin.statusCode, 401);
 
+        const passportPath = path.join(fixture.directory, "new-registration-passport.jpg");
+        fs.writeFileSync(passportPath, "passport");
         const registration = await invoke(registerStudent, {
             body: {
-                roll_no: fixture.selected.roll_no,
+                roll_no: "ROLL-NEW-REGISTRATION",
                 full_name: fixture.selected.full_name,
                 gender: fixture.selected.gender,
-                email: fixture.selected.email,
+                email: "new-registration@example.test",
                 password: "new-registration-password"
+            },
+            files: {
+                passportPhoto: [{
+                    filename: "new-registration-passport.jpg",
+                    path: passportPath
+                }]
             }
         });
         assert.equal(registration.statusCode, 201);
@@ -272,7 +280,11 @@ test("permanent removal clears only the selected student's active data", async t
         });
         assert.equal(oldLoginAfterRegistration.statusCode, 401);
         assert.equal((await readCSV(fixture.files.students)).some(student =>
-            student.roll_no === fixture.selected.roll_no &&
+            student.roll_no === "ROLL-NEW-REGISTRATION" &&
+            student.status === "Pending"
+        ), false);
+        assert.equal((await readCSV(fixture.files.registrations)).some(student =>
+            student.roll_no === "ROLL-NEW-REGISTRATION" &&
             student.status === "Pending"
         ), true);
     } finally {

@@ -119,8 +119,8 @@ Approved Out Time/Date: 28/12/2026, 10:02:00 am
 Approved Expected Return Time: 28/12/2026, 10:03:00 am
 Outpass ID: 39
 Outpass Details: sship",2026-12-28T04:33:09.724Z,false,24AI010,warden
-284,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261228-731,2026-12-28T04:31:49.296Z,false,24AI010,student
-283,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-28T04:31:15.904Z,false,24AI010,student
+284,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261228-731,2026-12-28T04:31:49.296Z,true,24AI010,student
+283,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-28T04:31:15.904Z,true,24AI010,student
 282,info,New Outpass Application,"Application ID: 39
 Student Name: zara
 Roll Number: 24AI010
@@ -142,7 +142,7 @@ Hostel: Girls Hostel
 Room Number: B101
 Contact Number: 9876543210
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
-Current Overdue Duration: 56 hour(s) 17 minute(s)
+Current Overdue Duration: 57 hour(s) 20 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
@@ -327,7 +327,7 @@ Hostel: Not available
 Room Number: A104
 Contact Number: Not available
 Approved Expected Return Time: 19/9/2026, 12:00:00 am
-Current Overdue Duration: 2443 hour(s) 42 minute(s)
+Current Overdue Duration: 2444 hour(s) 45 minute(s)
 Late-return status: Not Yet Returned
 Leave ID: 8
 Leave Details: Family function

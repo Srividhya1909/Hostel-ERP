@@ -819,6 +819,15 @@ function gkInput(name, label, { type = 'text', value = '', readonly = false, pla
       autocomplete="${autocomplete}" ${readonly ? 'readonly' : ''}></div>`;
 }
 
+function gkPasswordInput(name, label, passwordLabel, placeholder = '') {
+  return `<div><label for="${esc(name)}">${esc(label)}</label>
+    <div class="gk-password-input">
+      <input id="${esc(name)}" name="${esc(name)}" type="password" placeholder="${esc(placeholder)}" autocomplete="new-password">
+      <button type="button" class="toggle-pass" data-target="${esc(name)}" data-password-label="${esc(passwordLabel)}" aria-label="Show ${esc(passwordLabel)}"></button>
+    </div>
+  </div>`;
+}
+
 function gkSelect(name, label, options, selected) {
   const list = (selected && !options.includes(selected)) ? [...options, selected] : options;
   return `<div><label>${esc(label)}</label><select name="${esc(name)}">${
@@ -858,11 +867,17 @@ function openGatekeeperForm(type, row = {}) {
   } else {
     el('formTitle').textContent = `Change Password — ${row.gatekeeper_id}`;
     fields = gkInput('gatekeeper_id', 'Gatekeeper Username', { value: row.gatekeeper_id, readonly: true })
-      + gkInput('new_password', 'New Password', { type: 'password', autocomplete: 'new-password', placeholder: 'At least 8 characters' })
-      + gkInput('confirm_password', 'Confirm New Password', { type: 'password', autocomplete: 'new-password' });
+      + gkPasswordInput('new_password', 'New Password', 'new password', 'At least 8 characters')
+      + gkPasswordInput('confirm_password', 'Confirm New Password', 'password confirmation');
   }
   el('formFields').innerHTML = fields
     + '<div id="gkFormError" role="alert" style="grid-column:1/-1;display:none;color:#b91c1c;font-size:13px"></div>';
+  if (
+    type === 'password' &&
+    typeof window.initializePasswordVisibilityToggles === 'function'
+  ) {
+    window.initializePasswordVisibilityToggles(el('formFields'));
+  }
   el('formModal').classList.add('show');
 }
 

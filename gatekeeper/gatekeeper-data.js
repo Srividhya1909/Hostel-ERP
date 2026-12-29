@@ -23,7 +23,6 @@ const GK_AUDIT_KEY = "gatekeeper_audit_log_v1";
 const GK_STUDENT_CACHE_KEY = "gatekeeper_student_cache_v1";
 const GK_NOTIF_KEY = "gatekeeper_notifications_v1";
 const GK_META_KEY = "gatekeeper_meta_v1";
-const GK_DARK_KEY = "gatekeeper_dark_mode";
 
 /* ---------- Frozen ERP integration contract ----------
    These are the ONLY external keys GateKeeper ever reads, and it

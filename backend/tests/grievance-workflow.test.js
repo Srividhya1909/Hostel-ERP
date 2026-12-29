@@ -22,6 +22,7 @@ const notificationFile = path.join(os.tmpdir(), "hostel-erp-tests", "notificatio
 const files = {
     "grievances.csv": [],
     "notifications.csv": [],
+    "students.csv": [],
     "rooms.csv": [{ room_id: "A101", block: "A", floor: "1" }],
     "warden.csv": [{ employee_id: "WRD-101", full_name: "Warden One", status: "Active" }]
 };
@@ -33,6 +34,7 @@ function clone(value) {
 function resetFiles() {
     files["grievances.csv"] = [];
     files["notifications.csv"] = [];
+    files["students.csv"] = [];
     files["rooms.csv"] = [{ room_id: "A101", block: "A", floor: "1" }];
     files["warden.csv"] = [{ employee_id: "WRD-101", full_name: "Warden One", status: "Active" }];
 }
@@ -121,6 +123,63 @@ function makeGrievance(grievanceId, submitterId, status = "Pending") {
         status
     };
 }
+
+test("Student grievance history is limited to the Student and reflects updated statuses", async () => {
+    resetFiles();
+    files["students.csv"] = [
+        {
+            roll_no: "STU-1",
+            email: "student-one@example.test",
+            status: "Approved"
+        },
+        {
+            roll_no: "STU-2",
+            email: "student-two@example.test",
+            status: "Approved"
+        }
+    ];
+    const olderGrievance = makeGrievance("GRV-STU-1-OLD", "STU-1");
+    olderGrievance.submitted_at = "2026-12-18T10:00:00.000Z";
+    const latestGrievance = makeGrievance("GRV-STU-1-NEW", "STU-1");
+    latestGrievance.submitted_at = "2026-12-19T10:00:00.000Z";
+    files["grievances.csv"] = [
+        olderGrievance,
+        latestGrievance,
+        makeGrievance("GRV-STU-2", "STU-2"),
+        makeGrievance("WGR-WARDEN-1", "WRD-101")
+    ];
+
+    const controller = loadController(grievanceControllerPath);
+    const getHistory = async () => {
+        const response = createResponse();
+        await controller.getStudentGrievanceHistory({
+            params: { login_id: "STU-1" }
+        }, response);
+        return response;
+    };
+
+    const initialHistory = await getHistory();
+    assert.equal(initialHistory.statusCode, 200);
+    assert.deepEqual(
+        initialHistory.body.grievances.map(item => item.grievance_id),
+        ["GRV-STU-1-NEW", "GRV-STU-1-OLD"]
+    );
+    assert.equal(initialHistory.body.grievances[0].status, "Pending");
+
+    await controller.adminUpdateGrievanceStatus({
+        params: { grievance_id: "GRV-STU-1-NEW" },
+        body: { status: "In Progress" }
+    }, createResponse());
+    const updatedByAdmin = await getHistory();
+    assert.equal(updatedByAdmin.body.grievances[0].status, "In Progress");
+
+    await controller.updateGrievanceStatus({
+        params: { grievance_id: "GRV-STU-1-NEW" },
+        body: { status: "Resolved" }
+    }, createResponse());
+    const updatedByWarden = await getHistory();
+    assert.equal(updatedByWarden.body.grievances[0].status, "Resolved");
+});
 
 test("Warden submission is saved under authenticated identity and only appears in that Warden's history", async () => {
     resetFiles();

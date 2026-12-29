@@ -130,6 +130,112 @@
             font-size: 12px;
             margin-top: 5px;
         }
+
+        .grievance-history {
+            margin-top: 32px;
+            padding-top: 22px;
+            border-top: 1px solid #e5e8ef;
+        }
+
+        .grievance-history-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .grievance-history-heading h3 {
+            color: #344d78;
+        }
+
+        .grievance-history-refresh {
+            width: auto;
+            padding: 9px 12px;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .grievance-history-message {
+            min-height: 18px;
+            margin-bottom: 10px;
+            color: #777;
+            font-size: 13px;
+        }
+
+        .grievance-history-table-wrap {
+            overflow-x: auto;
+        }
+
+        .grievance-history-table {
+            width: 100%;
+            min-width: 700px;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .grievance-history-table th,
+        .grievance-history-table td {
+            padding: 10px;
+            border-bottom: 1px solid #e5e8ef;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .grievance-history-table th {
+            color: #777;
+            font-size: 11px;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .grievance-history-table td {
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
+        .grievance-history-table th:nth-child(1),
+        .grievance-history-table td:nth-child(1) { width: 150px; }
+
+        .grievance-history-table th:nth-child(2),
+        .grievance-history-table td:nth-child(2) { width: 150px; }
+
+        .grievance-history-table th:nth-child(4),
+        .grievance-history-table td:nth-child(4) { width: 170px; }
+
+        .grievance-history-table th:nth-child(5),
+        .grievance-history-table td:nth-child(5) { width: 115px; }
+
+        .grievance-history-status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .grievance-history-status.pending {
+            background: #fff7ed;
+            color: #b45309;
+        }
+
+        .grievance-history-status.in-progress {
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+
+        .grievance-history-status.resolved {
+            background: #f0fdf4;
+            color: #15803d;
+        }
+
+        @media (max-width: 520px) {
+            .grievance-history-heading {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
     </style>
 </head>
 
@@ -205,6 +311,23 @@
             </select>
         </div>
 
+        <!-- ISSUE CATEGORY -->
+
+        <div class="form-group">
+            <label>Issue Category</label>
+
+            <select id="issueCategory" required>
+                <option value="">Select Category</option>
+                <option value="Maintenance">Maintenance</option>
+                <option value="Electrical">Electrical</option>
+                <option value="Plumbing">Plumbing</option>
+                <option value="Cleanliness">Cleanliness</option>
+                <option value="Furniture">Furniture</option>
+                <option value="Water Supply">Water Supply</option>
+                <option value="Other">Other</option>
+            </select>
+        </div>
+
         <!-- MY ROOM -->
 
         <div id="roomSection" class="hidden">
@@ -266,23 +389,6 @@
 
         </div>
 
-        <!-- ISSUE CATEGORY -->
-
-        <div class="form-group">
-            <label>Issue Category</label>
-
-            <select id="issueCategory" required>
-                <option value="">Select Category</option>
-                <option value="Maintenance">Maintenance</option>
-                <option value="Electrical">Electrical</option>
-                <option value="Plumbing">Plumbing</option>
-                <option value="Cleanliness">Cleanliness</option>
-                <option value="Furniture">Furniture</option>
-                <option value="Water Supply">Water Supply</option>
-                <option value="Other">Other</option>
-            </select>
-        </div>
-
         <!-- DESCRIPTION -->
 
         <div class="form-group">
@@ -314,6 +420,32 @@
 
     </form>
 
+    <section class="grievance-history" aria-labelledby="studentGrievanceHistoryTitle">
+        <div class="grievance-history-heading">
+            <h3 id="studentGrievanceHistoryTitle">Grievance History</h3>
+            <button type="button" class="grievance-history-refresh" id="refreshStudentGrievanceHistory">
+                <i class="fa-solid fa-rotate"></i> Refresh
+            </button>
+        </div>
+        <p class="grievance-history-message" id="studentGrievanceHistoryMessage" role="status" aria-live="polite">
+            Loading grievance history...
+        </p>
+        <div class="grievance-history-table-wrap">
+            <table class="grievance-history-table">
+                <thead>
+                    <tr>
+                        <th>Grievance ID</th>
+                        <th>Title</th>
+                        <th>Description</th>
+                        <th>Submission Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="studentGrievanceHistoryRows"></tbody>
+            </table>
+        </div>
+    </section>
+
 </div>
 
 <script src="student.js"></script>
@@ -336,6 +468,102 @@
     const submitButton = document.getElementById("submitButton");
 
     const message = document.getElementById("message");
+    const grievanceHistoryMessage = document.getElementById("studentGrievanceHistoryMessage");
+    const grievanceHistoryRows = document.getElementById("studentGrievanceHistoryRows");
+    let grievanceHistoryLoading = false;
+
+    function escapeGrievanceHistoryHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[character]);
+    }
+
+    function formatGrievanceHistoryDate(value) {
+        if (!value) return "—";
+        const date = new Date(value);
+        return Number.isNaN(date.getTime())
+            ? String(value)
+            : date.toLocaleString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit"
+            });
+    }
+
+    async function loadStudentGrievanceHistory() {
+        if (!currentStudent || grievanceHistoryLoading) return;
+        grievanceHistoryLoading = true;
+
+        try {
+            const studentId = studentRollKey(currentStudent);
+            const response = await fetch(
+                `${API_BASE_URL}/api/grievances/student/${encodeURIComponent(studentId)}/history`
+            );
+            const result = await response.json();
+
+            if (!response.ok || !result.success || !Array.isArray(result.grievances)) {
+                throw new Error(result.message || "Unable to load grievance history.");
+            }
+
+            const grievances = result.grievances;
+            grievanceHistoryMessage.textContent = grievances.length
+                ? `${grievances.length} grievance${grievances.length === 1 ? "" : "s"} submitted.`
+                : "You have not submitted any grievances.";
+
+            if (!grievances.length) {
+                grievanceHistoryRows.innerHTML = `
+                    <tr><td colspan="5">No grievances submitted yet.</td></tr>
+                `;
+                return;
+            }
+
+            grievanceHistoryRows.innerHTML = grievances.map(grievance => {
+                const title = [
+                    String(grievance.issue_category || "").trim(),
+                    String(grievance.amenity || "").trim()
+                ].filter(Boolean).join(" - ") || grievance.location_details || "Hostel issue";
+                const status = String(grievance.status || "Pending").trim();
+                const statusClass = status.toLowerCase() === "resolved"
+                    ? "resolved"
+                    : status.toLowerCase() === "in progress"
+                        ? "in-progress"
+                        : "pending";
+
+                return `
+                    <tr>
+                        <td>${escapeGrievanceHistoryHtml(grievance.grievance_id)}</td>
+                        <td>${escapeGrievanceHistoryHtml(title)}</td>
+                        <td>${escapeGrievanceHistoryHtml(grievance.description || "—")}</td>
+                        <td>${escapeGrievanceHistoryHtml(formatGrievanceHistoryDate(grievance.submitted_at))}</td>
+                        <td><span class="grievance-history-status ${statusClass}">${escapeGrievanceHistoryHtml(status)}</span></td>
+                    </tr>
+                `;
+            }).join("");
+        } catch (error) {
+            grievanceHistoryRows.innerHTML = "";
+            grievanceHistoryMessage.textContent =
+                error.message || "Unable to load grievance history.";
+        } finally {
+            grievanceHistoryLoading = false;
+        }
+    }
+
+    document.getElementById("refreshStudentGrievanceHistory")
+        .addEventListener("click", loadStudentGrievanceHistory);
+
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) loadStudentGrievanceHistory();
+    });
+
+    window.setInterval(() => {
+        if (!document.hidden) loadStudentGrievanceHistory();
+    }, 30000);
 
 
     // =====================================================
@@ -373,6 +601,7 @@
             submitButton.disabled = false;
 
             submitButton.textContent = "Submit Grievance";
+            await loadStudentGrievanceHistory();
 
         } catch (error) {
 
@@ -643,6 +872,7 @@
 
             document.getElementById("severity").value = "";
 
+            await loadStudentGrievanceHistory();
 
         } catch (error) {
 

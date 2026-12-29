@@ -1,7 +1,7 @@
 /* ============================================================
    gatekeeper.js
    Shared shell + utilities used across every GateKeeper page:
-   sidebar, topbar, auth guard, dark mode, clock, toast, modal,
+   sidebar, topbar, auth guard, clock, toast, modal,
    loader, badges, pagination. Deliberately mirrors script.js's
    structure/conventions from the Warden ERP so the two modules
    read like the same developer's work — but is its own file,
@@ -65,9 +65,6 @@ function gkRenderTopbar(showSearch, session) {
           <div class="time" id="clockTime">--:--</div>
           <div class="date" id="clockDate">-- --- ----</div>
         </div>
-        <button class="icon-btn" id="darkToggle" title="Toggle dark mode">
-          <i class="fa-solid fa-moon"></i>
-        </button>
         <a href="profile.html" class="warden-chip" id="staffChip" title="${session ? session.role : ""}">
           <div class="warden-avatar">${session ? session.avatarInitials : "?"}</div>
           <div>
@@ -94,13 +91,15 @@ function initShell(activePage, options = {}) {
     return;
   }
 
+  document.body.classList.remove("dark");
+  document.documentElement.style.removeProperty("background");
+
   const sidebarRoot = document.getElementById("sidebar-root");
   const topbarRoot = document.getElementById("topbar-root");
   if (sidebarRoot) sidebarRoot.innerHTML = gkRenderSidebar(activePage, session);
   if (topbarRoot) topbarRoot.innerHTML = gkRenderTopbar(options.showSearch !== false, session);
 
   wireMobileSidebar();
-  wireDarkMode();
   startClock();
   wireLogout();
   refreshNotifBadges();
@@ -148,32 +147,6 @@ function wireLogout() {
     });
   });
 }
-
-/* ---------- Dark mode (own key, identical mechanism to the ERP) ---------- */
-function wireDarkMode() {
-  const toggle = document.getElementById("darkToggle");
-  const icon = toggle ? toggle.querySelector("i") : null;
-  const applied = localStorage.getItem(GK_DARK_KEY) === "1";
-  if (applied) document.body.classList.add("dark");
-  updateDarkIcon(icon);
-
-  if (toggle) {
-    toggle.addEventListener("click", () => {
-      document.body.classList.toggle("dark");
-      localStorage.setItem(GK_DARK_KEY, document.body.classList.contains("dark") ? "1" : "0");
-      updateDarkIcon(icon);
-    });
-  }
-}
-function updateDarkIcon(icon) {
-  if (!icon) return;
-  icon.className = document.body.classList.contains("dark") ? "fa-solid fa-sun" : "fa-solid fa-moon";
-}
-(function applyDarkModeEarly() {
-  if (localStorage.getItem(GK_DARK_KEY) === "1") {
-    document.documentElement.style.background = "#0F172A";
-  }
-})();
 
 /* ---------- Clock / greeting ---------- */
 function startClock() {

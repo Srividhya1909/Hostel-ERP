@@ -8,6 +8,7 @@ const {
 const { readCSV, appendCSV, writeCSV } = require("../services/csvService");
 const { studentBelongsToWardenHostel } = require("../middleware/wardenHostelAccess");
 const { permanentlyRemoveStudentRecord } = require("../services/studentRemovalService");
+const { withLock } = require("../services/asyncLock");
 
 const csvFile = path.join(__dirname, "../database/students.csv");
 const regCsvFile = path.join(__dirname, "../database/registrations.csv");
@@ -28,6 +29,7 @@ const header = [
     { id: "id_proof", title: "id_proof" },
     { id: "passport_photo", title: "passport_photo" },
     { id: "room_no", title: "room_no" },
+    { id: "bed", title: "bed" },
     { id: "status", title: "status" },
     { id: "approved_by", title: "approved_by" },
     { id: "approved_date", title: "approved_date" },
@@ -35,12 +37,33 @@ const header = [
     { id: "rejection_reason", title: "rejection_reason" }
 ];
 
-// Helper to keep registrations.csv in sync
-async function syncRegistrationsCSV(students) {
-    try {
-        await writeCSV(regCsvFile, header, students);
-    } catch (e) {
-        console.warn("Could not sync registrations.csv:", e.message);
+function normalizeIdentifier(value) {
+    return String(value || "").trim().toLowerCase();
+}
+
+async function mergeStudentUpdatesIntoRegistrations(students) {
+    const registrations = await readCSV(regCsvFile);
+    const studentsByRoll = new Map(students
+        .map(student => [normalizeIdentifier(student.roll_no), student])
+        .filter(([roll]) => Boolean(roll)));
+
+    const merged = registrations.map(registration => {
+        const student = studentsByRoll.get(normalizeIdentifier(registration.roll_no));
+        return student ? { ...registration, ...student } : registration;
+    });
+
+    await writeCSV(regCsvFile, header, merged);
+}
+
+function snapshotCsv(filePath) {
+    return fs.existsSync(filePath) ? fs.readFileSync(filePath) : null;
+}
+
+function restoreCsv(filePath, snapshot) {
+    if (snapshot === null) {
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    } else {
+        fs.writeFileSync(filePath, snapshot);
     }
 }
 
@@ -146,26 +169,25 @@ const getStudentById = async (req, res) => {
 
 const registerStudent = async (req, res) => {
     try {
-        const students = await readCSV(csvFile);
         const student = req.body;
         const rollNo = String(student.roll_no || "").trim();
 
-if (!rollNo) {
-    return res.status(400).json({
-        success: false,
-        message: "Roll Number is required."
-    });
-}
+        if (!rollNo) {
+            return res.status(400).json({
+                success: false,
+                message: "Roll Number is required."
+            });
+        }
 
-student.roll_no = rollNo;
+        student.roll_no = rollNo;
          const allowedGenders = ["Male", "Female", "Other"];
 
-if (!allowedGenders.includes(String(student.gender || "").trim())) {
-    return res.status(400).json({
-        success: false,
-        message: "Please select a valid gender."
-    });
-}
+        if (!allowedGenders.includes(String(student.gender || "").trim())) {
+            return res.status(400).json({
+                success: false,
+                message: "Please select a valid gender."
+            });
+        }
 
         const passportPhoto = req.files?.passportPhoto?.[0];
         if (
@@ -182,30 +204,9 @@ if (!allowedGenders.includes(String(student.gender || "").trim())) {
         student.id_proof = req.files?.idProof?.[0]?.filename || req.body.id_proof || "";
         student.passport_photo = path.basename(passportPhoto.filename);
 
-        const rollExists = students.find(
-    s => String(s.roll_no || "").trim().toLowerCase() === String(student.roll_no || "").trim().toLowerCase()
-);
-
-if (rollExists) {
-        return res.status(409).json({
-        success: false,
-        message: "Roll Number Already Exists"
-    });
-}
-
-        const emailExists = students.find(
-            s => String(s.email || "").trim().toLowerCase() === String(student.email || "").trim().toLowerCase()
-        );
-
-        if (emailExists) {
-            return res.status(409).json({
-                success: false,
-                message: "Email Already Registered"
-            });
-        }
-
         student.password = await bcrypt.hash(student.password || "password123", 10);
         student.room_no = student.room_no || "";
+        student.bed = student.bed || "";
         student.status = "Pending";
         student.approved_by = "";
         student.approved_date = "";
@@ -217,9 +218,34 @@ if (rollExists) {
             normalizedStudent[id] = student[id] || "";
         });
 
-        const finalStudents = [...students, normalizedStudent];
-        await writeCSV(csvFile, header, finalStudents);
-        await syncRegistrationsCSV(finalStudents);
+        await withLock("student-registration-csv", async () => {
+            const [students, registrations] = await Promise.all([
+                readCSV(csvFile),
+                readCSV(regCsvFile)
+            ]);
+            const rollKey = normalizeIdentifier(normalizedStudent.roll_no);
+            const emailKey = normalizeIdentifier(normalizedStudent.email);
+
+            const rollExists = [...students, ...registrations].some(
+                record => normalizeIdentifier(record.roll_no) === rollKey
+            );
+            if (rollExists) {
+                const error = new Error("Roll Number Already Exists");
+                error.statusCode = 409;
+                throw error;
+            }
+
+            const emailExists = [...students, ...registrations].some(
+                record => normalizeIdentifier(record.email) === emailKey
+            );
+            if (emailExists) {
+                const error = new Error("Email Already Registered");
+                error.statusCode = 409;
+                throw error;
+            }
+
+            await writeCSV(regCsvFile, header, [...registrations, normalizedStudent]);
+        });
 
         res.status(201).json({
             success: true,
@@ -229,7 +255,7 @@ if (rollExists) {
 
     } catch (err) {
         console.error("Register student error:", err);
-        res.status(500).json({
+        res.status(err.statusCode || 500).json({
             success: false,
             message: err.message || "Server Error"
         });
@@ -388,8 +414,8 @@ const searchStudentsByName = async (req, res) => {
 
 const getStudentRegistrations = async (req, res) => {
     try {
-        const students = await readCSV(csvFile);
-        let safeStudents = students.map(({ password, ...student }) => student);
+        const registrations = await readCSV(regCsvFile);
+        let safeStudents = registrations.map(({ password, ...student }) => student);
 
         // Restrict Warden registration list to their assigned hostel
         if (req.wardenAllowedGender) {
@@ -430,56 +456,93 @@ const approveStudent = async (req, res) => {
       const { roll_no } = req.params;
       const { room_no, approved_by } = req.body;
 
-        const students = await readCSV(csvFile);
+        let approvedStudent;
+        await withLock("student-registration-csv", async () => {
+            const [students, registrations] = await Promise.all([
+                readCSV(csvFile),
+                readCSV(regCsvFile)
+            ]);
+            const targetRoll = normalizeIdentifier(roll_no);
+            const registrationMatches = registrations.filter(record =>
+                normalizeIdentifier(record.roll_no) === targetRoll
+            );
 
-        const index = students.findIndex(
-            student =>
-                String(student.roll_no || "").trim().toLowerCase() ===
-        String(roll_no || "").trim().toLowerCase()
-        );
+            if (registrationMatches.length === 0) {
+                const error = new Error("Student not found.");
+                error.statusCode = 404;
+                throw error;
+            }
+            if (registrationMatches.length !== 1) {
+                const error = new Error("Roll number matches multiple registration records.");
+                error.statusCode = 409;
+                throw error;
+            }
 
-        if (index === -1) {
-            return res.status(404).json({
-                success: false,
-                message: "Student not found."
-            });
-        }
-                if (!studentBelongsToWardenHostel(req, students[index])) {
-            return res.status(403).json({
-                success: false,
-                message: "This student does not belong to your hostel."
-            });
-        }
+            const registration = registrationMatches[0];
+            if (!studentBelongsToWardenHostel(req, registration)) {
+                const error = new Error("This student does not belong to your hostel.");
+                error.statusCode = 403;
+                throw error;
+            }
 
-        students[index].status = "Approved";
+            approvedStudent = {
+                ...registration,
+                roll_no: roll_no,
+                status: "Approved",
+                room_no: room_no || registration.room_no || "",
+                approved_by: req.warden?.employee_id || approved_by || "Warden",
+                approved_date: new Date().toLocaleDateString("en-IN"),
+                rejection_reason: ""
+            };
 
-        if (roll_no) {
-            students[index].roll_no = roll_no;
-        }
+            const nextRegistrations = registrations.map(record =>
+                normalizeIdentifier(record.roll_no) === targetRoll
+                    ? { ...record, ...approvedStudent }
+                    : record
+            );
 
-        if (room_no) {
-            students[index].room_no = room_no;
-        }
+            const studentMatches = students.filter(record =>
+                normalizeIdentifier(record.roll_no) === targetRoll
+            );
+            if (studentMatches.length > 1) {
+                const error = new Error("Roll number matches multiple student records.");
+                error.statusCode = 409;
+                throw error;
+            }
 
-        students[index].approved_by = req.warden?.employee_id || approved_by || "Warden";
-        students[index].approved_date = new Date().toLocaleDateString("en-IN");
-        students[index].rejection_reason = "";
+            const nextStudents = studentMatches.length
+                ? students.map(record =>
+                    normalizeIdentifier(record.roll_no) === targetRoll
+                        ? { ...record, ...approvedStudent }
+                        : record
+                )
+                : [...students, approvedStudent];
 
-        await writeCSV(csvFile, header, students);
-        await syncRegistrationsCSV(students);
+            const studentsSnapshot = snapshotCsv(csvFile);
+            const registrationsSnapshot = snapshotCsv(regCsvFile);
+
+            try {
+                await writeCSV(regCsvFile, header, nextRegistrations);
+                await writeCSV(csvFile, header, nextStudents);
+            } catch (writeError) {
+                restoreCsv(csvFile, studentsSnapshot);
+                restoreCsv(regCsvFile, registrationsSnapshot);
+                throw writeError;
+            }
+        });
 
         // Fire-and-forget: the student is already approved and saved
         // above, so this action shouldn't hang waiting on the mail
         // server. The response no longer reports emailSent — the caller
         // gets confirmation the approval itself succeeded immediately.
-        sendStudentApprovalEmail(students[index]).catch((emailError) => {
+        sendStudentApprovalEmail(approvedStudent).catch((emailError) => {
             console.error(
                 "Could not send student approval email:",
                 emailError.message
             );
         });
 
-        const { password, ...safeStudent } = students[index];
+        const { password, ...safeStudent } = approvedStudent;
 
         return res.status(200).json({
             success: true,
@@ -489,9 +552,9 @@ const approveStudent = async (req, res) => {
 
     } catch (error) {
         console.error("Approve student error:", error);
-        return res.status(500).json({
+        return res.status(error.statusCode || 500).json({
             success: false,
-            message: "Server Error"
+            message: error.statusCode ? error.message : "Server Error"
         });
     }
 };
@@ -502,42 +565,58 @@ const rejectStudent = async (req, res) => {
         const { roll_no } = req.params;
         const { reason, rejection_reason } = req.body;
 
-        const students = await readCSV(csvFile);
+        let rejectedStudent;
+        await withLock("student-registration-csv", async () => {
+            const [students, registrations] = await Promise.all([
+                readCSV(csvFile),
+                readCSV(regCsvFile)
+            ]);
+            const targetRoll = normalizeIdentifier(roll_no);
+            const registrationMatches = registrations.filter(record =>
+                normalizeIdentifier(record.roll_no) === targetRoll
+            );
 
-        const index = students.findIndex(
-            student =>
-                String(student.roll_no || "").trim().toLowerCase() ===
-                String(roll_no || "").trim().toLowerCase()
-        );
+            if (registrationMatches.length === 0) {
+                const error = new Error("Student not found.");
+                error.statusCode = 404;
+                throw error;
+            }
+            if (registrationMatches.length !== 1) {
+                const error = new Error("Roll number matches multiple registration records.");
+                error.statusCode = 409;
+                throw error;
+            }
 
-        if (index === -1) {
-            return res.status(404).json({
-                success: false,
-                message: "Student not found."
-            });
-        }
+            if (!studentBelongsToWardenHostel(req, registrationMatches[0])) {
+                const error = new Error("This student does not belong to your hostel.");
+                error.statusCode = 403;
+                throw error;
+            }
 
-        if (!studentBelongsToWardenHostel(req, students[index])) {
-            return res.status(403).json({
-                success: false,
-                message: "This student does not belong to your hostel."
-            });
-        }
+            rejectedStudent = {
+                ...registrationMatches[0],
+                rejection_reason: reason || rejection_reason || "Rejected by Warden"
+            };
 
-        // Keep student details for the rejection email
-        const rejectedStudent = {
-            ...students[index],
-            rejection_reason: reason || rejection_reason || "Rejected by Warden"
-        };
+            const remainingRegistrations = registrations.filter(record =>
+                normalizeIdentifier(record.roll_no) !== targetRoll
+            );
+            const remainingStudents = students.filter(record =>
+                normalizeIdentifier(record.roll_no) !== targetRoll
+            );
 
-        // Remove the rejected student from the active records
-        const remainingStudents = students.filter(
-            (_, studentIndex) => studentIndex !== index
-        );
+            const studentsSnapshot = snapshotCsv(csvFile);
+            const registrationsSnapshot = snapshotCsv(regCsvFile);
 
-        // Update both CSV files
-        await writeCSV(csvFile, header, remainingStudents);
-        await writeCSV(regCsvFile, header, remainingStudents);
+            try {
+                await writeCSV(regCsvFile, header, remainingRegistrations);
+                await writeCSV(csvFile, header, remainingStudents);
+            } catch (writeError) {
+                restoreCsv(csvFile, studentsSnapshot);
+                restoreCsv(regCsvFile, registrationsSnapshot);
+                throw writeError;
+            }
+        });
         // Send rejection email without delaying the response
         sendStudentRejectionEmail(rejectedStudent).catch(emailError => {
             console.error(
@@ -556,9 +635,9 @@ const rejectStudent = async (req, res) => {
 
     } catch (error) {
         console.error("Reject student error:", error);
-        return res.status(500).json({
+        return res.status(error.statusCode || 500).json({
             success: false,
-            message: "Server Error"
+            message: error.statusCode ? error.message : "Server Error"
         });
     }
 };

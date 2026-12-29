@@ -1,5 +1,8 @@
 const adminGrievanceApi = (window.location.port === "3000") ? "" : "http://localhost:3000";
 let adminGrievanceRows = [];
+let adminGrievanceStudents = [];
+let adminGrievanceRooms = [];
+let adminGrievanceBlocks = [];
 let activeGrievanceFilter = "student";
 initAdminShell("grievances", { showSearch: false });
 
@@ -14,6 +17,34 @@ function escapeGrievanceHtml(value) {
   return String(value || "").replace(/[&<>"']/g, character => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[character]);
+}
+
+function getGrievanceBlockFloor(grievance) {
+  if (getGrievanceCategory(grievance) !== "student") {
+    return `${grievance.block || "—"} / ${grievance.floor || "—"}`;
+  }
+
+  const submittedById = String(grievance.submitted_by_id || "").trim().toLowerCase();
+  const student = adminGrievanceStudents.find(item =>
+    [item.roll_no, item.admission_no].some(identifier =>
+      String(identifier || "").trim().toLowerCase() === submittedById
+    )
+  );
+  const roomNumber = student?.room_no || grievance.room_no;
+  const room = adminGrievanceRooms.find(item =>
+    String(item.room_id || "").trim().toLowerCase() ===
+    String(roomNumber || "").trim().toLowerCase()
+  );
+  const blockIdentifier = room?.block || grievance.block;
+  const block = adminGrievanceBlocks.find(item => {
+    const identifiers = [item.identifier, item.block_id, item.name]
+      .map(value => String(value || "").trim().toLowerCase());
+    return identifiers.includes(String(blockIdentifier || "").trim().toLowerCase());
+  });
+  const blockLabel = block?.name || block?.identifier || blockIdentifier || "—";
+  const floor = room?.floor || grievance.floor || "—";
+
+  return `${blockLabel} / ${floor}`;
 }
 
 function updateGrievanceFilterButtons() {
@@ -79,7 +110,7 @@ function renderAdminGrievances() {
     <tr>
       <td>${escapeGrievanceHtml(grievance.grievance_id)}</td>
       <td>${escapeGrievanceHtml(grievance.room_no)}</td>
-      <td>${escapeGrievanceHtml(grievance.block)} / ${escapeGrievanceHtml(grievance.floor)}</td>
+      <td>${escapeGrievanceHtml(getGrievanceBlockFloor(grievance))}</td>
       <td>${escapeGrievanceHtml(grievance.amenity)}</td>
       <td>${escapeGrievanceHtml(grievance.issue_category)}</td>
       <td style="white-space:normal;min-width:220px;">${escapeGrievanceHtml(grievance.description)}</td>
@@ -102,7 +133,30 @@ async function loadAdminGrievances() {
   try {
     const body = await adminGrievanceRequest(`${adminGrievanceApi}/api/admin-management/grievances`);
     adminGrievanceRows = body.grievances || [];
+
+    const [studentsResult, roomsResult] = await Promise.allSettled([
+      adminGrievanceRequest(`${adminGrievanceApi}/api/students`),
+      adminGrievanceRequest(`${adminGrievanceApi}/api/rooms`)
+    ]);
+
+    adminGrievanceStudents = studentsResult.status === "fulfilled"
+      ? studentsResult.value.students || []
+      : [];
+    adminGrievanceRooms = roomsResult.status === "fulfilled"
+      ? roomsResult.value.rooms || []
+      : [];
+    adminGrievanceBlocks = roomsResult.status === "fulfilled"
+      ? roomsResult.value.blocks || []
+      : [];
+
     renderAdminGrievances();
+
+    const lookupErrors = [studentsResult, roomsResult]
+      .filter(result => result.status === "rejected")
+      .map(result => result.reason?.message || "A student or room lookup failed.");
+    if (lookupErrors.length) {
+      showToast("error", "Block / Floor lookup incomplete", lookupErrors.join(" "));
+    }
   } catch (error) {
     message.textContent = error.message;
     showToast("error", "Could not load grievances", error.message);
