@@ -393,6 +393,7 @@ async function deleteInfrastructureBlock(req, res) {
         const students = await readCSV(FILES.students);
         const registrations = fs.existsSync(FILES.registrations) ? await readCSV(FILES.registrations) : [];
         let affected = 0;
+        let deletedRoom;
         students.forEach(student => {
           if (deletedRoomIds.includes(String(student.room_no || '').trim().toUpperCase())) {
             student.room_no = 'Not Allocated';
@@ -635,7 +636,14 @@ async function saveInfrastructureRoom(req, res) {
       roomId,
       `Room ${roomId} saved with capacity ${capacity}`
     );
-
+try {
+  const action = originalRoomId ? 'Updated' : 'Added';
+  const renamed = originalRoomId && originalRoomId !== roomId ? ` Previous room number: ${originalRoomId}.` : '';
+  await notifyWardens(savedRoom, `Room ${action}`,
+    `Room ${roomId} in ${savedRoom.hostel_type} was ${action.toLowerCase()} by the Admin. Block: ${block}. Floor: ${floor}. Capacity: ${capacity}.${renamed}`);
+} catch (error) {
+  console.error('Room saved, but warden notification failed:', error);
+}
     return res.json({ success: true, item: savedRoom });
 
   } catch (error) {
@@ -654,7 +662,33 @@ async function saveInfrastructureRoom(req, res) {
     });
   }
 }
+async function notifyWardens(room, title, message) {
+  const hostel = clean(room.hostel_type);
+  const wardens = (await readCSV(FILES.wardens)).filter(w =>
+    hostel && clean(w.employee_id) &&
+    clean(w.department).toLowerCase() === hostel.toLowerCase()
+  );
+  if (!wardens.length) return;
 
+  const file = path.join(DB, 'notifications.csv');
+  const rows = await readCSV(file);
+  let id = rows.reduce((max, n) => Math.max(max, parseInt(n.id, 10) || 0), 0);
+
+  const added = wardens.map(w => ({
+    id: String(++id),
+    type: 'info',
+    title,
+    text: message,
+    time: new Date().toISOString(),
+    read: 'false',
+    roll: clean(w.employee_id),
+    audience: 'warden'
+  }));
+
+  const all = [...added, ...rows];
+  const columns = ['id', 'type', 'title', 'text', 'time', 'read', 'roll', 'audience'].map(c => ({ id: c, title: c }));
+  await writeCSV(file, preserveHeaders(all, columns), all);
+}
 
 async function deleteInfrastructureRoom(req, res) {
   try {
@@ -669,7 +703,8 @@ async function deleteInfrastructureRoom(req, res) {
       };
       try {
         const rooms = await readCSV(FILES.rooms);
-        if (!rooms.some(room => String(room.room_id).toUpperCase() === roomId)) {
+        deletedRoom = rooms.find(room => String(room.room_id).toUpperCase() === roomId);
+if (!deletedRoom) {
           const error = new Error('Room not found.');
           error.statusCode = 404;
           throw error;
@@ -701,6 +736,12 @@ async function deleteInfrastructureRoom(req, res) {
       }
     });
     await logAudit(req.admin.admin_id, 'DELETE', 'rooms', roomId, `Room deleted; ${affected} student allocations moved to Room Not Allocated`);
+    try {
+  await notifyWardens(deletedRoom, 'Room Deleted',
+  `Room ${roomId} in ${deletedRoom.hostel_type} was deleted by the Admin. Students moved to Room Not Allocated: ${affected}.`);
+} catch (error) {
+  console.error('Room deleted, but warden notification failed:', error);
+}
     return res.json({ success: true, message: 'Room deleted successfully.', affectedStudents: affected });
   } catch (error) {
     if (error.statusCode) return res.status(error.statusCode).json({ success: false, message: error.message });

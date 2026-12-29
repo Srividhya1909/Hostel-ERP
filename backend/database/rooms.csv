@@ -1,5 +1,4 @@
 room_id,block,hostel_type,floor,capacity,occupied,status,maintenance,occupants
-A101,1,Boys Hostel,1,4,0,Available,false,
 A102,1,Boys Hostel,1,4,1,Partially Filled,false,26AI015
 A103,1,Boys Hostel,1,4,0,Available,false,
 A104,1,Boys Hostel,1,4,0,Available,false,
@@ -31,7 +30,6 @@ A305,1,Boys Hostel,3,4,0,Available,false,
 B101,2,Girls Hostel,1,4,2,Partially Filled,false,AMJ201;AMJ203
 B102,2,Girls Hostel,1,4,0,Available,false,
 B103,2,Girls Hostel,1,4,0,Available,false,
-B104,2,Girls Hostel,1,4,1,Partially Filled,false,24AI013
 B105,2,Girls Hostel,1,4,0,Available,false,
 B201,2,Girls Hostel,2,4,1,Partially Filled,false,24AI010
 B202,2,Girls Hostel,2,4,0,Available,false,
@@ -43,4 +41,6 @@ B302,2,Girls Hostel,3,4,0,Available,false,
 B303,2,Girls Hostel,3,4,0,Available,false,
 B304,2,Girls Hostel,3,4,0,Available,false,
 B305,2,Girls Hostel,3,4,0,Available,false,
-C101,3,Boys Hostel,1,4,0,Available,false,
+B106,2,Girls Hostel,1,4,0,Available,false,
+A101,1,Boys Hostel,1,4,0,Available,false,
+B104,2,Girls Hostel,1,4,0,Available,false,

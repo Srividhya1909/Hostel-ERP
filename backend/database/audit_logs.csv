@@ -1,4 +1,9 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1798528585083,admin,UPDATE,rooms,B106,Room B106 saved with capacity 4,2026-12-29T07:16:25.083Z
+AUD-1798528533382,admin,CREATE,rooms,B104,Room B104 saved with capacity 4,2026-12-29T07:15:33.382Z
+AUD-1798528471388,admin,CREATE,rooms,A101,Room A101 saved with capacity 4,2026-12-29T07:14:31.388Z
+AUD-1798527676264,admin,DELETE,rooms,B104,Room deleted; 1 student allocations moved to Room Not Allocated,2026-12-29T07:01:16.264Z
+AUD-1798527620163,admin,DELETE,rooms,A101,Room deleted; 0 student allocations moved to Room Not Allocated,2026-12-29T07:00:20.163Z
 AUD-1798526916542,admin,LOGIN,admin,admin,Admin login,2026-12-29T06:48:36.542Z
 AUD-1798521193513,admin,UPDATE,departments,Msc physics,"{""department_name"":""Msc physics"",""status"":""Active""}",2026-12-29T05:13:13.513Z
 AUD-1798521177237,admin,UPDATE,departments,Msc mathematics,"{""department_name"":""Msc mathematics"",""status"":""Active""}",2026-12-29T05:12:57.237Z
