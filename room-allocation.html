@@ -539,27 +539,11 @@
         const capacity = Number(room.capacity) || 0;
         const occupied = Number(room.occupied) || 0;
         const fill = capacity > 0 ? Math.min(100, occupied / capacity * 100) : 0;
-        const occupantRows = occupants.map(occupant => {
-          const studentId = occupant.roll_no || occupant.roll || occupant.id || "";
-          const displayName = occupant.name || studentId || "Student";
-          return `<div class="room-occupant-row">
-            <div class="room-occupant-copy">
-              <strong>${escapeRoomMarkup(displayName)}</strong>
-              <small>${escapeRoomMarkup(studentId)} · Bed ${escapeRoomMarkup(occupant.bed || "?")}</small>
-            </div>
-          </div>`;
-        }).join("");
 
         return `<div class="mini-room-card">
           <h5>Room ${escapeRoomMarkup(roomId)}</h5>
           <p>Capacity ${capacity} · Occupied ${occupied} · Available ${Number(room.available) || 0}</p>
           <div class="m-bar"><div class="m-fill" style="width:${fill.toFixed(0)}%;"></div></div>
-          ${occupants.length
-            ? `<details class="room-occupants">
-                 <summary>Manage occupants (${occupants.length})</summary>
-                 ${occupantRows}
-               </details>`
-            : ""}
         </div>`;
       }).join("");
 
