@@ -42,7 +42,6 @@ const DEFINITIONS = {
       { k: 'year', t: 'Year' },
       { k: 'room_no', t: 'Room' },
       { k: 'phone_no', t: 'Phone' },
-      { k: 'status', t: 'Status', pill: true }
     ],
     statuses: ['Approved', 'Pending', 'Rejected', 'Inactive']
   },
@@ -194,6 +193,11 @@ async function api(url, options = {}) {
    ------------------------------------------------------------ */
 async function loadManagement() {
   data = await api('/api/admin-management');
+  if (SECTION === 'students') {
+  data.students = (data.students || []).filter(s =>
+    !['pending', 'vacated', 'rejected'].includes(String(s.status || '').toLowerCase())
+  );
+}
 }
 
 async function loadOverview() {
@@ -309,7 +313,7 @@ function currentRows() {
   if (q) rows = rows.filter(r => JSON.stringify(r).toLowerCase().includes(q));
 
   const statusEl = el('statusFilter');
-  if (statusEl && statusEl.value !== 'all') {
+  if (statusEl && statusEl.value && statusEl.value !== 'all') {
     rows = rows.filter(r => {
       const s = String(r.status || (SECTION === 'wardens' || SECTION === 'security' ? 'Active' : '')).toLowerCase();
       return s === statusEl.value.toLowerCase();
@@ -402,7 +406,11 @@ function viewDetails(id) {
   const details = `<div class="detail-grid">${fields.map(([k, v]) => {
     const label = k.replace(/_/g, ' ');
     const isStatus = k === 'status';
-    const value = (v === '' || v === undefined || v === null) ? '—' : v;
+    let value = (v === '' || v === undefined || v === null) ? '—' : v;
+if (k.endsWith('_at') && value !== '—') {
+  const d = new Date(value);
+  if (!isNaN(d)) value = d.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+}
     return `<div class="detail-item"><strong>${esc(label)}</strong>${
       isStatus ? `<span class="${pillClass(value)}">${esc(value)}</span>` : esc(value)
     }</div>`;
@@ -1400,7 +1408,7 @@ function buildFilters() {
   const def = DEFINITIONS[SECTION];
   el('search').placeholder = def.searchHint || 'Search...';
 
-  if (def.statuses) {
+  if (def.statuses && SECTION !== 'students') {
     el('statusFilter').innerHTML = '<option value="all">All statuses</option>' +
       def.statuses.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
     el('statusFilter').style.display = 'inline-block';
@@ -1412,7 +1420,11 @@ function buildFilters() {
     : SECTION === 'rooms' ? 'block' : null;
 
   if (extraField) {
-    const values = [...new Set((data[SECTION] || []).map(r => String(r[extraField] || '').trim()).filter(Boolean))].sort();
+    const source = SECTION === 'students'
+  ? (data.departments || []).filter(d => String(d.status || '').toLowerCase() !== 'inactive')
+      .map(d => d.department_name)
+  : (data[SECTION] || []).map(r => r[extraField]);
+const values = [...new Set(source.map(v => String(v || '').trim()).filter(Boolean))].sort();
     const sel = el('extraFilter');
     sel.dataset.field = extraField;
     sel.innerHTML = `<option value="all">All ${extraField.replace(/_/g, ' ')}s</option>` +

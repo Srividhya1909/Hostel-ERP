@@ -150,7 +150,98 @@ function wireAdminLogout() {
     });
   });
 }
+function wireAdminProfile() {
+  const chip = document.querySelector(".warden-chip");
+  if (!chip) return;
+  chip.style.cursor = "pointer";
+  chip.title = "View profile";
 
+  chip.addEventListener("click", async () => {
+    const apiBase = (window.location.port === "3000") ? "" : "http://localhost:3000";
+    let admin;
+    try {
+      const res = await fetch(`${apiBase}/api/admin-management/me`, {
+        headers: { "x-admin-id": getLoggedInAdminId() || "" }
+      });
+      if (!res.ok) throw new Error("Request failed");
+      admin = (await res.json()).admin;
+    } catch (e) {
+      showToast("error", "Could not load profile", "Please check the server.");
+      return;
+    }
+
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;";
+    const card = document.createElement("div");
+    card.style.cssText = "background:var(--card-bg,#fff);border-radius:14px;padding:22px;width:min(420px,100%);";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Admin Profile";
+    card.appendChild(heading);
+
+    [["Name", admin.full_name], ["Admin ID", admin.admin_id], ["Designation", admin.designation],
+     ["Shift", admin.shift], ["Email", admin.email], ["Phone", admin.phone_no], ["Status", admin.status]]
+      .forEach(([label, value]) => {
+        const row = document.createElement("p");
+        row.style.margin = "10px 0";
+        row.textContent = `${label}: ${value || "-"}`;
+        card.appendChild(row);
+      });
+const edit = document.createElement("button");
+edit.type = "button";
+edit.textContent = "Edit";
+edit.style.cssText = "margin:8px 8px 0 0;padding:8px 16px;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer;";
+edit.onclick = () => {
+  edit.remove();
+  const inputs = {};
+  const rows = card.querySelectorAll("p");
+  // Row positions: 0 Name, 2 Designation, 3 Shift, 5 Phone
+  [[0, "full_name", "Name"], [2, "designation", "Designation"],
+   [3, "shift", "Shift"], [5, "phone_no", "Phone"]].forEach(([i, key, label]) => {
+    const input = document.createElement("input");
+    input.value = admin[key] || "";
+    input.style.cssText = "display:block;width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;";
+    rows[i].textContent = label;
+    rows[i].appendChild(input);
+    inputs[key] = input;
+  });
+
+  const save = document.createElement("button");
+  save.type = "button";
+  save.textContent = "Save";
+  save.style.cssText = edit.style.cssText;
+  save.onclick = async () => {
+    const changes = {};
+    Object.keys(inputs).forEach(key => changes[key] = inputs[key].value);
+    try {
+      const res = await fetch(`${apiBase}/api/admin-management/me`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-admin-id": getLoggedInAdminId() || "" },
+        body: JSON.stringify(changes)
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.message);
+      overlay.remove();
+      showToast("success", "Profile updated", "");
+    } catch (e) {
+      showToast("error", "Could not save", e.message);
+    }
+  };
+  card.insertBefore(save, close);
+};
+card.appendChild(edit);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Close";
+    close.style.cssText = "margin-top:8px;padding:8px 16px;border-radius:8px;background:#2563eb;color:#fff;cursor:pointer;";
+    close.onclick = () => overlay.remove();
+    card.appendChild(close);
+
+    overlay.addEventListener("click", e => { if (e.target === overlay) overlay.remove(); });
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+  });
+}
 /* Reuses wireMobileSidebar / wireDarkMode / startClock / refreshNotifBadges
    from warden_dashboard.js — those helpers are generic UI utilities, not
    tied to the Warden role, so admin pages load that file purely for them. */
@@ -167,6 +258,7 @@ function initAdminShell(activePage, options = {}) {
   wireDarkMode();
   startClock();
   wireAdminLogout();
+  wireAdminProfile();
 
   /* Student-notification badge helper only exists on pages that also load
      students.js, so it is called defensively here. */

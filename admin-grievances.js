@@ -43,6 +43,16 @@ async function adminGrievanceRequest(url, options = {}) {
   if (!response.ok || !body.success) throw new Error(body.message || "The request could not be completed.");
   return body;
 }
+function formatAdminGrievanceDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : date.toLocaleString("en-IN", {
+      day: "2-digit", month: "short", year: "numeric",
+      hour: "2-digit", minute: "2-digit"
+    });
+}
 
 function renderAdminGrievances() {
   const tbody = document.getElementById("grievanceRows");
@@ -74,9 +84,8 @@ function renderAdminGrievances() {
       <td>${escapeGrievanceHtml(grievance.issue_category)}</td>
       <td style="white-space:normal;min-width:220px;">${escapeGrievanceHtml(grievance.description)}</td>
       <td>${escapeGrievanceHtml(grievance.severity)}</td>
-      <td>${escapeGrievanceHtml(grievance.inspection_date)}</td>
       <td>${escapeGrievanceHtml(grievance.submitted_by_name)} (${escapeGrievanceHtml(grievance.submitted_by_id)})</td>
-      <td>${escapeGrievanceHtml(grievance.submitted_at)}</td>
+      <td>${escapeGrievanceHtml(formatAdminGrievanceDate(grievance.submitted_at))}</td>
       <td><select class="grievance-status" data-grievance-id="${escapeGrievanceHtml(grievance.grievance_id)}" aria-label="Status for ${escapeGrievanceHtml(grievance.grievance_id)}">
         ${["Pending", "In Progress", "Resolved"].map(status => `<option ${String(grievance.status).toLowerCase() === status.toLowerCase() ? "selected" : ""}>${status}</option>`).join("")}
       </select></td>

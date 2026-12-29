@@ -169,20 +169,6 @@ async function loadWardenGrievanceHistory() {
 }
 
 // ============================================================
-// DEFAULT INSPECTION DATE
-// ============================================================
-
-const inspectionDate = new Date();
-
-inspectionDate.setMinutes(
-  inspectionDate.getMinutes() - inspectionDate.getTimezoneOffset()
-);
-
-const inspectionDateInput = document.getElementById("inspectionDate");
-
-inspectionDateInput.value = inspectionDate.toISOString().slice(0, 10);
-
-// ============================================================
 // LOAD ROOMS
 // ============================================================
 
@@ -292,8 +278,6 @@ document.getElementById("grievanceForm").addEventListener("submit", async event 
 
         severity: document.getElementById("severity").value,
 
-        inspection_date: document.getElementById("inspectionDate").value,
-
         submitted_by_name: WARDEN.name,
 
         submitted_by_id: WARDEN.empId
@@ -311,7 +295,6 @@ document.getElementById("grievanceForm").addEventListener("submit", async event 
 
     document.getElementById("floor").value = "";
 
-    inspectionDateInput.value = inspectionDate.toISOString().slice(0, 10);
 
     // Reset related item dropdown
     amenitySelect.innerHTML = `<option value="">Select a category first</option>`;
