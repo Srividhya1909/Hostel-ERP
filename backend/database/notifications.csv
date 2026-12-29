@@ -1,4 +1,7 @@
 id,type,title,text,time,read,roll,audience
+NOT-1798535111881-45A1AE9D,grievance,Grievance Resolved,Your grievance has been marked as Resolved by the Admin. Grievance ID: WGR-1798533587069-6031004E. Grievance title: Electricity - Wiring.,2026-12-29T09:05:11.882Z,false,WRD103,warden
+NOT-1798533609072-4023CAD4,grievance,Grievance In Progress,Your grievance has been reviewed by the Admin and is now In Progress. Grievance ID: WGR-1798533587069-6031004E. Grievance title: Electricity - Wiring.,2026-12-29T08:40:09.072Z,false,WRD103,warden
+314,warning,New Warden Inspection Grievance,Devika (WRD103) reported Wiring in Room B301. Issue: Electricity.,2026-12-29T08:39:47.083Z,false,,admin
 311,info,Room Updated,Room B106 in Girls Hostel was updated by the Admin. Block: 2. Floor: 1. Capacity: 4. Previous room number: C101.,2026-12-29T07:16:25.095Z,true,WRD103,warden
 312,info,Room Updated,Room B106 in Girls Hostel was updated by the Admin. Block: 2. Floor: 1. Capacity: 4. Previous room number: C101.,2026-12-29T07:16:25.095Z,false,WRD104,warden
 313,info,Room Updated,Room B106 in Girls Hostel was updated by the Admin. Block: 2. Floor: 1. Capacity: 4. Previous room number: C101.,2026-12-29T07:16:25.095Z,true,WRD003,warden
@@ -139,7 +142,7 @@ Hostel: Girls Hostel
 Room Number: B101
 Contact Number: 9876543210
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
-Current Overdue Duration: 50 hour(s) 2 minute(s)
+Current Overdue Duration: 56 hour(s) 17 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
@@ -324,7 +327,7 @@ Hostel: Not available
 Room Number: A104
 Contact Number: Not available
 Approved Expected Return Time: 19/9/2026, 12:00:00 am
-Current Overdue Duration: 2437 hour(s) 27 minute(s)
+Current Overdue Duration: 2443 hour(s) 42 minute(s)
 Late-return status: Not Yet Returned
 Leave ID: 8
 Leave Details: Family function
@@ -574,3 +577,5 @@ NOT-1797047063164-2BC6D63A,grievance,New Student Grievance,jeno (AMJ201) submitt
 NOT-1797047117551-FE27B68F,grievance,Grievance Status Updated,Your grievance GRV-1797047063145-8613B801 is now In Progress.,2026-12-12T03:45:17.551Z,true,AMJ201,student
 NOT-1797047140547-D3B6594F,grievance,Grievance Status Updated,Your grievance GRV-1797047063145-8613B801 is now Resolved.,2026-12-12T03:45:40.547Z,true,AMJ201,student
 NOT-1797052793246-CD25F31D,grievance,New Student Grievance,jeno (AMJ201) submitted a grievance.,2026-12-12T05:19:53.246Z,true,,warden
+NOT-1798533516349-627FDB59,grievance,Grievance Status Updated,Your grievance GRV-1797052793236-72B9CE1C is now In Progress.,2026-12-29T08:38:36.349Z,false,AMJ201,student
+NOT-1798533537586-14ED956A,grievance,Grievance Status Updated,Your grievance GRV-1797697528381-065B05C2 is now Resolved.,2026-12-29T08:38:57.586Z,false,AMJ090,student

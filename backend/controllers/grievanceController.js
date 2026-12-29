@@ -373,7 +373,14 @@ async function updateGrievanceStatus(req, res) {
                     });
                 }
             }
-
+if (newStatus === "Pending") {
+    grievances[index].inspection_date = "";
+} else if (
+    clean(grievance.status) !== newStatus ||
+    !clean(grievance.inspection_date)
+) {
+    grievances[index].inspection_date = new Date().toISOString();
+}
             grievances[index].status = newStatus;
 
             await writeCSV(
@@ -421,7 +428,6 @@ async function submitWardenGrievance(req, res) {
             issue_category,
             description,
             severity,
-            inspection_date,
             submitted_by_name,
             submitted_by_id
         } = req.body;
@@ -434,7 +440,6 @@ async function submitWardenGrievance(req, res) {
             issue_category,
             description,
             severity,
-            inspection_date,
             submitted_by_name,
             submitted_by_id
         ];
@@ -466,7 +471,7 @@ async function submitWardenGrievance(req, res) {
             issue_category: clean(issue_category),
             description: clean(description),
             severity: clean(severity),
-            inspection_date: clean(inspection_date),
+            inspection_date: "",
             submitted_by_name: clean(submitted_by_name),
             submitted_by_id: clean(submitted_by_id),
             submitted_at: new Date().toISOString(),

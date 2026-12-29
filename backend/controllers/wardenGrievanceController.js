@@ -123,7 +123,6 @@ async function submitWardenGrievance(req, res) {
         const description = clean(body.description);
         const submittedByName = clean(authenticatedWarden.full_name || authenticatedWarden.name);
         const submittedById = clean(authenticatedWarden.employee_id);
-        const inspectionDate = clean(body.inspection_date);
 
         const severity = allowedSeverities.find(
             value =>
@@ -142,9 +141,6 @@ async function submitWardenGrievance(req, res) {
         if (!submittedByName) missing.push("submitted_by_name");
         if (!submittedById) missing.push("submitted_by_id");
 
-        if (inspectionDate && !validDate(inspectionDate)) {
-            missing.push("inspection_date");
-        }
 
         if (missing.length) {
             return res.status(400).json({
@@ -182,7 +178,7 @@ async function submitWardenGrievance(req, res) {
             description,
             severity,
 
-            inspection_date: inspectionDate,
+            inspection_date: "",
 
             submitted_by_name: submittedByName,
             submitted_by_id: submittedById,
