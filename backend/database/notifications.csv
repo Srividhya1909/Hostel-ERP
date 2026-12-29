@@ -249,7 +249,7 @@ Actual Return Time: 27/12/2026, 10:46:05 am
 Total Delay Duration: 2 minute(s)
 Current Status: Late Outpass Return - Returned
 Outpass ID: 36
-Movement ID: 22",2026-12-27T05:16:05.752Z,false,WRD103,warden
+Movement ID: 22",2026-12-27T05:16:05.752Z,true,WRD103,warden
 263,alert,Student Late Return Alert,"The student returned to the hostel after the approved expected return time.
 Student Name: zara
 Roll Number: 24AI010
@@ -281,7 +281,7 @@ Hostel: Girls Hostel
 Room Number: B201
 Actual Exit Time: 27/12/2026, 10:40:36 am
 Outpass ID: 36
-Movement ID: 22",2026-12-27T05:10:36.311Z,false,WRD103,warden
+Movement ID: 22",2026-12-27T05:10:36.311Z,true,WRD103,warden
 260,info,Student Exited Hostel,"You have exited the hostel. Actual Exit Time: 27/12/2026, 10:40:36 am
 Outpass · Expected Return: 10:45
 Outpass ID: 36

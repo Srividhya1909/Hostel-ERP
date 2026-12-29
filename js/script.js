@@ -131,123 +131,61 @@ function validatePassportPhoto(fileInput, alertBox) {
 
 
 function initPassportPhotoPreview() {
-  const photoInput = document.getElementById("regPassportPhoto");
-  const photoPreview = document.getElementById("passportPhotoPreview");
-
-  const idInput = document.getElementById("regIdProof");
-  const idPreview = document.getElementById("idProofPreview");
-
-  if (photoInput && photoPreview) {
-    let photoUrl = null;
-
-    photoInput.addEventListener("change", () => {
-      photoPreview.innerHTML = "";
-
-      if (photoUrl) {
-        URL.revokeObjectURL(photoUrl);
-        photoUrl = null;
-      }
-
-      const file = photoInput.files?.[0];
-      if (!file) return;
-
-      if (!validatePassportPhoto(
-        photoInput,
-        document.getElementById("registerAlert")
-      )) {
-        photoInput.value = "";
-        return;
-      }
-
-      photoUrl = URL.createObjectURL(file);
-
-      const img = document.createElement("img");
-      img.src = photoUrl;
-      img.alt = "Passport photo preview";
-
-      const removeBtn = document.createElement("button");
-      removeBtn.type = "button";
-      removeBtn.textContent = "Remove Photo";
-      removeBtn.className = "file-remove-btn";
-
-      removeBtn.addEventListener("click", () => {
-        photoInput.value = "";
-        photoPreview.innerHTML = "";
-
-        if (photoUrl) {
-          URL.revokeObjectURL(photoUrl);
-          photoUrl = null;
-        }
-      });
-
-      photoPreview.append(img, removeBtn);
-    });
-  }
-
-  if (idInput && idPreview) {
-    let idUrl = null;
-
-    idInput.addEventListener("change", () => {
-      idPreview.innerHTML = "";
-
-      if (idUrl) {
-        URL.revokeObjectURL(idUrl);
-        idUrl = null;
-      }
-
-      const file = idInput.files?.[0];
-      if (!file) return;
-
-      if (!validateFileInput(
-        idInput,
-        document.getElementById("registerAlert")
-      )) {
-        idInput.value = "";
-        return;
-      }
-
-      idUrl = URL.createObjectURL(file);
-
-      const fileName = document.createElement("p");
-      fileName.textContent = file.name;
-
-      const previewContent = document.createElement("div");
-
-      if (file.type === "application/pdf" ||
-          file.name.toLowerCase().endsWith(".pdf")) {
-        const pdf = document.createElement("iframe");
-        pdf.src = idUrl;
-        pdf.width = "100%";
-        pdf.height = "250";
-        pdf.title = "ID proof PDF preview";
-        previewContent.appendChild(pdf);
-      } else {
-        const img = document.createElement("img");
-        img.src = idUrl;
-        img.alt = "ID proof preview";
-        previewContent.appendChild(img);
-      }
-
-      const removeBtn = document.createElement("button");
-      removeBtn.type = "button";
-      removeBtn.textContent = "Remove ID Proof";
-      removeBtn.className = "file-remove-btn";
-
-      removeBtn.addEventListener("click", () => {
-        idInput.value = "";
-        idPreview.innerHTML = "";
-
-        if (idUrl) {
-          URL.revokeObjectURL(idUrl);
-          idUrl = null;
-        }
-      });
-
-      idPreview.append(fileName, previewContent, removeBtn);
-    });
-  }
+  setupFileActions("regPassportPhoto", "passportPhotoPreview", validatePassportPhoto);
+  setupFileActions("regIdProof", "idProofPreview", validateFileInput);
 }
 
+function setupFileActions(inputId, boxId, validate) {
+  const input = document.getElementById(inputId);
+  const box = document.getElementById(boxId);
+  if (!input || !box) return;
+
+  let url = null;
+  const clear = () => {
+    box.innerHTML = "";
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+  };
+
+  input.addEventListener("change", () => {
+    clear();
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (!validate(input, document.getElementById("registerAlert"))) {
+      input.value = "";
+      return;
+    }
+
+    url = URL.createObjectURL(file);
+    const isPdf = file.name.toLowerCase().endsWith(".pdf");
+
+    const card = document.createElement("div");
+    card.className = "upload-card";
+    card.innerHTML = `
+      <div class="upload-info">
+        <div>
+          <div class="upload-name"></div>
+          <div class="upload-sub">Selected file</div>
+        </div>
+        <span class="upload-badge">Uploaded</span>
+      </div>
+      <div class="upload-actions">
+        <button type="button" class="upload-btn preview">👁 Preview</button>
+        <button type="button" class="upload-btn remove">🗑 Remove</button>
+      </div>`;
+
+    card.querySelector(".upload-name").textContent = file.name;
+    card.querySelector(".preview").addEventListener("click", () =>
+      openFileViewer(url, isPdf, file.name));
+    card.querySelector(".remove").addEventListener("click", () => {
+      input.value = "";
+      clear();
+    });
+
+    box.appendChild(card);
+  });
+}
 
 /* ---------------------------------------------------------
    Role card navigation (index.html)

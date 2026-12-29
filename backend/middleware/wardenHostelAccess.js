@@ -132,6 +132,7 @@ function notificationVisibleToHostel(n, ids) {
     if (!ids) return true; // Admin / student requests
     const audience = String(n.audience || "").trim().toLowerCase();
     if (audience !== "warden" && audience !== "all") return false;
+   if (["Room Added", "Room Updated", "Room Deleted"].includes(n.title)) return true;
     const sid = notificationStudentId(n);
     return sid ? ids.has(sid) : true; // general notices (no student) stay visible
 }

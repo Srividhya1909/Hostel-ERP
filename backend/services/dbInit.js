@@ -1,4 +1,3 @@
-
 const fs = require("fs");
 const path = require("path");
 const { readCSV, writeCSV } = require("./csvService");
@@ -22,7 +21,6 @@ const BLOCKS_CSV = path.join(dbDir, "blocks.csv");
 const DEPARTMENTS_CSV = path.join(dbDir, "departments.csv");
 const ROLES_CSV = path.join(dbDir, "roles.csv");
 const PERMISSIONS_CSV = path.join(dbDir, "permissions.csv");
-const SUPERVISORS_CSV = path.join(dbDir, "supervisors.csv");
 const AUDIT_CSV = path.join(dbDir, "audit_logs.csv");
 const HOSTEL_CONFIG_JSON = path.join(dbDir, "hostel_config.json");
 const SYSTEM_SETTINGS_JSON = path.join(dbDir, "system_settings.json");
@@ -418,204 +416,6 @@ async function initDB() {
             }
         ];
 
-        await writeCSV(NOTIFICATIONS_CSV, notificationHeaders, initialNotifs);
-    }
-
-    // 4. Initialize rooms.csv if missing
-    if (!fs.existsSync(ROOMS_CSV)) {
-        const blocks = ["A", "B", "C", "D"];
-        const floors = [1, 2, 3];
-        const roomsList = [];
-
-        const approvedWithRoom = students.filter(
-            s => s.status?.toLowerCase() === "approved" && s.room_no
-        );
-
-        blocks.forEach(b => {
-            floors.forEach(f => {
-                for (let num = 1; num <= 20; num++) {
-                    const padNum = String(num).padStart(2, "0");
-                    const roomId = `${b}${f}${padNum}`;
-
-                    const occupantsList = approvedWithRoom.filter(
-                        s => s.room_no.trim() === roomId
-                    );
-
-                    const occupiedCount = occupantsList.length;
-                    let status = "Available";
-
-                    if (occupiedCount >= 4) {
-                        status = "Full";
-                    } else if (occupiedCount > 0) {
-                        status = "Partially Filled";
-                    }
-
-                    roomsList.push({
-                        room_id: roomId,
-                        block: b,
-                        floor: String(f),
-                        capacity: "4",
-                        occupied: String(occupiedCount),
-                        status,
-                        maintenance: "false",
-                        occupants: occupantsList
-                            .map(o => o.roll_no || o.admission_no)
-                            .join(";")
-                    });
-                }
-            });
-        });
-
-        await writeCSV(ROOMS_CSV, roomHeaders, roomsList);
-    }
-
-    // 5. Initialize notifications.csv if missing
-    if (!fs.existsSync(NOTIFICATIONS_CSV)) {
-        const initialNotifs = [
-            {
-                id: "1",
-                type: "info",
-                title: "Welcome to HostelERP",
-                text: "Your hostel management system is fully connected and active.",
-                time: new Date().toISOString(),
-                read: "false",
-                roll: "24AI001",
-                audience: "student"
-            },
-            {
-                id: "2",
-                type: "success",
-                title: "Outpass Approved",
-                text: "Your Outpass Request has been approved by the Warden. Token: OTP-240814-204",
-                time: new Date().toISOString(),
-                read: "false",
-                roll: "24AI001",
-                audience: "student"
-            },
-            {
-                id: "3",
-                type: "info",
-                title: "New Outpass Request",
-                text: "janu (24AI009) applied for an Outpass.",
-                time: new Date().toISOString(),
-                read: "false",
-                roll: "",
-                audience: "warden"
-            },
-            {
-                id: "4",
-                type: "info",
-                title: "New Leave Request",
-                text: "Lavanya (26AI015) applied for a 3-day leave.",
-                proof: "",
-                status: "Pending",
-                token_no: "",
-                rejection_reason: "",
-                approved_by: "",
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString()
-            }
-        ];
-
-        await writeCSV(NOTIFICATIONS_CSV, notificationHeaders, initialNotifs);
-    }
-
-    // 4. Initialize rooms.csv if missing
-    if (!fs.existsSync(ROOMS_CSV)) {
-        const blocks = ["A", "B", "C", "D"];
-        const floors = [1, 2, 3];
-        const roomsList = [];
-
-        const approvedWithRoom = students.filter(
-            s => s.status?.toLowerCase() === "approved" && s.room_no
-        );
-
-        blocks.forEach(b => {
-            floors.forEach(f => {
-                for (let num = 1; num <= 20; num++) {
-                    const padNum = String(num).padStart(2, "0");
-                    const roomId = `${b}${f}${padNum}`;
-
-                    const occupantsList = approvedWithRoom.filter(
-                        s => s.room_no.trim() === roomId
-                    );
-
-                    const occupiedCount = occupantsList.length;
-                    let status = "Available";
-
-                    if (occupiedCount >= 4) {
-                        status = "Full";
-                    } else if (occupiedCount > 0) {
-                        status = "Partially Filled";
-                    }
-
-                    roomsList.push({
-                        room_id: roomId,
-                        block: b,
-                        floor: String(f),
-                        capacity: "4",
-                        occupied: String(occupiedCount),
-                        status,
-                        maintenance: "false",
-                        occupants: occupantsList
-                            .map(o => o.roll_no || o.admission_no)
-                            .join(";")
-                    });
-                }
-            });
-        });
-
-        await writeCSV(ROOMS_CSV, roomHeaders, roomsList);
-    }
-
-    // 5. Initialize notifications.csv if missing
-    if (!fs.existsSync(NOTIFICATIONS_CSV)) {
-        const initialNotifs = [
-            {
-                id: "1",
-                type: "info",
-                title: "Welcome to HostelERP",
-                text: "Your hostel management system is fully connected and active.",
-                time: new Date().toISOString(),
-                read: "false",
-                roll: "24AI001",
-                audience: "student"
-            },
-            {
-                id: "2",
-                type: "success",
-                title: "Outpass Approved",
-                text: "Your Outpass Request has been approved by the Warden. Token: OTP-240814-204",
-                time: new Date().toISOString(),
-                read: "false",
-                roll: "24AI001",
-                audience: "student"
-            },
-            {
-                id: "3",
-                type: "info",
-                title: "New Outpass Request",
-                text: "janu (24AI009) applied for an Outpass.",
-                time: new Date().toISOString(),
-                read: "false",
-                roll: "",
-                audience: "warden"
-            },
-            {
-                id: "4",
-                type: "info",
-                title: "New Leave Request",
-                text: "Lavanya (26AI015) applied for a 3-day leave.",
-                proof: "",
-                status: "Pending",
-                token_no: "",
-                rejection_reason: "",
-                approved_by: "",
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString()
-            }
-        ];
-
         await writeCSV(OUTPASS_CSV, outpassHeaders, initialOutpasses);
     }
 
@@ -772,16 +572,6 @@ async function initDB() {
             { id: "description", title: "description" },
             { id: "status", title: "status" }
         ],
-        supervisors: [
-            { id: "supervisor_id", title: "supervisor_id" },
-            { id: "full_name", title: "full_name" },
-            { id: "email", title: "email" },
-            { id: "phone_no", title: "phone_no" },
-            { id: "department", title: "department" },
-            { id: "password", title: "password" },
-            { id: "status", title: "status" },
-            { id: "created_at", title: "created_at" }
-        ],
         audit: [
             { id: "id", title: "id" },
             { id: "admin_id", title: "admin_id" },
@@ -813,7 +603,6 @@ async function initDB() {
             { permission_id: "P-REPORTS", name: "View Reports", description: "Generate administrative reports", status: "Active" },
             { permission_id: "P-AUDIT", name: "View Audit Logs", description: "Review administrative actions", status: "Active" }
         ],
-        supervisors: [],
         audit: []
     };
 
@@ -823,7 +612,6 @@ async function initDB() {
             departments: DEPARTMENTS_CSV,
             roles: ROLES_CSV,
             permissions: PERMISSIONS_CSV,
-            supervisors: SUPERVISORS_CSV,
             audit: AUDIT_CSV
         }[key];
 
@@ -947,7 +735,6 @@ module.exports = {
     DEPARTMENTS_CSV,
     ROLES_CSV,
     PERMISSIONS_CSV,
-    SUPERVISORS_CSV,
     AUDIT_CSV,
     HOSTEL_CONFIG_JSON,
     SYSTEM_SETTINGS_JSON
