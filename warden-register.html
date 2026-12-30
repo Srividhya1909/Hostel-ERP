@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Warden Registration | Hostel Management ERP</title>
 <link rel="stylesheet" href="css/style.css">
+<style>
+  .upload-card{margin-top:10px;padding:14px;border:1px solid #d5ddec;border-radius:14px;background:#fff}
+  .upload-info{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+  .upload-info>div{min-width:0}
+  .upload-name{font-weight:600;overflow-wrap:anywhere}
+  .upload-sub{font-size:13px;color:#64748b}
+  .upload-badge{flex:none;padding:3px 10px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:12px;font-weight:600}
+  .upload-actions{display:flex;gap:10px}
+  .upload-btn{flex:1;padding:8px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#334155;font:inherit;font-weight:600;cursor:pointer}
+  .upload-btn.remove{border-color:#ef4444;color:#dc2626}
+</style>
 </head>
 <body>
 <div class="bg-texture"></div>
@@ -29,7 +40,7 @@
       <div class="field two-col">
         <div class="field">
           <label for="regEmployeeId">Employee ID</label>
-          <input type="text" id="regEmployeeId" name="employeeId" placeholder="e.g. WRD1001" required>
+          <input type="text" id="regEmployeeId" name="employeeId" placeholder="Enter employee ID" required>
         </div>
         <div class="field">
           <label for="regName">Name</label>
@@ -58,7 +69,7 @@
       <div class="field two-col">
         <div class="field">
           <label for="regEmail">Email</label>
-          <input type="email" id="regEmail" name="email" placeholder="you@example.com" required>
+          <input type="email" id="regEmail" name="email" placeholder="Enter email" required>
         </div>
         <div class="field">
   <label for="regPhone">Phone</label>
@@ -66,7 +77,7 @@
     type="tel"
     id="regPhone"
     name="phone"
-    placeholder="10-digit mobile number"
+    placeholder="Enter phone number"
     inputmode="numeric"
     pattern="[0-9]{10}"
     minlength="10"
@@ -111,63 +122,12 @@
       </div>
 
     <div class="field" style="margin-top:16px;">
-    <label for="regIdProof">ID Proof</label>
+        <label for="regIdProof">ID Proof</label>
+        <input type="file" id="regIdProof" name="idProof" accept=".jpg,.jpeg,.png,.pdf" required>
+        <span class="field-hint">JPG, PNG, or PDF — max size 1 MB</span>
+        <div id="idProofPreview"></div>
+      </div>
 
-    <div style="display:flex; align-items:center; gap:10px;">
-        <input
-            type="file"
-            id="regIdProof"
-            name="idProof"
-            accept=".jpg,.jpeg,.png,.pdf"
-            required
-            style="flex:1; min-width:0;"
-        >
-
-        <button
-            type="button"
-            id="previewIdProof"
-            style="display:none; padding:9px 16px; background:#2563eb; color:white; border:none; border-radius:8px; cursor:pointer;"
-        >
-            <i class="fa-solid fa-eye"></i> Preview
-        </button>
-    </div>
-
-    <span class="field-hint">JPG, PNG, or PDF — max size 1 MB</span>
-</div>
-    <div id="idProofModal" style="
-    display:none;
-    position:fixed;
-    inset:0;
-    background:rgba(0,0,0,0.7);
-    z-index:9999;
-    justify-content:center;
-    align-items:center;
-    padding:20px;
-">
-    <div style="
-        background:white;
-        width:90%;
-        max-width:750px;
-        height:85vh;
-        border-radius:12px;
-        padding:15px;
-        position:relative;
-    ">
-        <button type="button" id="closeIdProof"
-            style="float:right; padding:7px 14px; cursor:pointer;">
-            ✕ Close
-        </button>
-
-        <div style="clear:both; height:15px;"></div>
-
-        <img id="idProofImage"
-            style="display:none; max-width:100%; max-height:70vh; margin:auto;">
-
-        <iframe id="idProofPDF"
-            style="display:none; width:100%; height:70vh; border:none;">
-        </iframe>
-    </div>
-</div>
       <button type="submit" class="btn-primary" style="margin-top:20px;">Register</button>
     </form>
 
@@ -180,66 +140,24 @@
 
 
 <script src="js/password-visibility.js"></script>
+<script src="js/file-viewer.js"></script>
 <script src="js/script.js"></script>
 
 <script>
-const idProofInput = document.getElementById("regIdProof");
-const previewButton = document.getElementById("previewIdProof");
-const modal = document.getElementById("idProofModal");
-const previewImage = document.getElementById("idProofImage");
-const previewPDF = document.getElementById("idProofPDF");
+  const idInput = document.getElementById("regIdProof");
 
-let idProofURL = null;
-
-// File selection and 1 MB validation
-idProofInput.addEventListener("change", function () {
-    const file = this.files[0];
-
-    previewButton.style.display = "none";
-
-    if (idProofURL) {
-        URL.revokeObjectURL(idProofURL);
-        idProofURL = null;
+  // Keep this page's 1 MB limit
+  idInput.addEventListener("change", () => {
+    if (idInput.files[0]?.size > 1024 * 1024) {
+      alert("File size must not exceed 1 MB.");
+      idInput.value = "";
     }
+  });
 
-    if (!file) return;
-
-    if (file.size > 1 * 1024 * 1024) {
-        alert("File size must not exceed 1 MB.");
-        this.value = "";
-        return;
-    }
-
-    idProofURL = URL.createObjectURL(file);
-    previewButton.style.display = "inline-block";
-});
-
-// Preview button
-previewButton.addEventListener("click", function () {
-    const file = idProofInput.files[0];
-
-    if (!file || !idProofURL) return;
-
-    previewImage.style.display = "none";
-    previewPDF.style.display = "none";
-
-    if (file.type === "application/pdf") {
-        previewPDF.src = idProofURL;
-        previewPDF.style.display = "block";
-    } else {
-        previewImage.src = idProofURL;
-        previewImage.style.display = "block";
-    }
-
-    modal.style.display = "flex";
-});
-
-// Close preview
-document.getElementById("closeIdProof").addEventListener("click", function () {
-    modal.style.display = "none";
-    previewPDF.src = "";
-    previewImage.src = "";
-});
+  // Clear the preview card after a successful registration
+  idInput.form.addEventListener("reset", () => {
+    document.getElementById("idProofPreview").innerHTML = "";
+  });
 </script>
 
 </body>

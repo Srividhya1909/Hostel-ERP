@@ -49,7 +49,6 @@
   .qr-counter { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 14px 16px; text-align: center; }
   .qr-counter h4 { font-size: 22px; font-weight: 700; }
   .qr-counter p { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
-  .help-list { margin: 8px 0 0 18px; font-size: 12.5px; color: var(--text-muted); line-height: 1.7; }
 </style>
 </head>
     <div id="photoModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:99999; justify-content:center; align-items:center;" onclick="this.style.display='none'">
@@ -137,7 +136,7 @@
                 <div class="empty-state">
                   <i class="fa-solid fa-qrcode"></i>
                   <h4>No QR scanned yet</h4>
-                  <p>Scan a QR code, upload a photo of one, or enter a token to see the student's details here.</p>
+                  <p>Scan a QR code,enter a token to see the student's details here.</p>
                 </div>
               </div>
             </div>
@@ -148,16 +147,6 @@
                 <a href="#" id="refreshHistoryLink">Refresh</a>
               </div>
               <div id="historyList"></div>
-            </div>
-
-            <div class="card panel" style="margin-top:20px;">
-              <div class="panel-title"><span>If the camera will not start</span></div>
-              <ul class="help-list">
-                <li>Open the portal as <strong>http://localhost:3000/gatekeeper/qr-scan.html</strong>. Browsers block cameras on plain IP addresses and on <code>file://</code> pages.</li>
-                <li>Allow camera access when the browser asks. If you blocked it earlier, click the padlock in the address bar and reset the camera permission.</li>
-                <li>Close any other app using the webcam (Zoom, Teams, Meet, the Camera app).</li>
-                <li>Still stuck? Use <strong>Scan from Photo</strong> or type the token &mdash; both verify exactly the same way.</li>
-              </ul>
             </div>
           </div>
         </div>
@@ -502,7 +491,6 @@
 
       const qrStatusRow = isReturnQr ? `
           <div><div class="dt">QR Status</div><div class="dd" style="color:#15803D;">${data.qr_status || "ACTIVE"}</div></div>
-          <div><div class="dt">Valid Until</div><div class="dd">${data.valid_until ? new Date(data.valid_until).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—"}</div></div>
       ` : "";
 
       resultBox.innerHTML = `
