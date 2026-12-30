@@ -274,18 +274,7 @@ function getResidents() {
 
 
 function getUnallocatedResidents() {
-
-  // Prefer the backend waiting list.
-  if (backendWaitingStudents.length > 0) {
-    return backendWaitingStudents;
-  }
-
-  // Fallback to registrations if waiting list is empty.
-  return getRegistrations().filter(r =>
-    String(r.status).toLowerCase() !== "rejected" &&
-    String(r.status).toLowerCase() !== "inactive" &&
-    (!r.room || r.room === "Not Allocated" || r.room.trim() === "")
-  );
+  return backendWaitingStudents;
 }
 
 

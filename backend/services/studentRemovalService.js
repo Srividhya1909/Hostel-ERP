@@ -199,10 +199,27 @@ async function permanentlyRemoveStudentRecord(
             const updatedRooms = rooms &&
                 updateRoomOccupancy(rooms, remainingStudents, student.room_no);
             const roomValue = String(student.room_no || "").trim();
-            const previousRoom = normalize(roomValue) === "not allocated"
+                        let previousRoom = normalize(roomValue) === "not allocated"
                 ? ""
                 : roomValue;
-            const previousBlock = (previousRoom.match(/^([A-Z])/i) || [])[1] || "";
+            let previousBlock = (previousRoom.match(/^([A-Z])/i) || [])[1] || "";
+
+            // No room now: use the last room this student was removed from
+            if (!previousRoom) {
+                const removalsFile = path.join(
+                    path.dirname(dataFiles.students), "room_removals.csv"
+                );
+                const removals = fs.existsSync(removalsFile)
+                    ? await csvService.readCSV(removalsFile)
+                    : [];
+                const last = removals
+                    .filter(row => normalize(row.roll_no) === targetRoll)
+                    .sort((a, b) => String(b.removed_at).localeCompare(String(a.removed_at)))[0];
+                if (last) {
+                    previousRoom = last.room_no || "";
+                    previousBlock = last.block || "";
+                }
+            }
             const vacatedRecord = {
                 roll_no: student.roll_no || "",
                 admission_no: student.admission_no || "",
