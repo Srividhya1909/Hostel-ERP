@@ -171,6 +171,25 @@ const registerStudent = async (req, res) => {
     try {
         const student = req.body;
         const rollNo = String(student.roll_no || "").trim();
+        const password = typeof student.password === "string" ? student.password : "";
+        const unmetPasswordRules = [];
+
+        if (password.length < 8) unmetPasswordRules.push("at least 8 characters");
+        if (!/[A-Z]/.test(password)) unmetPasswordRules.push("at least one uppercase letter (A-Z)");
+        if (!/[a-z]/.test(password)) unmetPasswordRules.push("at least one lowercase letter (a-z)");
+        if (!/[^A-Za-z0-9\s]/.test(password)) {
+            unmetPasswordRules.push("at least one special character (e.g. @, #, $, !)");
+        }
+
+        if (unmetPasswordRules.length) {
+            const requiredRules = unmetPasswordRules.length === 1
+                ? unmetPasswordRules[0]
+                : `${unmetPasswordRules.slice(0, -1).join(", ")} and ${unmetPasswordRules[unmetPasswordRules.length - 1]}`;
+            return res.status(400).json({
+                success: false,
+                message: `Password must include ${requiredRules}.`
+            });
+        }
 
         if (!rollNo) {
             return res.status(400).json({
@@ -204,7 +223,7 @@ const registerStudent = async (req, res) => {
         student.id_proof = req.files?.idProof?.[0]?.filename || req.body.id_proof || "";
         student.passport_photo = path.basename(passportPhoto.filename);
 
-        student.password = await bcrypt.hash(student.password || "password123", 10);
+        student.password = await bcrypt.hash(password, 10);
         student.room_no = student.room_no || "";
         student.bed = student.bed || "";
         student.status = "Pending";

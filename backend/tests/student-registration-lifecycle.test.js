@@ -87,6 +87,21 @@ test("registration approval and rejection lifecycle preserves both CSV files cor
     const passportPath = path.join(directory, "passport.jpg");
     fs.writeFileSync(passportPath, "photo");
 
+    const invalidPasswords = [
+        { password: "", missingRule: "at least 8 characters" },
+        { password: "Short1!", missingRule: "at least 8 characters" },
+        { password: "lowercase1!", missingRule: "at least one uppercase letter (A-Z)" },
+        { password: "UPPERCASE1!", missingRule: "at least one lowercase letter (a-z)" },
+        { password: "Uppercase1", missingRule: "at least one special character" }
+    ];
+    for (const { password, missingRule } of invalidPasswords) {
+        const invalidRegistration = mockResponse();
+        await controller.registerStudent({ body: { password } }, invalidRegistration);
+        assert.equal(invalidRegistration.statusCode, 400);
+        assert.equal(invalidRegistration.body.success, false);
+        assert.ok(invalidRegistration.body.message.includes(missingRule));
+    }
+
     const registration = mockResponse();
     await controller.registerStudent({
         body: {
@@ -98,7 +113,7 @@ test("registration approval and rejection lifecycle preserves both CSV files cor
             department: "Computer Science",
             year: "1",
             parents_phone: "5550002",
-            password: "password",
+            password: "Student#2026",
             address: "Test address",
             id_proof: "id-proof.jpg"
         },
