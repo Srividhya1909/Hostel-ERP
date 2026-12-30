@@ -688,7 +688,7 @@ const sendLeaveApprovalEmail = async (
     return info;
 };
 
-const sendReturnQrEmail = async (student, request, movement, qrDataUrl) => {
+const sendReturnQrEmail = async (student, request, movement, qrDataUrl, inCode) => {
     requireEmailConfiguration();
     if (!student.email) {
         throw new Error("Student email is missing.");
@@ -717,6 +717,8 @@ const sendReturnQrEmail = async (student, request, movement, qrDataUrl) => {
                     valid until it is successfully scanned at the gate.
                 </p>
                 <img src="cid:${qrContentId}" alt="Return QR code">
+                <p>Student IN Token: <strong style="font-size:20px;">${inCode || ""}</strong></p>
+<p>If the QR cannot be scanned, give this token to the gatekeeper.</p>
                 <p>${requestType} ID: ${request.id}</p>
                 <p>Movement ID: ${movement.movement_id}</p>
                 <p>Regards,<br><strong>Hostel Management Team</strong></p>

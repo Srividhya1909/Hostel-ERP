@@ -24,7 +24,23 @@ const { generateSecureToken, buildReturnQrPayload, generateQrDataUrl } = require
 function effectiveStatus(row) {
     return String(row.status || "").toUpperCase() || "EXPIRED";
 }
+// Short code the gatekeeper can type for Student IN
+function returnCode(token) {
+    const hash = require('crypto').createHash('sha256').update(String(token)).digest('hex');
+    return `IN-${hash.slice(0, 8).toUpperCase()}`;
+}
 
+async function findReturnTokenByCode(code) {
+    const wanted = String(code || '').trim().toUpperCase();
+    if (!wanted.startsWith('IN-')) return null;
+    const rows = await readCSV(QR_TOKENS_CSV);
+    const row = rows.find(r =>
+        String(r.token_id || '').startsWith('RTN-') &&
+        String(r.status || '').toUpperCase() === 'ACTIVE' &&
+        returnCode(r.token) === wanted
+    );
+    return row ? row.token : null;
+}
 /**
  * Issue a brand-new single-use return QR for a student who was just
  * marked OUT. Called once per exit, from gatekeeperController.studentOut.
@@ -54,6 +70,7 @@ async function issueReturnToken({ requestType, requestId, studentId, rollNo, mov
 
         const qrString = buildReturnQrPayload({ token });
         const qrDataUrl = await generateQrDataUrl(qrString);
+        inCode: returnCode(token),
 
         rows.unshift(row);
         await writeCSV(QR_TOKENS_CSV, qrTokenHeaders, rows);
@@ -61,6 +78,7 @@ async function issueReturnToken({ requestType, requestId, studentId, rollNo, mov
         return {
             qrString,
             qrDataUrl,
+            inCode: returnCode(token),
             generatedAt: row.generated_at,
             expiresAt: ""
         };
@@ -264,6 +282,7 @@ async function hasReturnTokenForMovement(movementId) {
 }
 
 module.exports = {
+    findReturnTokenByCode,
     issueReturnToken,
     issueExitToken,
     bindExitTokenToMovement,
