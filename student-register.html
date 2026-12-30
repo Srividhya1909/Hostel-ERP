@@ -411,11 +411,13 @@
           </label>
 
           <textarea
-            id="regAddress"
-            name="address"
-            placeholder="Permanent address"
-            required
-          ></textarea>
+  id="regAddress"
+  name="address"
+  placeholder="Permanent address (10–250 characters)"
+  minlength="10"
+  maxlength="250"
+  required
+></textarea>
 
         </div>
 
@@ -441,6 +443,7 @@
                 name="password"
                 placeholder="Create password"
                 autocomplete="new-password"
+                aria-describedby="regPasswordRequirements"
                 required
               >
 
@@ -458,6 +461,10 @@
               </button>
 
             </div>
+
+            <span class="field-hint" id="regPasswordRequirements">
+              At least 8 characters, with an uppercase letter, a lowercase letter, and a special character (e.g. @, #, $, !).
+            </span>
 
           </div>
 

@@ -1,4 +1,6 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1798558302316,admin,UPDATE,departments,Msc physics,"{""department_name"":""Msc physics"",""status"":""Active""}",2026-12-29T15:31:42.316Z
+AUD-1798557769767,admin,LOGIN,admin,admin,Admin login,2026-12-29T15:22:49.767Z
 AUD-1798531719147,admin,LOGIN,admin,admin,Admin login,2026-12-29T08:08:39.147Z
 AUD-1798530994130,admin,DELETE,wardens,WRD003,Warden Dhanam permanently deleted,2026-12-29T07:56:34.130Z
 AUD-1798530901380,admin,APPROVE_WARDEN,wardens,WRD003,Warden registration approved,2026-12-29T07:55:01.380Z
