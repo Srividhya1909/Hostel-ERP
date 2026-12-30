@@ -617,7 +617,28 @@
             submitButton.textContent = "Profile Loading Failed";
         }
     }
+    const problemsByCategory = {
+        "Maintenance": ["Door", "Window", "Wall / Ceiling", "Floor / Tiles", "Lock / Handle"],
+        "Electrical": ["Fan", "Light", "Electrical Socket", "Switch", "Wiring"],
+        "Plumbing": ["Tap", "Pipe Leakage", "Toilet / Flush", "Drain Blockage", "Shower"],
+        "Cleanliness": ["Room Cleaning", "Bathroom Cleaning", "Garbage", "Pests / Insects"],
+        "Furniture": ["Cot / Bed", "Table", "Chair", "Cupboard"],
+        "Water Supply": ["No Water", "Low Pressure", "Dirty Water", "No Hot Water"],
+        "Other": []
+    };
 
+    document.getElementById("issueCategory").addEventListener("change", function () {
+        const problemSelect = document.getElementById("roomAmenity");
+
+        // Clear the old list, then add the items for this category
+        problemSelect.length = 0;
+        problemSelect.add(new Option("Select Problem Area", ""));
+
+        const items = problemsByCategory[this.value];
+        if (!items) return;
+
+        [...items, "Other"].forEach(item => problemSelect.add(new Option(item, item)));
+    });
 
     // =====================================================
     // SHOW SELECTED LOCATION
