@@ -41,17 +41,31 @@
           <div class="panel-title"><span>Student and room details</span></div>
           <div class="detail-grid">
             <div class="d-item"><span>Student Name</span><p id="studentName"></p></div>
-            <div class="d-item"><span>Admission Number</span><p id="admissionNo"></p></div>
             <div class="d-item"><span>Roll Number</span><p id="rollNo"></p></div>
             <div class="d-item"><span>Current Room</span><p id="currentRoom"></p></div>
           </div>
-          <div class="feature-field" style="margin-top:18px;">
-            <label for="newRoom">New room (available rooms only)</label>
-            <select id="newRoom" required><option value="">Loading rooms...</option></select>
+          <div class="feature-grid" style="margin-top:18px;">
+            <div class="feature-field">
+              <label for="newBlock">Hostel Block</label>
+              <select id="newBlock" required disabled><option value="">Select Block</option></select>
+            </div>
+            <div class="feature-field">
+              <label for="newFloor">Floor</label>
+              <select id="newFloor" required disabled><option value="">Select Floor</option></select>
+            </div>
+            <div class="feature-field">
+              <label for="newRoom">Room Number</label>
+              <select id="newRoom" required disabled><option value="">Select Room</option></select>
+            </div>
+            <div class="feature-field">
+              <label for="newBed">Bed Number</label>
+              <select id="newBed" required disabled><option value="">Select Bed</option></select>
+            </div>
           </div>
           <div class="detail-grid" style="margin-top:15px;">
             <div class="d-item"><span>Current Room</span><p id="confirmCurrentRoom"></p></div>
             <div class="d-item"><span>New Room</span><p id="confirmNewRoom">Select a room</p></div>
+            <div class="d-item"><span>New Bed</span><p id="confirmNewBed">Select a bed</p></div>
           </div>
           <button class="btn btn-primary" id="transferButton" type="button" disabled style="margin-top:18px;">
             <i class="fa-solid fa-right-left"></i> Confirm Transfer

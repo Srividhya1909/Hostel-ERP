@@ -68,7 +68,19 @@ async function updateStudentsAtomically(studentsList) {
     await writeCSV(studentsCsv, studentHeaders, studentsList);
 
     try {
-        await writeCSV(registrationsCsv, studentHeaders, studentsList);
+        const registrations = fs.existsSync(registrationsCsv)
+            ? await readCSV(registrationsCsv)
+            : [];
+        const studentsByRoll = new Map(studentsList
+            .map(student => [String(student.roll_no || "").trim().toLowerCase(), student])
+            .filter(([roll]) => Boolean(roll)));
+        const mergedRegistrations = registrations.map(registration => {
+            const student = studentsByRoll.get(
+                String(registration.roll_no || "").trim().toLowerCase()
+            );
+            return student ? { ...registration, ...student } : registration;
+        });
+        await writeCSV(registrationsCsv, studentHeaders, mergedRegistrations);
     } catch (e) {
         console.warn("Could not sync registrations.csv:", e.message);
     }

@@ -249,6 +249,66 @@ async function submitGrievance(req, res) {
     }
 }
 
+// STUDENT: VIEW OWN GRIEVANCE HISTORY
+// GET /api/grievances/student/:login_id/history
+async function getStudentGrievanceHistory(req, res) {
+    const loginId = clean(req.params.login_id).toLowerCase();
+    if (!loginId) {
+        return res.status(400).json({
+            success: false,
+            message: "Student login ID is required."
+        });
+    }
+
+    try {
+        const students = await readCSV(studentsCsv);
+        const student = students.find(item =>
+            clean(item.roll_no).toLowerCase() === loginId ||
+            clean(item.email).toLowerCase() === loginId
+        );
+
+        if (!student || clean(student.status).toLowerCase() !== "approved") {
+            return res.status(404).json({
+                success: false,
+                message: "Approved student profile not found."
+            });
+        }
+
+        const studentId = clean(
+            student.roll_no || student.admission_no || student.email
+        ).toLowerCase();
+        const grievances = await readCSV(GRIEVANCES_CSV);
+        const studentGrievances = grievances
+            .filter(item =>
+                grievanceRole(item) === "student" &&
+                clean(item.submitted_by_id).toLowerCase() === studentId
+            )
+            .sort((a, b) =>
+                clean(b.submitted_at).localeCompare(clean(a.submitted_at))
+            )
+            .map(item => ({
+                grievance_id: item.grievance_id,
+                issue_category: item.issue_category,
+                amenity: item.amenity,
+                location_details: item.location_details,
+                description: item.description,
+                submitted_at: item.submitted_at,
+                status: item.status
+            }));
+
+        return res.status(200).json({
+            success: true,
+            grievances: studentGrievances
+        });
+    } catch (error) {
+        console.error("Get student grievance history error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to load grievance history."
+        });
+    }
+}
+
 // ======================================================
 // WARDEN: VIEW STUDENT GRIEVANCES
 // GET /api/grievances
@@ -623,6 +683,7 @@ async function adminUpdateGrievanceStatus(req, res) {
 
 module.exports = {
     submitGrievance,
+    getStudentGrievanceHistory,
     getGrievances,
     updateGrievanceStatus,
     submitWardenGrievance,

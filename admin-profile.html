@@ -6,6 +6,38 @@
 <title>My Profile | HostelERP Admin Portal</title>
 <link rel="stylesheet" href="warden_dashboard.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  .admin-password-panel { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(11,61,145,0.08); }
+  .admin-password-panel[hidden] { display: none; }
+  .admin-password-panel h3 { margin-bottom: 6px; }
+  .admin-password-panel > p { color: var(--text-muted); font-size: 13px; margin-bottom: 16px; }
+  .admin-password-field { margin-bottom: 14px; }
+  .admin-password-field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+  .admin-password-input { position: relative; }
+  .admin-password-input input { width: 100%; padding: 10px 44px 10px 12px; border: 1.5px solid rgba(11,61,145,0.16); border-radius: var(--radius-sm); background: var(--white); color: var(--text-main); font: inherit; }
+  .admin-password-input input:focus { outline: none; border-color: var(--royal-blue); }
+  .admin-password-input .toggle-pass { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: transparent; color: var(--text-muted); cursor: pointer; padding: 4px; }
+  .admin-password-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .admin-password-message { min-height: 18px; margin: 0 0 12px; font-size: 13px; }
+  .admin-password-message[data-state="error"] { color: var(--danger); }
+  .admin-password-message[data-state="success"] { color: var(--success); }
+  .admin-profile-edit-panel { margin-top: 20px; padding-top: 18px; border-top: 1px solid rgba(11,61,145,0.08); }
+  .admin-profile-edit-panel[hidden] { display: none; }
+  .admin-profile-edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .admin-edit-field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+  .admin-edit-field input { width: 100%; padding: 10px 12px; border: 1.5px solid rgba(11,61,145,0.16); border-radius: var(--radius-sm); background: var(--white); color: var(--text-main); font: inherit; }
+  .admin-edit-field input:focus { outline: none; border-color: var(--royal-blue); }
+  .admin-profile-edit-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .admin-profile-message { min-height: 18px; margin: 10px 0 12px; font-size: 13px; }
+  .admin-profile-message[data-state="error"] { color: var(--danger); }
+  .admin-profile-message[data-state="success"] { color: var(--success); }
+  @media (max-width: 860px) {
+    main.page > .dashboard-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  }
+  @media (max-width: 560px) {
+    .admin-profile-edit-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
 </head>
 <body>
 
@@ -22,18 +54,81 @@
           <p>Your administrator account details.</p>
         </div>
 
-        <div class="dashboard-grid" style="grid-template-columns: 340px 1fr;">
+        <div class="dashboard-grid" style="grid-template-columns: minmax(0, 340px) minmax(0, 1fr);">
           <div class="card glass-panel panel" style="text-align:center;">
             <div class="warden-avatar" style="width:90px; height:90px; font-size:30px; margin:0 auto 16px;" id="profileAvatar"></div>
             <h3 id="profileName" style="font-size:18px; margin-bottom:4px;"></h3>
             <p style="color:var(--text-muted); font-size:12.5px; margin-bottom:14px;" id="profileRole">Administrator</p>
             <span class="badge badge-approved" id="profileStatusBadge" style="margin-bottom:18px; display:inline-flex;"><i></i>Active</span>
+            <button class="btn btn-outline" style="width:100%; margin-bottom:10px;" id="changePasswordOpen" type="button" aria-expanded="false" aria-controls="changePasswordPanel"><i class="fa-solid fa-key"></i> Change Password</button>
             <button class="btn btn-danger" style="width:100%;" id="logoutBtnProfile"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
           </div>
 
           <div class="card panel">
-            <div class="panel-title"><span>Administrator Information</span></div>
+            <div class="panel-title">
+              <span>Administrator Information</span>
+              <button class="btn btn-outline btn-sm" id="editAdminProfileOpen" type="button" aria-expanded="false" aria-controls="editAdminProfilePanel"><i class="fa-solid fa-pen"></i> Edit Profile</button>
+            </div>
+            <p class="admin-profile-message" id="adminProfileLoadMessage" role="status" aria-live="polite"></p>
             <div class="detail-grid" id="profileDetails"></div>
+            <section class="admin-profile-edit-panel" id="editAdminProfilePanel" hidden aria-labelledby="editAdminProfileTitle">
+              <h3 id="editAdminProfileTitle">Edit Profile</h3>
+              <p style="color:var(--text-muted);font-size:13px;margin:6px 0 16px;">Update your administrator information.</p>
+              <form id="editAdminProfileForm" novalidate>
+                <div class="admin-profile-edit-grid">
+                  <div class="admin-edit-field">
+                    <label for="editAdminFullName">Full Name</label>
+                    <input id="editAdminFullName" name="full_name" type="text" maxlength="120" required>
+                  </div>
+                  <div class="admin-edit-field">
+                    <label for="editAdminDesignation">Designation</label>
+                    <input id="editAdminDesignation" name="designation" type="text" maxlength="120">
+                  </div>
+                  <div class="admin-edit-field">
+                    <label for="editAdminShift">Shift</label>
+                    <input id="editAdminShift" name="shift" type="text" maxlength="80">
+                  </div>
+                  <div class="admin-edit-field">
+                    <label for="editAdminEmail">Email Address</label>
+                    <input id="editAdminEmail" name="email" type="email" maxlength="254" required>
+                  </div>
+                  <div class="admin-edit-field">
+                    <label for="editAdminPhone">Phone Number</label>
+                    <input id="editAdminPhone" name="phone_no" type="tel" maxlength="50">
+                  </div>
+                </div>
+                <p class="admin-profile-message" id="editAdminProfileMessage" role="status" aria-live="polite"></p>
+                <div class="admin-profile-edit-actions">
+                  <button class="btn btn-primary" type="submit" id="saveAdminProfile"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+                  <button class="btn btn-ghost" type="button" id="cancelAdminProfile">Cancel</button>
+                </div>
+              </form>
+            </section>
+            <section class="admin-password-panel" id="changePasswordPanel" hidden aria-labelledby="changePasswordTitle">
+              <h3 id="changePasswordTitle">Change Password</h3>
+              <p>Choose a secure password for your administrator account.</p>
+              <form id="changePasswordForm" novalidate>
+                <div class="admin-password-field">
+                  <label for="newAdminPassword">New Password</label>
+                  <div class="admin-password-input">
+                    <input type="password" id="newAdminPassword" autocomplete="new-password" required>
+                    <button class="toggle-pass" type="button" data-target="newAdminPassword" data-password-label="new password" aria-label="Show new password"></button>
+                  </div>
+                </div>
+                <div class="admin-password-field">
+                  <label for="confirmAdminPassword">Confirm New Password</label>
+                  <div class="admin-password-input">
+                    <input type="password" id="confirmAdminPassword" autocomplete="new-password" required>
+                    <button class="toggle-pass" type="button" data-target="confirmAdminPassword" data-password-label="password confirmation" aria-label="Show password confirmation"></button>
+                  </div>
+                </div>
+                <p class="admin-password-message" id="changePasswordMessage" role="status" aria-live="polite"></p>
+                <div class="admin-password-actions">
+                  <button class="btn btn-primary" type="submit" id="saveAdminPassword"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+                  <button class="btn btn-ghost" type="button" id="cancelAdminPassword">Cancel</button>
+                </div>
+              </form>
+            </section>
           </div>
         </div>
       </main>
@@ -45,30 +140,143 @@
 <script src="rooms.js"></script>
 <script src="js/script.js"></script>
 <script src="warden_dashboard.js"></script>
+<script src="js/password-visibility.js"></script>
 <script src="admin-shell.js"></script>
 <script src="admin-data.js"></script>
 <script>
   const admin = initAdminShell("profile", { showSearch: false });
-  if (admin) {
-    document.getElementById("profileAvatar").textContent = initials(admin.name || "Admin");
-    document.getElementById("profileName").textContent = admin.name || "Admin";
-    document.getElementById("profileStatusBadge").textContent = admin.status || "Active";
+  const adminProfileApiBase = window.location.port === "3000" ? "" : "http://localhost:3000";
+  const adminProfileLoadMessage = document.getElementById("adminProfileLoadMessage");
+  const editAdminProfileOpen = document.getElementById("editAdminProfileOpen");
+  const editAdminProfilePanel = document.getElementById("editAdminProfilePanel");
+  const editAdminProfileForm = document.getElementById("editAdminProfileForm");
+  const editAdminProfileMessage = document.getElementById("editAdminProfileMessage");
+  const saveAdminProfile = document.getElementById("saveAdminProfile");
+  const cancelAdminProfile = document.getElementById("cancelAdminProfile");
+  let currentAdminProfile = {};
+
+  function adminProfileHeaders() {
+    return {
+      "Content-Type": "application/json",
+      "x-admin-id": localStorage.getItem(STORE_KEYS.adminSession) || ""
+    };
+  }
+
+  function fillAdminProfileEditForm(profile) {
+    document.getElementById("editAdminFullName").value = profile.full_name || "";
+    document.getElementById("editAdminDesignation").value = profile.designation || "";
+    document.getElementById("editAdminShift").value = profile.shift || "";
+    document.getElementById("editAdminEmail").value = profile.email || "";
+    document.getElementById("editAdminPhone").value = profile.phone_no || "";
+  }
+
+  function renderAdminProfile(profile) {
+    currentAdminProfile = profile;
+    document.getElementById("profileAvatar").textContent =
+      initials(profile.full_name || "Admin");
+    document.getElementById("profileName").textContent =
+      profile.full_name || "Admin";
+    document.getElementById("profileRole").textContent =
+      profile.designation || "Administrator";
+    document.getElementById("profileStatusBadge").textContent =
+      profile.status || "Active";
 
     const fields = [
-      { label: "Admin ID", value: admin.adminId, icon: "fa-id-card" },
-      { label: "Full Name", value: admin.name, icon: "fa-user" },
-      { label: "Designation", value: admin.designation || "—", icon: "fa-briefcase" },
-      { label: "Shift", value: admin.shift || "—", icon: "fa-clock" },
-      { label: "Email Address", value: admin.email || "—", icon: "fa-envelope" },
-      { label: "Phone Number", value: admin.phone || "—", icon: "fa-phone" },
-      { label: "Registered On", value: admin.registeredAt ? new Date(admin.registeredAt).toLocaleDateString("en-IN") : "—", icon: "fa-calendar-check" }
+      { label: "Admin ID", value: profile.admin_id, icon: "fa-id-card" },
+      { label: "Full Name", value: profile.full_name, icon: "fa-user" },
+      { label: "Designation", value: profile.designation, icon: "fa-briefcase" },
+      { label: "Shift", value: profile.shift, icon: "fa-clock" },
+      { label: "Email Address", value: profile.email, icon: "fa-envelope" },
+      { label: "Phone Number", value: profile.phone_no, icon: "fa-phone" },
+      {
+        label: "Registered On",
+        value: profile.created_at
+          ? new Date(profile.created_at).toLocaleDateString("en-IN")
+          : "",
+        icon: "fa-calendar-check"
+      }
     ];
+    const details = document.getElementById("profileDetails");
+    details.replaceChildren();
 
-    document.getElementById("profileDetails").innerHTML = fields.map(f => `
-      <div class="d-item">
-        <span><i class="fa-solid ${f.icon}"></i> ${f.label}</span>
-        <p>${f.value}</p>
-      </div>`).join("");
+    fields.forEach(field => {
+      const item = document.createElement("div");
+      item.className = "d-item";
+      const label = document.createElement("span");
+      const icon = document.createElement("i");
+      icon.className = `fa-solid ${field.icon}`;
+      label.append(icon, document.createTextNode(` ${field.label}`));
+      const value = document.createElement("p");
+      value.textContent = field.value || "—";
+      item.append(label, value);
+      details.append(item);
+    });
+
+    const topbarName = document.querySelector(".warden-chip .name");
+    const topbarAvatar = document.querySelector(".warden-chip .warden-avatar");
+    if (topbarName) topbarName.textContent = profile.full_name || "Admin";
+    if (topbarAvatar) topbarAvatar.textContent = initials(profile.full_name || "Admin");
+
+    if (editAdminProfilePanel.hidden) {
+      fillAdminProfileEditForm(profile);
+    }
+  }
+
+  function saveAdminProfileSession(profile) {
+    const sessionId = localStorage.getItem(STORE_KEYS.adminSession) || profile.admin_id;
+    const admins = getStore(STORE_KEYS.admins);
+    const savedAdmin = {
+      ...(admins[sessionId] || {}),
+      adminId: sessionId,
+      admin_id: profile.admin_id,
+      name: profile.full_name,
+      full_name: profile.full_name,
+      designation: profile.designation,
+      shift: profile.shift,
+      email: profile.email,
+      phone: profile.phone_no,
+      phone_no: profile.phone_no,
+      status: profile.status,
+      registeredAt: profile.created_at
+    };
+    delete savedAdmin.password;
+    admins[sessionId] = savedAdmin;
+    setStore(STORE_KEYS.admins, admins);
+    sessionStorage.setItem("loggedInAdmin", JSON.stringify(savedAdmin));
+  }
+
+  async function loadAdminProfile() {
+    try {
+      const response = await fetch(
+        `${adminProfileApiBase}/api/admin-management/profile`,
+        { headers: adminProfileHeaders() }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.admin) {
+        throw new Error(result.message || "Unable to load the admin profile.");
+      }
+      renderAdminProfile(result.admin);
+      saveAdminProfileSession(result.admin);
+      adminProfileLoadMessage.textContent = "";
+      adminProfileLoadMessage.dataset.state = "";
+    } catch (error) {
+      adminProfileLoadMessage.textContent =
+        error.message || "Unable to load the admin profile.";
+      adminProfileLoadMessage.dataset.state = "error";
+    }
+  }
+
+  if (admin) {
+    renderAdminProfile({
+      admin_id: admin.admin_id || admin.adminId || "",
+      full_name: admin.full_name || admin.name || "",
+      designation: admin.designation || "",
+      shift: admin.shift || "",
+      email: admin.email || "",
+      phone_no: admin.phone_no || admin.phone || "",
+      status: admin.status || "Active",
+      created_at: admin.created_at || admin.registeredAt || ""
+    });
 
     document.getElementById("logoutBtnProfile").addEventListener("click", () => {
       openConfirmModal({
@@ -82,7 +290,181 @@
         }
       });
     });
+
+    loadAdminProfile();
   }
+
+  function closeAdminProfileEdit() {
+    fillAdminProfileEditForm(currentAdminProfile);
+    editAdminProfileMessage.textContent = "";
+    editAdminProfileMessage.dataset.state = "";
+    editAdminProfilePanel.hidden = true;
+    editAdminProfileOpen.setAttribute("aria-expanded", "false");
+  }
+
+  editAdminProfileOpen.addEventListener("click", () => {
+    changePasswordPanel.hidden = true;
+    changePasswordOpen.setAttribute("aria-expanded", "false");
+    editAdminProfileMessage.textContent = "";
+    editAdminProfileMessage.dataset.state = "";
+    fillAdminProfileEditForm(currentAdminProfile);
+    editAdminProfilePanel.hidden = false;
+    editAdminProfileOpen.setAttribute("aria-expanded", "true");
+    document.getElementById("editAdminFullName").focus();
+  });
+
+  cancelAdminProfile.addEventListener("click", closeAdminProfileEdit);
+
+  editAdminProfileForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    editAdminProfileMessage.textContent = "";
+    editAdminProfileMessage.dataset.state = "";
+
+    const profile = {
+      full_name: document.getElementById("editAdminFullName").value.trim(),
+      designation: document.getElementById("editAdminDesignation").value.trim(),
+      shift: document.getElementById("editAdminShift").value.trim(),
+      email: document.getElementById("editAdminEmail").value.trim(),
+      phone_no: document.getElementById("editAdminPhone").value.trim()
+    };
+
+    if (!profile.full_name || !profile.email) {
+      editAdminProfileMessage.textContent = "Full name and email address are required.";
+      editAdminProfileMessage.dataset.state = "error";
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email)) {
+      editAdminProfileMessage.textContent = "Enter a valid email address.";
+      editAdminProfileMessage.dataset.state = "error";
+      return;
+    }
+
+    saveAdminProfile.disabled = true;
+    cancelAdminProfile.disabled = true;
+    saveAdminProfile.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+    try {
+      const response = await fetch(
+        `${adminProfileApiBase}/api/admin-management/profile`,
+        {
+          method: "PATCH",
+          headers: adminProfileHeaders(),
+          body: JSON.stringify(profile)
+        }
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.admin) {
+        throw new Error(result.message || "Unable to update the admin profile.");
+      }
+
+      renderAdminProfile(result.admin);
+      saveAdminProfileSession(result.admin);
+      showToast("success", "Profile updated", result.message);
+      closeAdminProfileEdit();
+    } catch (error) {
+      editAdminProfileMessage.textContent =
+        error.message || "Unable to update the admin profile.";
+      editAdminProfileMessage.dataset.state = "error";
+    } finally {
+      saveAdminProfile.disabled = false;
+      cancelAdminProfile.disabled = false;
+      saveAdminProfile.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Changes';
+    }
+  });
+
+  const changePasswordOpen = document.getElementById("changePasswordOpen");
+  const changePasswordPanel = document.getElementById("changePasswordPanel");
+  const changePasswordForm = document.getElementById("changePasswordForm");
+  const changePasswordMessage = document.getElementById("changePasswordMessage");
+  const saveAdminPassword = document.getElementById("saveAdminPassword");
+  const cancelAdminPassword = document.getElementById("cancelAdminPassword");
+
+  function closeChangePasswordForm() {
+    changePasswordForm.reset();
+    changePasswordMessage.textContent = "";
+    changePasswordMessage.dataset.state = "";
+    changePasswordPanel.hidden = true;
+    changePasswordOpen.setAttribute("aria-expanded", "false");
+  }
+
+  changePasswordOpen.addEventListener("click", () => {
+    editAdminProfilePanel.hidden = true;
+    editAdminProfileOpen.setAttribute("aria-expanded", "false");
+    changePasswordMessage.textContent = "";
+    changePasswordMessage.dataset.state = "";
+    changePasswordPanel.hidden = false;
+    changePasswordOpen.setAttribute("aria-expanded", "true");
+    document.getElementById("newAdminPassword").focus();
+  });
+
+  cancelAdminPassword.addEventListener("click", closeChangePasswordForm);
+
+  changePasswordForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    changePasswordMessage.textContent = "";
+    changePasswordMessage.dataset.state = "";
+
+    const newPassword = document.getElementById("newAdminPassword").value;
+    const confirmPassword = document.getElementById("confirmAdminPassword").value;
+
+    if (!newPassword || !confirmPassword) {
+      changePasswordMessage.textContent = "Both password fields are required.";
+      changePasswordMessage.dataset.state = "error";
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      changePasswordMessage.textContent = "New password and confirmation do not match.";
+      changePasswordMessage.dataset.state = "error";
+      return;
+    }
+
+    if (
+      new TextEncoder().encode(newPassword).length > 72 ||
+      newPassword.length < 8 ||
+      !/[a-z]/.test(newPassword) ||
+      !/[A-Z]/.test(newPassword) ||
+      !/\d/.test(newPassword) ||
+      !/[^A-Za-z0-9]/.test(newPassword)
+    ) {
+      changePasswordMessage.textContent =
+        "Use 8-72 bytes with uppercase and lowercase letters, a number, and a symbol.";
+      changePasswordMessage.dataset.state = "error";
+      return;
+    }
+
+    saveAdminPassword.disabled = true;
+    cancelAdminPassword.disabled = true;
+    saveAdminPassword.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+    try {
+      const apiBase = window.location.port === "3000" ? "" : "http://localhost:3000";
+      const response = await fetch(`${apiBase}/api/admin-management/password`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-admin-id": localStorage.getItem(STORE_KEYS.adminSession) || ""
+        },
+        body: JSON.stringify({ newPassword, confirmPassword })
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to update the admin password.");
+      }
+
+      showToast("success", "Password updated", result.message);
+      closeChangePasswordForm();
+    } catch (error) {
+      changePasswordMessage.textContent = error.message || "Unable to update the admin password.";
+      changePasswordMessage.dataset.state = "error";
+    } finally {
+      saveAdminPassword.disabled = false;
+      cancelAdminPassword.disabled = false;
+      saveAdminPassword.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Changes';
+    }
+  });
 </script>
 </body>
 </html>

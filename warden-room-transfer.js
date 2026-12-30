@@ -2,6 +2,7 @@ const roomTransferApi = (window.location.port === "3000") ? "" : "http://localho
 let roomTransferMatches = [];
 let selectedTransferStudent = null;
 let transferRooms = [];
+let transferBlocks = [];
 let transferRoomsReady = false;
 let searchTimer = null;
 let searchSequence = 0;
@@ -43,26 +44,59 @@ async function loadTransferRooms() {
   const body = await response.json();
   if (!response.ok || !body.success) throw new Error(body.message || "The request could not be completed.");
   transferRooms = body.rooms || [];
+  transferBlocks = body.blocks || [];
   transferRoomsReady = true;
 }
 
-function renderTransferRoomOptions() {
-  const select = document.getElementById("newRoom");
-  const currentRoom = String(selectedTransferStudent.room_no || "").trim().toUpperCase();
-  const allowedBlock = expectedTransferBlock(selectedTransferStudent.gender);
-  const eligible = transferRooms.filter(room =>
+function resetTransferSelect(select, placeholder) {
+  select.innerHTML = `<option value="">${placeholder}</option>`;
+  select.disabled = true;
+}
+
+function transferRoomsForStudent() {
+  const currentRoom = String(selectedTransferStudent?.room_no || "").trim().toUpperCase();
+  const allowedBlock = expectedTransferBlock(selectedTransferStudent?.gender);
+  return transferRooms.filter(room =>
     String(room.room_id || "").trim().toUpperCase().startsWith(allowedBlock) &&
-    !room.maintenance &&
-    String(room.status || "").toLowerCase() !== "maintenance" &&
-    Number(room.available) > 0 &&
-    String(room.room_id || "").toUpperCase() !== currentRoom
+    String(room.room_id || "").trim().toUpperCase() !== currentRoom
   );
-  select.innerHTML = `<option value="">Select an available room</option>` + eligible.map(room =>
-    `<option value="${transferEscape(room.room_id)}">${transferEscape(room.room_id)} — ${room.available} bed${Number(room.available) === 1 ? "" : "s"} available</option>`
-  ).join("");
-  select.disabled = eligible.length === 0;
+}
+
+function transferRoomIsSelectable(room) {
+  return !room.maintenance &&
+    String(room.status || "").toLowerCase() !== "maintenance" &&
+    String(room.status || "").toLowerCase() !== "full" &&
+    Number(room.available) > 0;
+}
+
+function renderTransferRoomOptions() {
+  const blockSelect = document.getElementById("newBlock");
+  const floorSelect = document.getElementById("newFloor");
+  const roomSelect = document.getElementById("newRoom");
+  const bedSelect = document.getElementById("newBed");
+  const rooms = transferRoomsForStudent();
+  const blockIdentifiers = [...new Set(rooms
+    .map(room => String(room.block || ""))
+    .filter(Boolean)
+  )].sort();
+
+  resetTransferSelect(blockSelect, "Select Block");
+  resetTransferSelect(floorSelect, "Select Floor");
+  resetTransferSelect(roomSelect, "Select Room");
+  resetTransferSelect(bedSelect, "Select Bed");
+
+  blockSelect.innerHTML += blockIdentifiers.map(identifier => {
+    const block = transferBlocks.find(item =>
+      String(item.identifier || item.block_id || "").toUpperCase() === identifier.toUpperCase()
+    );
+    const label = block?.name || block?.identifier || identifier;
+    return `<option value="${transferEscape(identifier)}">${transferEscape(label)}</option>`;
+  }).join("");
+  blockSelect.disabled = blockIdentifiers.length === 0;
   document.getElementById("transferButton").disabled = true;
-  if (eligible.length === 0) {
+  document.getElementById("confirmNewRoom").textContent = "Select a room";
+  document.getElementById("confirmNewBed").textContent = "Select a bed";
+  if (!rooms.some(transferRoomIsSelectable) && selectedTransferStudent) {
     showToast("warning", "No available rooms", "There are no eligible rooms with free capacity.");
   }
 }
@@ -71,11 +105,11 @@ function renderTransferStudent(student) {
   selectedTransferStudent = student;
   document.getElementById("transferPanel").style.display = "block";
   document.getElementById("studentName").textContent = student.full_name || "—";
-  document.getElementById("admissionNo").textContent = student.admission_no || "—";
   document.getElementById("rollNo").textContent = student.roll_no || "—";
   document.getElementById("currentRoom").textContent = student.room_no || "—";
   document.getElementById("confirmCurrentRoom").textContent = student.room_no || "—";
   document.getElementById("confirmNewRoom").textContent = "Select a room";
+  document.getElementById("confirmNewBed").textContent = "Select a bed";
   renderTransferRoomOptions();
 }
 
@@ -92,8 +126,8 @@ async function searchTransferStudents(query, sequence) {
       String(student.room_no || "").trim().toLowerCase() !== "not allocated" &&
       expectedTransferBlock(student.gender) &&
       transferRooms.some(room =>
-        String(room.room_id || "").trim().toUpperCase() === String(student.room_no || "").trim().toUpperCase() &&
-        String(room.room_id || "").trim().toUpperCase().startsWith(expectedTransferBlock(student.gender))
+        String(room.room_id || "").trim().toUpperCase() ===
+        String(student.room_no || "").trim().toUpperCase()
       )
     );
     results.innerHTML = roomTransferMatches.map((student, index) => `
@@ -130,17 +164,94 @@ document.getElementById("studentSearch").addEventListener("input", event => {
   searchTimer = setTimeout(() => searchTransferStudents(query, sequence), 250);
 });
 
+document.getElementById("newBlock").addEventListener("change", event => {
+  const floorSelect = document.getElementById("newFloor");
+  resetTransferSelect(floorSelect, "Select Floor");
+  resetTransferSelect(document.getElementById("newRoom"), "Select Room");
+  resetTransferSelect(document.getElementById("newBed"), "Select Bed");
+  document.getElementById("confirmNewRoom").textContent = "Select a room";
+  document.getElementById("confirmNewBed").textContent = "Select a bed";
+  document.getElementById("transferButton").disabled = true;
+  if (!event.target.value) return;
+
+  const floors = [...new Set(transferRoomsForStudent()
+    .filter(room => String(room.block) === event.target.value)
+    .map(room => String(room.floor))
+  )].sort((a, b) => Number(a) - Number(b));
+  floorSelect.innerHTML += floors.map(floor =>
+    `<option value="${transferEscape(floor)}">Floor ${transferEscape(floor)}</option>`
+  ).join("");
+  floorSelect.disabled = floors.length === 0;
+});
+
+document.getElementById("newFloor").addEventListener("change", event => {
+  const roomSelect = document.getElementById("newRoom");
+  resetTransferSelect(roomSelect, "Select Room");
+  resetTransferSelect(document.getElementById("newBed"), "Select Bed");
+  document.getElementById("confirmNewRoom").textContent = "Select a room";
+  document.getElementById("confirmNewBed").textContent = "Select a bed";
+  document.getElementById("transferButton").disabled = true;
+  if (!event.target.value) return;
+
+  const rooms = transferRoomsForStudent().filter(room =>
+    String(room.block) === document.getElementById("newBlock").value &&
+    String(room.floor) === event.target.value
+  );
+  roomSelect.innerHTML += rooms.map(room => {
+    const selectable = transferRoomIsSelectable(room);
+    const availability = Number(room.available) || 0;
+    const status = room.maintenance || String(room.status || "").toLowerCase() === "maintenance"
+      ? " (Maintenance)"
+      : !selectable
+        ? " (Full)"
+        : "";
+    return `<option value="${transferEscape(room.room_id)}" ${selectable ? "" : "disabled"}>${transferEscape(room.room_id)} — ${availability} bed${availability === 1 ? "" : "s"} available${status}</option>`;
+  }).join("");
+  roomSelect.disabled = rooms.length === 0;
+});
+
 document.getElementById("newRoom").addEventListener("change", event => {
+  const bedSelect = document.getElementById("newBed");
+  resetTransferSelect(bedSelect, "Select Bed");
   document.getElementById("confirmNewRoom").textContent = event.target.value || "Select a room";
-  document.getElementById("transferButton").disabled = !event.target.value;
+  document.getElementById("confirmNewBed").textContent = "Select a bed";
+  document.getElementById("transferButton").disabled = true;
+  if (!event.target.value) return;
+
+  const room = transferRooms.find(item =>
+    String(item.room_id || "").toUpperCase() === event.target.value.toUpperCase()
+  );
+  if (!room) return;
+  const capacity = Number(room.capacity) || 4;
+  const occupiedBeds = (room.occupants || [])
+    .map(occupant => Number(occupant.bed))
+    .filter(bed => Number.isInteger(bed) && bed >= 1 && bed <= capacity);
+  const availableBeds = Array.from({ length: capacity }, (_, index) => index + 1)
+    .filter(bed => !occupiedBeds.includes(bed));
+  bedSelect.innerHTML += availableBeds.map(bed =>
+    `<option value="${bed}">Bed ${bed}</option>`
+  ).join("");
+  bedSelect.disabled = availableBeds.length === 0;
+});
+
+document.getElementById("newBed").addEventListener("change", event => {
+  document.getElementById("confirmNewBed").textContent =
+    event.target.value ? `Bed ${event.target.value}` : "Select a bed";
+  document.getElementById("transferButton").disabled =
+    !document.getElementById("newRoom").value || !event.target.value;
 });
 
 document.getElementById("transferButton").addEventListener("click", async () => {
-  if (!selectedTransferStudent || !document.getElementById("newRoom").value) return;
+  if (
+    !selectedTransferStudent ||
+    !document.getElementById("newRoom").value ||
+    !document.getElementById("newBed").value
+  ) return;
   const newRoom = document.getElementById("newRoom").value;
+  const newBed = document.getElementById("newBed").value;
   const studentName = selectedTransferStudent.full_name || "this student";
   const currentRoom = selectedTransferStudent.room_no;
-  if (!window.confirm(`Transfer ${studentName} from Room ${currentRoom} to Room ${newRoom}?`)) return;
+  if (!window.confirm(`Transfer ${studentName} from Room ${currentRoom} to Room ${newRoom}, Bed ${newBed}?`)) return;
 
   const button = document.getElementById("transferButton");
   button.disabled = true;
@@ -149,10 +260,16 @@ document.getElementById("transferButton").addEventListener("click", async () => 
     const result = await transferJson(`${roomTransferApi}/api/rooms/transfer`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ student_id: identifier, new_room_no: newRoom, approved_by: WARDEN.empId })
+      body: JSON.stringify({
+        student_id: identifier,
+        new_room_no: newRoom,
+        new_bed: newBed,
+        approved_by: WARDEN.empId
+      })
     });
     showToast("success", "Room transfer complete", "The student's room allocation was updated successfully.");
     selectedTransferStudent.room_no = result.newRoom;
+    selectedTransferStudent.bed = result.newBed || newBed;
     await loadTransferRooms();
     renderTransferStudent(selectedTransferStudent);
   } catch (error) {
@@ -162,7 +279,10 @@ document.getElementById("transferButton").addEventListener("click", async () => 
 });
 
 loadTransferRooms().catch(error => {
-  document.getElementById("newRoom").innerHTML = `<option value="">Unable to load rooms</option>`;
-  document.getElementById("newRoom").disabled = true;
+  document.getElementById("newBlock").innerHTML = `<option value="">Unable to load rooms</option>`;
+  document.getElementById("newBlock").disabled = true;
+  resetTransferSelect(document.getElementById("newFloor"), "Select Floor");
+  resetTransferSelect(document.getElementById("newRoom"), "Select Room");
+  resetTransferSelect(document.getElementById("newBed"), "Select Bed");
   showToast("error", "Rooms unavailable", error.message);
 });

@@ -1,11 +1,17 @@
 const path = require('path');
 const fs = require('fs');
 const bcrypt = require('bcrypt');
+const csvParser = require('csv-parser');
 const { readCSV, writeCSV } = require('../services/csvService');
 const { cancelStudentRoomAllocation } = require('./roomController');
 const { withLock } = require('../services/asyncLock');
+const {
+  isStaticAdminId,
+  saveStaticAdminPasswordHash
+} = require('../config/adminCredentials');
 
 const DB = path.join(__dirname, '../database');
+const adminCsv = path.join(DB, 'admin.csv');
 const FILES = {
   students: path.join(DB, 'students.csv'),
   wardens: path.join(DB, 'warden.csv'),
@@ -33,6 +39,82 @@ const HEADERS = {
 
 function safe(row) { const { password, ...rest } = row || {}; return rest; }
 function clean(v) { return v === undefined || v === null ? '' : String(v).trim(); }
+function readAdminCsvColumns(filePath) {
+  return new Promise((resolve, reject) => {
+    if (!fs.existsSync(filePath)) {
+      return resolve({ columns: [], records: [] });
+    }
+
+    const columns = [];
+    const records = [];
+    fs.createReadStream(filePath, { encoding: 'utf8' })
+      .pipe(csvParser({
+        mapHeaders: ({ header, index }) => {
+          const title = String(header || '').replace(/^\uFEFF/, '');
+          const column = {
+            id: `__admin_column_${index}`,
+            title,
+            name: title.trim()
+          };
+          columns[index] = column;
+          return column.id;
+        }
+      }))
+      .on('data', data => {
+        const record = {};
+        columns.forEach(column => {
+          record[column.id] = clean(data[column.id]);
+        });
+        if (Object.values(record).some(Boolean)) {
+          records.push(record);
+        }
+      })
+      .on('end', () => resolve({ columns, records }))
+      .on('error', reject);
+  });
+}
+function adminCsvValue(columns, record, name) {
+  const column = [...columns].reverse().find(item => item.name === name);
+  return column ? clean(record[column.id]) : '';
+}
+function setAdminCsvValue(columns, records, rowIndex, name, value) {
+  let column = [...columns].reverse().find(item => item.name === name);
+  if (!column) {
+    column = {
+      id: `__admin_column_${columns.length}`,
+      title: name,
+      name
+    };
+    columns.push(column);
+    records.forEach(record => {
+      record[column.id] = '';
+    });
+  }
+  records[rowIndex][column.id] = value;
+}
+function findAdminCsvRecord(columns, records, authenticatedAdmin) {
+  const adminId = clean(authenticatedAdmin?.admin_id).toLowerCase();
+  const email = clean(authenticatedAdmin?.email).toLowerCase();
+  if (!adminId && !email) return -1;
+
+  return records.findIndex(record =>
+    adminId
+      ? adminCsvValue(columns, record, 'admin_id').toLowerCase() === adminId
+      : adminCsvValue(columns, record, 'email').toLowerCase() === email
+  );
+}
+function safeAdminProfile(columns, record) {
+  return {
+    admin_id: adminCsvValue(columns, record, 'admin_id'),
+    full_name: adminCsvValue(columns, record, 'full_name'),
+    designation: adminCsvValue(columns, record, 'designation'),
+    shift: adminCsvValue(columns, record, 'shift'),
+    email: adminCsvValue(columns, record, 'email'),
+    phone_no: adminCsvValue(columns, record, 'phone_no'),
+    status: adminCsvValue(columns, record, 'status'),
+    created_at: adminCsvValue(columns, record, 'created_at')
+  };
+}
 function preserveHeaders(rows, fallbackHeaders) {
   const keys = [];
   fallbackHeaders.forEach(header => {
@@ -787,6 +869,280 @@ async function authAudit(req,res){
   }
 }
 
+async function getAdminProfile(req, res) {
+  if (!req.admin?.admin_id && !req.admin?.email) {
+    return res.status(401).json({
+      success: false,
+      message: 'Admin authentication required.'
+    });
+  }
+
+  try {
+    const { columns, records } = await readAdminCsvColumns(adminCsv);
+    const recordIndex = findAdminCsvRecord(columns, records, req.admin);
+    if (recordIndex === -1) {
+      return res.status(404).json({
+        success: false,
+        message: 'Admin profile not found.'
+      });
+    }
+
+    return res.json({
+      success: true,
+      admin: safeAdminProfile(columns, records[recordIndex])
+    });
+  } catch (error) {
+    console.error('Get admin profile error:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to load the admin profile.'
+    });
+  }
+}
+
+async function updateAdminProfile(req, res) {
+  if (!req.admin?.admin_id && !req.admin?.email) {
+    return res.status(401).json({
+      success: false,
+      message: 'Admin authentication required.'
+    });
+  }
+
+  const profile = {
+    full_name: clean(req.body?.full_name),
+    designation: clean(req.body?.designation),
+    shift: clean(req.body?.shift),
+    email: clean(req.body?.email),
+    phone_no: clean(req.body?.phone_no)
+  };
+
+  if (!profile.full_name || !profile.email) {
+    return res.status(400).json({
+      success: false,
+      message: 'Full name and email address are required.'
+    });
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Enter a valid email address.'
+    });
+  }
+
+  if (
+    profile.full_name.length > 120 ||
+    profile.designation.length > 120 ||
+    profile.shift.length > 80 ||
+    profile.email.length > 254 ||
+    profile.phone_no.length > 50
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: 'One or more profile fields exceed the allowed length.'
+    });
+  }
+
+  try {
+    let updatedProfile;
+    await withLock('generic-password-reset-store', async () => {
+      const { columns, records } = await readAdminCsvColumns(adminCsv);
+      const recordIndex = findAdminCsvRecord(columns, records, req.admin);
+      if (recordIndex === -1) {
+        const error = new Error('Admin profile not found.');
+        error.statusCode = 404;
+        throw error;
+      }
+
+      const duplicateEmail = records.some((record, index) =>
+        index !== recordIndex &&
+        adminCsvValue(columns, record, 'email').toLowerCase() ===
+          profile.email.toLowerCase()
+      );
+      if (duplicateEmail) {
+        const error = new Error('This email address is already assigned to another admin.');
+        error.statusCode = 409;
+        throw error;
+      }
+
+      Object.entries(profile).forEach(([field, value]) =>
+        setAdminCsvValue(columns, records, recordIndex, field, value)
+      );
+
+      await writeCSV(
+        adminCsv,
+        columns.map(({ id, title }) => ({ id, title })),
+        records
+      );
+      updatedProfile = safeAdminProfile(columns, records[recordIndex]);
+    });
+
+    return res.json({
+      success: true,
+      message: 'Admin profile updated successfully.',
+      admin: updatedProfile
+    });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message
+      });
+    }
+
+    console.error('Update admin profile error:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to update the admin profile.'
+    });
+  }
+}
+
+async function changeAdminPassword(req, res) {
+  const adminId = clean(req.admin?.admin_id).toLowerCase();
+  const adminEmail = clean(req.admin?.email).toLowerCase();
+
+  if (!adminId && !adminEmail) {
+    return res.status(401).json({
+      success: false,
+      message: 'Admin authentication required.'
+    });
+  }
+
+  const newPassword = typeof req.body?.newPassword === 'string'
+    ? req.body.newPassword
+    : '';
+  const confirmPassword = typeof req.body?.confirmPassword === 'string'
+    ? req.body.confirmPassword
+    : '';
+
+  if (!newPassword || !confirmPassword) {
+    return res.status(400).json({
+      success: false,
+      message: 'Both new password fields are required.'
+    });
+  }
+
+  if (newPassword !== confirmPassword) {
+    return res.status(400).json({
+      success: false,
+      message: 'New password and confirmation do not match.'
+    });
+  }
+
+  if (
+    Buffer.byteLength(newPassword, 'utf8') > 72 ||
+    newPassword.length < 8 ||
+    !/[a-z]/.test(newPassword) ||
+    !/[A-Z]/.test(newPassword) ||
+    !/\d/.test(newPassword) ||
+    !/[^A-Za-z0-9]/.test(newPassword)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: 'Use 8-72 bytes with uppercase and lowercase letters, a number, and a symbol.'
+    });
+  }
+
+  try {
+    await withLock('generic-password-reset-store', async () => {
+      const admins = await readCSV(adminCsv);
+      const adminIndex = admins.findIndex(admin =>
+        adminId
+          ? clean(admin.admin_id).toLowerCase() === adminId
+          : clean(admin.email).toLowerCase() === adminEmail
+      );
+
+      if (adminIndex === -1) {
+        const error = new Error('Admin account not found.');
+        error.statusCode = 404;
+        throw error;
+      }
+
+      const currentAdmin = admins[adminIndex];
+      if (clean(currentAdmin.status).toLowerCase() === 'inactive') {
+        const error = new Error('Active admin access required.');
+        error.statusCode = 403;
+        throw error;
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, 10);
+      const nextAdmins = admins.map((admin, index) =>
+        index === adminIndex
+          ? { ...admin, password: passwordHash }
+          : admin
+      );
+      const originalCsv = snapshotFile(adminCsv);
+      const isStaticAdmin = isStaticAdminId(
+        currentAdmin.admin_id || currentAdmin.email
+      );
+      const staticPasswordOverride = path.join(
+        DB,
+        'admin_password_override.json'
+      );
+      const originalOverride = isStaticAdmin
+        ? snapshotFile(staticPasswordOverride)
+        : null;
+
+      try {
+        await writeCSV(
+          adminCsv,
+          preserveHeaders(nextAdmins, []),
+          nextAdmins
+        );
+
+        if (isStaticAdmin) {
+          saveStaticAdminPasswordHash(passwordHash);
+        }
+      } catch (writeError) {
+        const rollbackErrors = [];
+        if (originalCsv !== null) {
+          try {
+            restoreFile(adminCsv, originalCsv);
+          } catch (rollbackError) {
+            rollbackErrors.push(rollbackError);
+          }
+        }
+        if (isStaticAdmin) {
+          try {
+            restoreFile(staticPasswordOverride, originalOverride);
+          } catch (rollbackError) {
+            rollbackErrors.push(rollbackError);
+          }
+        }
+        if (rollbackErrors.length) {
+          writeError.rollbackError = rollbackErrors;
+          console.error(
+            'Admin password update rollback errors:',
+            rollbackErrors.map(error => error.message)
+          );
+        }
+        throw writeError;
+      }
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password updated successfully.'
+    });
+  } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message
+      });
+    }
+
+    console.error('Change admin password error:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: error.rollbackError
+        ? 'Password update failed and the CSV rollback was incomplete. Please verify the admin record.'
+        : 'Unable to update the admin password.'
+    });
+  }
+}
+
 module.exports={
   getManagement,
   toggleUser,
@@ -796,6 +1152,9 @@ module.exports={
   deleteEntity,
   report,
   authAudit,
+  getAdminProfile,
+  updateAdminProfile,
+  changeAdminPassword,
   assignStudentToRoom,
   cancelRoomAllocation,
   updateRolePermissions,

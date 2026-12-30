@@ -48,18 +48,6 @@
   --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-body.dark {
-  --grey-bg: #0F172A;
-  --white: #16213D;
-  --light-blue: #17264B;
-  --sky-blue: #1C2C52;
-  --text-main: #E7ECF7;
-  --text-muted: #A6B0C3;
-  --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
-  --shadow-md: 0 8px 24px rgba(0,0,0,0.35);
-  --shadow-lg: 0 16px 40px rgba(0,0,0,0.45);
-}
-
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }
 body {
@@ -145,7 +133,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   padding: 0 30px;
   position: sticky; top: 0; z-index: 50;
 }
-body.dark .topbar { background: rgba(22,33,61,0.75); }
 .topbar-left { display: flex; align-items: center; gap: 18px; }
 .menu-toggle { display: none; font-size: 20px; color: var(--royal-blue); width: 40px; height: 40px; border-radius: 50%; align-items: center; justify-content: center; }
 .menu-toggle:hover { background: var(--light-blue); }
@@ -216,8 +203,6 @@ body.dark .topbar { background: rgba(22,33,61,0.75); }
 .stat-icon.red { background: var(--danger-bg); color: var(--danger); }
 
 .glass-panel { background: rgba(255,255,255,0.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.4); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
-body.dark .glass-panel { background: rgba(22,33,61,0.55); border-color: rgba(255,255,255,0.08); }
-
 .dashboard-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 22px; margin-bottom: 24px; }
 @media (max-width: 1000px) { .dashboard-grid { grid-template-columns: 1fr; } }
 .panel { padding: 24px; }
@@ -356,7 +341,6 @@ label { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-m
 .table-wrap { background: var(--white); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); overflow-x: auto; }
 table.data-table { width: 100%; border-collapse: collapse; min-width: 920px; }
 .data-table thead th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); font-weight: 700; padding: 16px 18px; border-bottom: 1.5px solid rgba(11,61,145,0.08); background: var(--grey-bg); white-space: nowrap; }
-body.dark .data-table thead th { background: rgba(255,255,255,0.03); }
 .data-table tbody td { padding: 14px 18px; font-size: 13px; border-bottom: 1px solid rgba(11,61,145,0.06); vertical-align: middle; }
 .data-table tbody tr { transition: var(--transition); animation: fadeUp 0.3s ease both; }
 .data-table tbody tr:hover { background: var(--light-blue); }

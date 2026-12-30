@@ -151,8 +151,11 @@ function notificationVisibleToWarden(n, wardenId, hostelStudentIds) {
             Boolean(hostelStudentIds && hostelStudentIds.has(recipient));
     }
 
-    return !recipient || recipient === targetWarden;
-}
+return (
+    !recipient ||
+    recipient === targetWarden ||
+    Boolean(hostelStudentIds && hostelStudentIds.has(recipient))
+);}
 
 module.exports = {
     requireWardenHostel,

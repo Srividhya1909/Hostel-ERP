@@ -512,6 +512,34 @@ async function removeRoomAllocation(roomId, studentId) {
 
 function closeModal() { el('modal').classList.remove('show'); }
 
+function previewWardenProof(filename) {
+  if (!filename) return;
+
+  const safeFilename = encodeURIComponent(filename);
+  const fileUrl = `/uploads/wardens/${safeFilename}`;
+  const extension = filename.split('.').pop().toLowerCase();
+
+  el('modalTitle').textContent = 'Warden ID Proof';
+
+  if (['jpg', 'jpeg', 'png', 'webp'].includes(extension)) {
+    el('modalBody').innerHTML = `
+      <img src="${fileUrl}" alt="Warden ID Proof"
+        style="width:100%;max-height:70vh;object-fit:contain;">
+    `;
+  } else if (extension === 'pdf') {
+    el('modalBody').innerHTML = `
+      <iframe src="${fileUrl}"
+        title="Warden ID Proof"
+        style="width:100%;height:70vh;border:none;">
+      </iframe>
+    `;
+  } else {
+    el('modalBody').textContent = 'Unsupported document format.';
+  }
+
+  el('modal').classList.add('show');
+}
+
 /* ------------------------------------------------------------
    User status / entity CRUD
    ------------------------------------------------------------ */
@@ -819,6 +847,15 @@ function gkInput(name, label, { type = 'text', value = '', readonly = false, pla
       autocomplete="${autocomplete}" ${readonly ? 'readonly' : ''}></div>`;
 }
 
+function gkPasswordInput(name, label, passwordLabel, placeholder = '') {
+  return `<div><label for="${esc(name)}">${esc(label)}</label>
+    <div class="gk-password-input">
+      <input id="${esc(name)}" name="${esc(name)}" type="password" placeholder="${esc(placeholder)}" autocomplete="new-password">
+      <button type="button" class="toggle-pass" data-target="${esc(name)}" data-password-label="${esc(passwordLabel)}" aria-label="Show ${esc(passwordLabel)}"></button>
+    </div>
+  </div>`;
+}
+
 function gkSelect(name, label, options, selected) {
   const list = (selected && !options.includes(selected)) ? [...options, selected] : options;
   return `<div><label>${esc(label)}</label><select name="${esc(name)}">${
@@ -858,11 +895,17 @@ function openGatekeeperForm(type, row = {}) {
   } else {
     el('formTitle').textContent = `Change Password — ${row.gatekeeper_id}`;
     fields = gkInput('gatekeeper_id', 'Gatekeeper Username', { value: row.gatekeeper_id, readonly: true })
-      + gkInput('new_password', 'New Password', { type: 'password', autocomplete: 'new-password', placeholder: 'At least 8 characters' })
-      + gkInput('confirm_password', 'Confirm New Password', { type: 'password', autocomplete: 'new-password' });
+      + gkPasswordInput('new_password', 'New Password', 'new password', 'At least 8 characters')
+      + gkPasswordInput('confirm_password', 'Confirm New Password', 'password confirmation');
   }
   el('formFields').innerHTML = fields
     + '<div id="gkFormError" role="alert" style="grid-column:1/-1;display:none;color:#b91c1c;font-size:13px"></div>';
+  if (
+    type === 'password' &&
+    typeof window.initializePasswordVisibilityToggles === 'function'
+  ) {
+    window.initializePasswordVisibilityToggles(el('formFields'));
+  }
   el('formModal').classList.add('show');
 }
 
@@ -1025,8 +1068,16 @@ function renderApprovals() {
         <dt>Email</dt><dd>${esc(w.email || '—')}</dd>
         <dt>Phone</dt><dd>${esc(w.phone_no || '—')}</dd>
         <dt>Address</dt><dd>${esc(w.address || '—')}</dd>
-        <dt>ID proof</dt><dd>${esc(w.id_proof || 'Not uploaded')}</dd>
-      </dl>
+<dt>ID proof</dt>
+<dd>
+  ${w.id_proof
+    ? `<button type="button" class="btn-primary"
+        onclick="previewWardenProof('${esc(w.id_proof)}')">
+        <i class="fa-solid fa-eye"></i> View
+      </button>`
+    : 'Not uploaded'}
+</dd>     
+ </dl>
       <div class="approval-actions">
         <button class="btn-approve" onclick="decideWarden('${esc(w.employee_id)}','approve')">
           <i class="fa-solid fa-check"></i> Approve</button>

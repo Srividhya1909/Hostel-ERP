@@ -62,8 +62,9 @@
 
     .grievance-history-table {
       width: 100%;
-      min-width: 860px;
+      min-width: 760px;
       border-collapse: collapse;
+      table-layout: fixed;
     }
 
     .grievance-history-table th,
@@ -83,9 +84,33 @@
 
     .grievance-history-description {
       min-width: 220px;
-      max-width: 360px;
       white-space: normal;
       overflow-wrap: anywhere;
+    }
+
+    .grievance-history-table th:nth-child(1),
+    .grievance-history-table td:nth-child(1) {
+      width: 110px;
+    }
+
+    .grievance-history-table th:nth-child(2),
+    .grievance-history-table td:nth-child(2) {
+      width: 150px;
+    }
+
+    .grievance-history-table th:nth-child(3),
+    .grievance-history-table td:nth-child(3) {
+      width: 240px;
+    }
+
+    .grievance-history-table th:nth-child(4),
+    .grievance-history-table td:nth-child(4) {
+      width: 180px;
+    }
+
+    .grievance-history-table th:nth-child(5),
+    .grievance-history-table td:nth-child(5) {
+      width: 80px;
     }
 
     @media(max-width:700px) {
@@ -247,7 +272,6 @@
                   <th>Description</th>
                   <th>Submission Date</th>
                   <th>Status</th>
-                  <th>Admin Response</th>
                 </tr>
               </thead>
               <tbody id="wardenGrievanceHistoryRows"></tbody>

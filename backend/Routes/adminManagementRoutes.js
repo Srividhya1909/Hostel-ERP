@@ -12,6 +12,9 @@ const {
   deleteEntity,
   report,
   authAudit,
+  getAdminProfile,
+  updateAdminProfile,
+  changeAdminPassword,
   assignStudentToRoom,
   cancelRoomAllocation,
   updateRolePermissions,
@@ -90,7 +93,9 @@ router.get('/grievances', getAdminGrievances);
 router.patch('/grievances/:grievance_id', adminUpdateGrievanceStatus);
 router.post('/audit/auth',authAudit);
 router.patch('/users/:entity/:id/status',toggleUser);
-router.delete('/wardens/:id',deleteWarden);
+router.get('/profile',getAdminProfile);
+router.patch('/profile',updateAdminProfile);
+router.patch('/password',changeAdminPassword);
 router.post('/gatekeepers',createGatekeeper);
 router.put('/gatekeepers/:id',updateGatekeeper);
 router.patch('/gatekeepers/:id/password',changeGatekeeperPassword);

@@ -1,7 +1,7 @@
 /* ============================================================
    admin-shell.js
    Shared shell for every Admin page: session guard, sidebar,
-   topbar, dark mode, clock, logout.
+   topbar, clock, logout.
 
    This is a deliberate sibling of warden_dashboard.js rather
    than a modification of it — the Warden Portal's shell,
@@ -20,6 +20,7 @@
 
 const ADMIN_NAV_ITEMS = [
   { key: "dashboard", label: "Dashboard", icon: "fa-gauge-high", href: "admin-dashboard.html" },
+  { key: "profile", label: "My Profile", icon: "fa-user", href: "admin-profile.html" },
   { key: "students", label: "Students", icon: "fa-users", href: "admin-students.html" },
   { key: "departments", label: "Department Management", icon: "fa-building-columns", href: "admin-departments.html" },
   { key: "wardens", label: "Wardens", icon: "fa-user-tie", href: "admin-wardens-management.html" },
@@ -118,16 +119,13 @@ function renderAdminTopbar(admin, showSearch = true) {
           <div class="time" id="clockTime">--:--</div>
           <div class="date" id="clockDate">-- --- ----</div>
         </div>
-        <button class="icon-btn" id="darkToggle" title="Toggle dark mode">
-          <i class="fa-solid fa-moon"></i>
-        </button>
-        <div class="warden-chip">
+        <a href="admin-profile.html" class="warden-chip" aria-label="Open admin profile" style="color:inherit;text-decoration:none;">
           <div class="warden-avatar">${initials(admin.name || "Admin")}</div>
           <div>
             <div class="name">${admin.name || "Admin"}</div>
             <div class="role">Administrator</div>
           </div>
-        </div>
+        </a>
       </div>
     </header>
   `;
@@ -249,13 +247,15 @@ function initAdminShell(activePage, options = {}) {
   const admin = requireAdminSession();
   if (!admin) return null;
 
+  document.body.classList.remove("dark");
+  document.documentElement.style.removeProperty("background");
+
   const sidebarRoot = document.getElementById("sidebar-root");
   const topbarRoot = document.getElementById("topbar-root");
   if (sidebarRoot) sidebarRoot.innerHTML = renderAdminSidebar(activePage);
   if (topbarRoot) topbarRoot.innerHTML = renderAdminTopbar(admin, options.showSearch !== false);
 
   wireMobileSidebar();
-  wireDarkMode();
   startClock();
   wireAdminLogout();
   wireAdminProfile();

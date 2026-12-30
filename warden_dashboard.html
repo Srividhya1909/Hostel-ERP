@@ -37,6 +37,10 @@
       border-radius: 20px;
       font-size: 12px;
       font-weight: 600;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.2s ease;
     }
 
     .alert-list {
@@ -220,8 +224,16 @@
             <div class="alerts-heading">
               <i class="fa-solid fa-bell" style="color:#dc2626;"></i>
               <span>Alerts</span>
-              <span class="alerts-count" id="dashboardAlertCount">0 New</span>
-            </div>
+<button
+  class="alerts-count"
+  id="dashboardAlertCount"
+  type="button"
+  onclick="toggleNewAlerts()"
+  title="Click to show only new alerts"
+>
+  0 New
+</button>            
+</div>
 
             <button class="alert-refresh" type="button" onclick="loadDashboardAlerts()">
               <i class="fa-solid fa-rotate"></i> Refresh
@@ -363,8 +375,13 @@
         : window.location.origin;
 
     const wardenNotificationPopupQueue = [];
-    const wardenNotificationPopupSeen = new Set();
+const wardenPopupDismissKey =
+  "warden_popup_dismissed_" +
+  (sessionStorage.getItem("wardenAuthToken") || "session");
 
+const wardenNotificationPopupSeen = new Set(
+  JSON.parse(localStorage.getItem(wardenPopupDismissKey) || "[]")
+);
     let activeWardenNotificationPopup = null;
 
     // POPUP EVENT HANDLERS
@@ -578,64 +595,27 @@
 
     // MARK POPUP NOTIFICATION AS READ
 
-    async function dismissWardenNotificationPopup(deferNextPopup = false) {
+    function dismissWardenNotificationPopup(deferNextPopup = false) {
+  const notification = activeWardenNotificationPopup;
+  if (!notification) return;
 
-      const notification = activeWardenNotificationPopup;
+  const id = String(notification.id);
+  activeWardenNotificationPopup = null;
 
-      if (!notification) return;
+  wardenNotificationPopupSeen.add(id);
 
-      activeWardenNotificationPopup = null;
+  localStorage.setItem(
+    wardenPopupDismissKey,
+    JSON.stringify([...wardenNotificationPopupSeen])
+  );
 
-      const popup =
-        document.getElementById("wardenNotificationPopup");
+  const popup = document.getElementById("wardenNotificationPopup");
+  if (popup.open) popup.close();
 
-      if (popup.open) {
-        popup.close();
-      }
-
-      try {
-
-        const response = await wardenFetch(
-          `${apiBase}/api/notifications/${encodeURIComponent(notification.id)}/read?audience=warden`,
-          {
-            method: "PATCH"
-          }
-        );
-
-        const result = await response.json().catch(() => ({}));
-
-        if (!response.ok || !result.success) {
-          throw new Error(
-            result.message || "Could not acknowledge this notification."
-          );
-        }
-
-        const cachedNotification = getNotifications().find(item =>
-          String(item.id) === String(notification.id)
-        );
-
-        if (cachedNotification) {
-          cachedNotification.read = true;
-        }
-
-        refreshNotifBadges();
-
-        if (!deferNextPopup) {
-          await loadDashboardAlerts();
-        }
-
-      } catch (error) {
-
-        console.warn(
-          "Could not acknowledge Warden notification:",
-          error
-        );
-      }
-
-      if (!deferNextPopup) {
-        showNextWardenNotificationPopup();
-      }
-    }
+  if (!deferNextPopup) {
+    showNextWardenNotificationPopup();
+  }
+}
 
     // QUEUE UNREAD NOTIFICATIONS
 
@@ -1029,7 +1009,21 @@
         minute: "2-digit"
       });
     }
+     
+    let showOnlyNewAlerts = false;
+let latestWardenNotifications = [];
 
+function toggleNewAlerts() {
+  showOnlyNewAlerts = !showOnlyNewAlerts;
+
+  const alertCount = document.getElementById("dashboardAlertCount");
+
+  alertCount.title = showOnlyNewAlerts
+    ? "Click to show all alerts"
+    : "Click to show only new alerts";
+
+  loadDashboardAlerts();
+}
     // LOAD ALL DASHBOARD ALERTS
 
     async function loadDashboardAlerts() {
@@ -1067,6 +1061,13 @@
           Array.isArray(data.notifications)
             ? data.notifications
             : [];
+        latestWardenNotifications = notifications;
+
+const visibleNotifications = showOnlyNewAlerts
+  ? latestWardenNotifications.filter(n =>
+      String(n.read || "false").toLowerCase() !== "true"
+    )
+  : latestWardenNotifications;
 
         // UPDATE NOTIFICATION CACHE AND POPUPS
 
@@ -1086,22 +1087,20 @@
 
         alertCount.textContent = `${unreadCount} New`;
 
-        if (notifications.length === 0) {
-
-          alertList.innerHTML = `
-            <div class="alert-empty">
-              <i class="fa-regular fa-bell-slash"></i>
-              <p>No alerts right now.</p>
-            </div>
-          `;
-
-          return;
-        }
+      
+      if (visibleNotifications.length === 0) {
+  alertList.innerHTML = `
+    <div class="alert-empty">
+      <i class="fa-regular fa-bell-slash"></i>
+      <p>${showOnlyNewAlerts ? "No new alerts." : "No alerts right now."}</p>
+    </div>
+  `;
+  return;
+}
 
         // DISPLAY NOTIFICATIONS
 
-        alertList.innerHTML = notifications.map(notification => {
-
+alertList.innerHTML = visibleNotifications.map(notification => {
           const title = escapeAlertText(
             notification.title || "Hostel Alert"
           );

@@ -14,6 +14,20 @@
   /* Let the five row actions wrap onto a second line so all of them are visible without side-scrolling. */
   .manage-table td:last-child { white-space: normal; }
   .manage-table td:last-child .actions { flex-wrap: wrap; min-width: 230px; }
+  .gk-password-input { position: relative; }
+  .gk-password-input input { padding-right: 42px; }
+  .gk-password-input .toggle-pass {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    width: auto;
+    padding: 4px;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: var(--text-muted, #6b7280);
+    cursor: pointer;
+  }
 </style>
 </head>
 <body>
@@ -97,6 +111,7 @@
 <script src="warden_dashboard.js"></script>
 <script src="admin-shell.js"></script>
 <script>window.ADMIN_SECTION = "security";</script>
+<script src="js/password-visibility.js"></script>
 <script src="admin-section.js"></script>
 </body>
 </html>

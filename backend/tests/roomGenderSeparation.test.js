@@ -4,7 +4,11 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 const csvService = require("../services/csvService");
-const { roomHeaders, studentHeaders } = require("../services/dbInit");
+const {
+    roomHeaders,
+    roomTransferHeaders,
+    studentHeaders
+} = require("../services/dbInit");
 
 let fixtureFiles = null;
 const originalReadCSV = csvService.readCSV;
@@ -30,7 +34,8 @@ async function createFixture(t) {
         "rooms.csv": path.join(directory, "rooms.csv"),
         "blocks.csv": path.join(directory, "blocks.csv"),
         "students.csv": path.join(directory, "students.csv"),
-        "registrations.csv": path.join(directory, "registrations.csv")
+        "registrations.csv": path.join(directory, "registrations.csv"),
+        "room_transfers.csv": path.join(directory, "room_transfers.csv")
     };
     const blocks = [
         { block_id: "BLK-A", identifier: "A", name: "Building East", hostel_type: "Boys Hostel" },
@@ -84,6 +89,7 @@ async function createFixture(t) {
     await csvService.writeCSV(fixtureFiles["rooms.csv"], roomHeaders, rooms);
     await csvService.writeCSV(fixtureFiles["students.csv"], studentHeaders, students);
     await csvService.writeCSV(fixtureFiles["registrations.csv"], studentHeaders, students);
+    await csvService.writeCSV(fixtureFiles["room_transfers.csv"], roomTransferHeaders, []);
     t.after(() => {
         fixtureFiles = null;
         fs.rmSync(directory, { recursive: true, force: true });
@@ -249,4 +255,87 @@ test("transfer rejects a cross-block destination without changing CSV records", 
     assert.equal(response.statusCode, 400);
     assert.match(response.body.message, /Male students can only be transferred within Boys Hostel/);
     assert.deepEqual(fs.readFileSync(fixtureFiles["students.csv"]), beforeStudents);
+});
+
+test("transfer persists the selected available bed and rejects an occupied bed", async t => {
+    const { rooms, students } = await createFixture(t);
+    const transferStudent = {
+        ...students[0],
+        status: "Approved",
+        room_no: "A100",
+        bed: "2"
+    };
+    const existingRoommate = {
+        ...students[1],
+        roll_no: "M-2",
+        full_name: "Existing Male Student",
+        gender: "Male",
+        status: "Approved",
+        room_no: "A101",
+        bed: "1"
+    };
+    rooms.push({
+        room_id: "A100",
+        block: "A",
+        hostel_type: "Boys Hostel",
+        floor: "1",
+        capacity: "2",
+        occupied: "1",
+        status: "Partially Filled",
+        maintenance: "false",
+        occupants: "M-1"
+    });
+    await csvService.writeCSV(
+        fixtureFiles["rooms.csv"],
+        roomHeaders,
+        rooms
+    );
+    await csvService.writeCSV(
+        fixtureFiles["students.csv"],
+        studentHeaders,
+        [transferStudent, existingRoommate]
+    );
+    await csvService.writeCSV(
+        fixtureFiles["registrations.csv"],
+        studentHeaders,
+        [transferStudent, existingRoommate]
+    );
+    const beforeStudents = fs.readFileSync(fixtureFiles["students.csv"]);
+
+    const occupiedBed = await invoke(transferRoom, {
+        body: {
+            student_id: "M-1",
+            new_room_no: "A101",
+            new_bed: "1"
+        },
+        wardenAllowedGender: "Male",
+        warden: { employee_id: "WRD-101", full_name: "Warden One" }
+    });
+    assert.equal(occupiedBed.statusCode, 400);
+    assert.match(occupiedBed.body.message, /Bed 1 in Room A101 is already occupied/);
+    assert.deepEqual(fs.readFileSync(fixtureFiles["students.csv"]), beforeStudents);
+
+    const availableBed = await invoke(transferRoom, {
+        body: {
+            student_id: "M-1",
+            new_room_no: "A101",
+            new_bed: "2"
+        },
+        wardenAllowedGender: "Male",
+        warden: { employee_id: "WRD-101", full_name: "Warden One" }
+    });
+    assert.equal(availableBed.statusCode, 200);
+    assert.equal(availableBed.body.newRoom, "A101");
+    assert.equal(availableBed.body.newBed, "2");
+
+    const savedStudents = await csvService.readCSV(fixtureFiles["students.csv"]);
+    assert.equal(savedStudents.find(student => student.roll_no === "M-1").room_no, "A101");
+    assert.equal(savedStudents.find(student => student.roll_no === "M-1").bed, "2");
+    const savedRegistrations = await csvService.readCSV(fixtureFiles["registrations.csv"]);
+    assert.equal(savedRegistrations.find(student => student.roll_no === "M-1").bed, "2");
+
+    const transfers = await csvService.readCSV(fixtureFiles["room_transfers.csv"]);
+    assert.equal(transfers.length, 1);
+    assert.equal(transfers[0].new_room, "A101");
+    assert.equal(Object.prototype.hasOwnProperty.call(transfers[0], "new_bed"), false);
 });
