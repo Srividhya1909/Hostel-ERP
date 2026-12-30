@@ -1,10 +1,10 @@
-
 const {
     sendLeaveApprovalEmail,
     sendLeaveRejectionEmail
 } = require("../services/emailService");
 
 const path = require("path");
+const { returnedChecker } = require("../services/returnedRequests");
 const { readCSV, writeCSV } = require("../services/csvService");
 const { leaveHeaders, notificationHeaders } = require("../services/dbInit");
 const { withLock } = require("../services/asyncLock");
@@ -269,7 +269,10 @@ const applyLeave = async (req, res) => {
                 };
             }
 
+            const isReturned = await returnedChecker("leave");
+
             const activeLeave = leaves.find(leave =>
+                !isReturned(leave) &&
                 recordMatchesStudent(leave, identifiers) &&
                 String(leave.status || "").trim().toLowerCase() === "approved" &&
                 isLeaveCurrentlyActive(leave)
@@ -284,6 +287,7 @@ const applyLeave = async (req, res) => {
 
             const overlappingLeave = leaves.find(leave => {
                 if (
+                    isReturned(leave) ||
                     !recordMatchesStudent(leave, identifiers) ||
                     String(leave.status || "").trim().toLowerCase() !== "approved"
                 ) {
@@ -485,8 +489,10 @@ const getStudentLeaves = async (req, res) => {
             recordMatchesStudent(leave, identifiers)
         );
         const notifications = await readCSV(notifCsv);
+        const isReturned = await returnedChecker("leave");
         const leavesWithNotificationStatus = studentLeaves.map(leave => ({
             ...leave,
+            returned: isReturned(leave),
             early_return_submitted: hasEarlyReturnNotificationForLeave(notifications, leave)
         }));
 
@@ -521,7 +527,9 @@ const getStudentLeaveAccess = async (req, res) => {
             recordMatchesStudent(leave, identifiers)
         );
         const activeOutpass = await isStudentOutOnOutpass(studentId);
+        const isReturned = await returnedChecker("leave");
         const activeLeave = studentLeaves.some(leave =>
+            !isReturned(leave) &&
             String(leave.status || "").trim().toLowerCase() === "approved" &&
             isLeaveCurrentlyActive(leave)
         );
@@ -878,13 +886,14 @@ if (
             });
         }
  
-         const movements = await readCSV(movementsCsv);
-    return movements.some(movement =>
-        String(movement.request_type || "").trim().toLowerCase() === "outpass" &&
-        String(movement.status || "").trim().toUpperCase() === "OUT" &&
-        !String(movement.in_time || "").trim() &&
-        recordMatchesStudent(movement, identifiers)
-    );
+
+        const isReturned = await returnedChecker("leave");
+        if (isReturned(leave)) {
+            return res.status(400).json({
+                success: false,
+                message: "You have already returned from this leave, so it cannot be extended."
+            });
+        }
 
         if (!isLeaveCurrentlyActive(leave)) {
             return res.status(400).json({

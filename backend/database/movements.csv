@@ -1,4 +1,6 @@
 movement_id,student_id,roll_no,name,room_no,request_id,request_type,token_no,status,expected_return,out_date,out_time,in_time,gatekeeper_out_id,gatekeeper_out_name,gatekeeper_in_id,gatekeeper_in_name,created_at,updated_at
+31,AMJ001,AMJ001,Mahanya,B103,46,outpass,OTP-261230-807,IN,18:25,2026-12-30,18:16,06:16 pm,SEC102,Hari Kumar,SEC102,Hari Kumar,2026-12-30T12:46:14.557Z,2026-12-30T12:46:42.508Z
+30,AMJ001,AMJ001,Mahanya,B103,45,outpass,OTP-261230-639,IN,18:20,2026-12-30,18:12,06:14 pm,SEC102,Hari Kumar,SEC102,Hari Kumar,2026-12-30T12:42:21.508Z,2026-12-30T12:44:54.526Z
 29,AMJ001,AMJ001,Mahanya,B204,44,outpass,OTP-261230-195,IN,16:23,2026-12-30,16:21,04:22 pm,SEC102,Hari Kumar,SEC102,Hari Kumar,2026-12-30T10:51:30.936Z,2026-12-30T10:52:26.325Z
 28,AMJ001,AMJ001,Mahanya,B204,43,outpass,OTP-261230-364,IN,16:20,2026-12-30,16:15,04:16 pm,SEC102,Hari Kumar,SEC102,Hari Kumar,2026-12-30T10:45:17.351Z,2026-12-30T10:46:52.682Z
 27,AMJ001,AMJ001,Mahanya,B204,42,outpass,OTP-261230-279,IN,16:13,2026-12-30,16:08,04:13 pm,SEC102,Hari Kumar,SEC102,Hari Kumar,2026-12-30T10:38:40.716Z,2026-12-30T10:43:52.213Z

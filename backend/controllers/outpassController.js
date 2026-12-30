@@ -4,7 +4,7 @@ const {
 } = require("../services/emailService");
 
 const path = require("path");
-
+const { returnedChecker } = require("../services/returnedRequests");
 const {
     readCSV,
     writeCSV
@@ -1178,8 +1178,10 @@ const applyOutpass = async (req, res) => {
                     return { pending: true };
                 }
 
-                const activeOutpass = outpasses.find(o => {
-                    if (!belongsToSameStudent(o, identifiers)) {
+                const isReturned = await returnedChecker("outpass");
+
+const activeOutpass = outpasses.find(o => {
+    if (isReturned(o) || !belongsToSameStudent(o, identifiers)) {
                         return false;
                     }
 
