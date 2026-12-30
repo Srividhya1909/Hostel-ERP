@@ -94,7 +94,9 @@
                   </div>
                   <div class="admin-edit-field">
                     <label for="editAdminPhone">Phone Number</label>
-                    <input id="editAdminPhone" name="phone_no" type="tel" maxlength="50">
+                    <input id="editAdminPhone" name="phone_no" type="tel" inputmode="numeric" maxlength="10"
+       placeholder="10-digit mobile number"
+       oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)">
                   </div>
                 </div>
                 <p class="admin-profile-message" id="editAdminProfileMessage" role="status" aria-live="polite"></p>
@@ -327,7 +329,11 @@
       email: document.getElementById("editAdminEmail").value.trim(),
       phone_no: document.getElementById("editAdminPhone").value.trim()
     };
-
+    if (profile.phone_no && !/^\d{10}$/.test(profile.phone_no)) {
+      editAdminProfileMessage.textContent = "Phone number must be exactly 10 digits.";
+      editAdminProfileMessage.dataset.state = "error";
+      return;
+    }
     if (!profile.full_name || !profile.email) {
       editAdminProfileMessage.textContent = "Full name and email address are required.";
       editAdminProfileMessage.dataset.state = "error";

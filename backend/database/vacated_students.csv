@@ -1,6 +1,5 @@
 roll_no,admission_no,full_name,gender,email,phone_no,department,year,parents_phone,address,id_proof,passport_photo,previous_block,previous_room_no,previous_bed,vacated_reason,vacated_at,vacated_by_id,vacated_by_name
 24AI002,,Jeevika,Female,jeevika@gmail.com,,B.Sc AI,,,,,,,A117,,Completed Studies,2026-12-22T13:11:16.977Z,WRD104,Laksmi
-,,,,,,,,,,,,,,,,,,
 24AI009,,janu,Female,jeevikaravindran05@gmail.com,1234598766,B.Sc Computer Science,1st Year,2345678901,chennai,kanna's girl 2.0.JPG,,B,B101,,Completed Studies,2026-12-22T15:46:11.168Z,WRD103,Devika
 24AI042,,ravi,Male,srividhya1906@gmail.com,8015377641,B.Sc Computer Science,2nd Year,7890654321,madurai,24AI042_1797169718520.png,24AI042_1797169718539.jpg,C,C101,1,Completed Studies,2026-12-22T17:41:06.896Z,WRD102,Bala Murugan
 24AI020,,sri,Female,srividhya1906@gmail.com,1234567890,B.Sc Computer Science,1st Year,7890643512,chennai,download.jpg,,B,B101,,Completed Studies,2026-12-22T17:50:48.278Z,WRD103,Devika
@@ -10,3 +9,6 @@ AMJ203,,Radha,Female,24ai022jeevika@gmail.com,1234567890,B.Com General,2nd Year,
 AMJ202,,Krishna,Male,radhey08govind@gmail.com,1234567890,B.Com CS,1st Year,4567890321,chennai,AMJ202_1797753567294.jpg,AMJ202_1797753567297.jpg,A,A117,1,Personal Reasons,2026-12-30T05:27:30.398Z,WRD101,Arun K
 AMJ201,,jeno,Male,24ai022@amjaincollege.edu.in,1234567890,BBA,1st Year,2345678901,chennai,AMJ201_1796909257101.jpg,AMJ201_1796909257113.jpg,,,,Completed Studies,2026-12-30T05:40:57.992Z,WRD101,Arun K
 AMJ202,,Krishna,Male,24ai022@amjaincollege.edu.in,9806745123,BCA,1st Year,2345678901,chennai,AMJ202_1798609430329.jpg,AMJ202_1798609430331.jpg,A,A105,2,Completed Studies,2026-12-30T05:46:30.220Z,WRD101,Arun K
+24A10,,perm,Female,prem03@gmail.com,1234567890,B.Com General,1st Year,2345678901,chennai,24A10_1798269863692.jpg,24A10_1798269863694.jpg,,,2,Personal Reasons,2026-12-30T11:06:48.416Z,WRD103,Devika
+AMJ001,,Mahanya,Female,mahanya993@gmail.com,7894561232,Bsc Computer Science with Artificial Intelligence,1st Year,9876543210,chennai,AMJ001_1798626843283.pdf,AMJ001_1798626843292.jpg,2,B204,1,Completed Studies,2026-12-30T11:14:52.828Z,WRD103,Devika
+AMJ001,,mahanya,Female,mahanya993@gmail.com,1245639870,Bsc Computer Science with Artificial Intelligence,1st Year,9876543210,chennai,AMJ001_1798631547940.jpg,AMJ001_1798631547948.jpg,B,B305,1,Completed Studies,2026-12-30T11:55:31.288Z,WRD103,Devika

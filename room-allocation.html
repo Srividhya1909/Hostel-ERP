@@ -852,6 +852,7 @@ async function prepareStudentAction(index) {
         document.getElementById("studentActionSearch").value = "";
     } catch (error) {
         alert(error.message);
+        render();
     }
 }
 

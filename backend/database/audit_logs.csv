@@ -1,4 +1,10 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1798629222377,admin,DELETE,rooms,B204,Room deleted; 1 student allocations moved to Room Not Allocated,2026-12-30T11:13:42.377Z
+AUD-1798628768001,admin,DELETE,rooms,B201,Room deleted; 1 student allocations moved to Room Not Allocated,2026-12-30T11:06:08.001Z
+AUD-1798628705622,admin,LOGIN,admin,admin,Admin login,2026-12-30T11:05:05.622Z
+AUD-1798619262590,admin,APPROVE_WARDEN,wardens,WRD105,Warden registration approved,2026-12-30T08:27:42.590Z
+AUD-1798619237102,admin,LOGIN,admin,admin,Admin login,2026-12-30T08:27:17.102Z
+AUD-1798617940915,admin,LOGIN,admin,admin,Admin login,2026-12-30T08:05:40.915Z
 AUD-1798558302316,admin,UPDATE,departments,Msc physics,"{""department_name"":""Msc physics"",""status"":""Active""}",2026-12-29T15:31:42.316Z
 AUD-1798557769767,admin,LOGIN,admin,admin,Admin login,2026-12-29T15:22:49.767Z
 AUD-1798531719147,admin,LOGIN,admin,admin,Admin login,2026-12-29T08:08:39.147Z
