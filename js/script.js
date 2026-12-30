@@ -374,16 +374,21 @@ if (!isValidMobileNumber(parentPhone)) {
   // Password validation
   const unmetPasswordRules = [];
   if (passVal.length < 8) unmetPasswordRules.push("at least 8 characters");
-  if (!/[A-Z]/.test(passVal)) unmetPasswordRules.push("at least one uppercase letter (A-Z)");
-  if (!/[a-z]/.test(passVal)) unmetPasswordRules.push("at least one lowercase letter (a-z)");
+  if (!/[A-Z]/.test(passVal)) {
+    unmetPasswordRules.push("at least one uppercase letter (A-Z)");
+  }
+  if (!/[a-z]/.test(passVal)) {
+    unmetPasswordRules.push("at least one lowercase letter (a-z)");
+  }
   if (!/[^A-Za-z0-9\s]/.test(passVal)) {
     unmetPasswordRules.push("at least one special character (e.g. @, #, $, !)");
   }
 
   if (unmetPasswordRules.length) {
+    const finalRule = unmetPasswordRules[unmetPasswordRules.length - 1];
     const requiredRules = unmetPasswordRules.length === 1
-      ? unmetPasswordRules[0]
-      : `${unmetPasswordRules.slice(0, -1).join(", ")} and ${unmetPasswordRules[unmetPasswordRules.length - 1]}`;
+      ? finalRule
+      : `${unmetPasswordRules.slice(0, -1).join(", ")} and ${finalRule}`;
     showAlert(alertBox, `Password must include ${requiredRules}.`, "error");
     return;
   }

@@ -264,7 +264,7 @@ test("permanent removal clears only the selected student's active data", async t
                 full_name: fixture.selected.full_name,
                 gender: fixture.selected.gender,
                 email: "new-registration@example.test",
-                password: "new-registration-password"
+                password: "New-registration-password!"
             },
             files: {
                 passportPhoto: [{
