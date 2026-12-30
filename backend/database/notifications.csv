@@ -1,5 +1,5 @@
 id,type,title,text,time,read,roll,audience
-315,success,Student Returned to Hostel,"zara (24AI010, Room B201) has returned. In: 12:32 pm · Out was: 12:21",2026-12-30T07:02:38.665Z,false,24AI010,warden
+315,success,Student Returned to Hostel,"zara (24AI010, Room B201) has returned. In: 12:32 pm · Out was: 12:21",2026-12-30T07:02:38.665Z,true,24AI010,warden
 314,success,Student Returned to Hostel,zara has returned to the hostel. In Time: 12:32 pm · Leave · Out Time: 12:21,2026-12-30T07:02:38.651Z,true,24AI010,student
 313,info,Student Exited Hostel,"zara (24AI010, Room B201) has exited the hostel. Leave · Out: 12:21 · Expected Return: 30-12-2026",2026-12-30T06:51:26.851Z,false,24AI010,warden
 312,info,Student Exited Hostel,zara has exited the hostel. Out Time: 12:21 · Leave · Expected Return: 30-12-2026,2026-12-30T06:51:26.750Z,true,24AI010,student
@@ -75,7 +75,7 @@ Hostel: Boys Hostel
 Room Number: A105
 Contact Number: 6789543210
 Approved Expected Return Time: 28/12/2026, 2:12:00 pm
-Current Overdue Duration: 46 hour(s) 59 minute(s)
+Current Overdue Duration: 48 hour(s) 5 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 40
 Outpass Details: fever
@@ -219,7 +219,7 @@ Hostel: Girls Hostel
 Room Number: B101
 Contact Number: 9876543210
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
-Current Overdue Duration: 73 hour(s) 46 minute(s)
+Current Overdue Duration: 74 hour(s) 52 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
@@ -404,7 +404,7 @@ Hostel: Not available
 Room Number: A104
 Contact Number: Not available
 Approved Expected Return Time: 19/9/2026, 12:00:00 am
-Current Overdue Duration: 2461 hour(s) 11 minute(s)
+Current Overdue Duration: 2462 hour(s) 17 minute(s)
 Late-return status: Not Yet Returned
 Leave ID: 8
 Leave Details: Family function
@@ -659,3 +659,7 @@ NOT-1798533537586-14ED956A,grievance,Grievance Status Updated,Your grievance GRV
 NOT-1798557900032-946A69C6,grievance,New Student Grievance,zara (24AI010) submitted a grievance.,2026-12-29T15:25:00.032Z,true,,warden
 NOT-1798557916023-4BBA7E02,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now In Progress.,2026-12-29T15:25:16.023Z,true,24AI010,student
 NOT-1798557939596-7F8D8C16,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now Resolved.,2026-12-29T15:25:39.596Z,true,24AI010,student
+NOT-1798617729659-E3FB2A45,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now In Progress.,2026-12-30T08:02:09.659Z,false,24AI010,student
+NOT-1798617770709-E1172A7B,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now Resolved.,2026-12-30T08:02:50.709Z,false,24AI010,student
+NOT-1798617807516-3FBE6DCC,grievance,Grievance Status Updated,Your grievance GRV-1798537840945-2FCEDCA8 is now In Progress.,2026-12-30T08:03:27.516Z,false,24AI010,student
+NOT-1798617961125-64A0AD83,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now In Progress.,2026-12-30T08:06:01.125Z,false,24AI010,student
