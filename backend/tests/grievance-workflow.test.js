@@ -448,6 +448,34 @@ test("Warden notification queries and read-all operations are recipient scoped",
     assert.equal(ownReadResponse.statusCode, 200);
     assert.equal(files["notifications.csv"].length, 4);
     assert.equal(files["notifications.csv"][0].read, "true");
+
+    files["notifications.csv"].push({
+        id: "5",
+        audience: "warden",
+        roll: "WRD-101",
+        title: "Student Late Return Alert",
+        text: "Roll Number: STU-1\nMovement ID: MOV-1",
+        read: "false",
+        time: "2026-12-19T11:00:00Z"
+    });
+    const lateEntryReadResponse = createResponse();
+    await controller.markAsRead({
+        params: { id: "5" },
+        warden: { employee_id: "WRD-101" }
+    }, lateEntryReadResponse);
+    assert.equal(lateEntryReadResponse.statusCode, 200);
+    assert.equal(files["notifications.csv"][4].read, "true");
+
+    const acknowledgedHistory = createResponse();
+    await controller.getNotifications({
+        query: { audience: "warden" },
+        warden: { employee_id: "WRD-101" }
+    }, acknowledgedHistory);
+    const savedLateEntry = acknowledgedHistory.body.notifications.find(
+        notification => notification.id === "5"
+    );
+    assert.ok(savedLateEntry);
+    assert.equal(savedLateEntry.read, "true");
 });
 
 test("Warden session middleware resolves the submitting account from its signed token", async () => {

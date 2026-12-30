@@ -383,6 +383,7 @@ const wardenNotificationPopupSeen = new Set(
   JSON.parse(localStorage.getItem(wardenPopupDismissKey) || "[]")
 );
     let activeWardenNotificationPopup = null;
+let acknowledgingWardenNotification = false;
 
     // POPUP EVENT HANDLERS
 
@@ -408,9 +409,10 @@ const wardenNotificationPopupSeen = new Set(
 
         const target = event.currentTarget.href;
 
-        await dismissWardenNotificationPopup(true);
+        const acknowledged =
+          await dismissWardenNotificationPopup(true);
 
-        if (target) {
+        if (acknowledged && target) {
           window.location.assign(target);
         }
       });
@@ -595,27 +597,65 @@ const wardenNotificationPopupSeen = new Set(
 
     // MARK POPUP NOTIFICATION AS READ
 
-    function dismissWardenNotificationPopup(deferNextPopup = false) {
-  const notification = activeWardenNotificationPopup;
-  if (!notification) return;
+    async function dismissWardenNotificationPopup(deferNextPopup = false) {
+      const notification = activeWardenNotificationPopup;
+      if (!notification || acknowledgingWardenNotification) return false;
 
-  const id = String(notification.id);
-  activeWardenNotificationPopup = null;
+      acknowledgingWardenNotification = true;
+      const id = String(notification.id);
 
-  wardenNotificationPopupSeen.add(id);
+      try {
+        const response = await wardenFetch(
+          `${apiBase}/api/notifications/${encodeURIComponent(id)}/read`,
+          { method: "PATCH" }
+        );
+        const result = await response.json();
 
-  localStorage.setItem(
-    wardenPopupDismissKey,
-    JSON.stringify([...wardenNotificationPopupSeen])
-  );
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.message || "Could not save this notification acknowledgement."
+          );
+        }
 
-  const popup = document.getElementById("wardenNotificationPopup");
-  if (popup.open) popup.close();
+        latestWardenNotifications = latestWardenNotifications.map(item =>
+          String(item.id) === id
+            ? { ...item, read: "true" }
+            : item
+        );
+        cacheWardenNotifications(latestWardenNotifications);
+        refreshNotifBadges();
+        document.getElementById("statNotif").textContent =
+          latestWardenNotifications.filter(item =>
+            String(item.read || "false").toLowerCase() !== "true"
+          ).length;
 
-  if (!deferNextPopup) {
-    showNextWardenNotificationPopup();
-  }
-}
+        wardenNotificationPopupSeen.add(id);
+        localStorage.setItem(
+          wardenPopupDismissKey,
+          JSON.stringify([...wardenNotificationPopupSeen])
+        );
+
+        activeWardenNotificationPopup = null;
+        const popup = document.getElementById("wardenNotificationPopup");
+        if (popup.open) popup.close();
+
+        if (!deferNextPopup) {
+          showNextWardenNotificationPopup();
+        }
+
+        return true;
+      } catch (error) {
+        console.error("Could not save notification acknowledgement:", error);
+        showToast(
+          "error",
+          "Acknowledgement failed",
+          error.message || "Could not save this notification acknowledgement."
+        );
+        return false;
+      } finally {
+        acknowledgingWardenNotification = false;
+      }
+    }
 
     // QUEUE UNREAD NOTIFICATIONS
 
