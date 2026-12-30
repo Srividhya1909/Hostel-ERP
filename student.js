@@ -285,7 +285,12 @@ roomBanner.innerHTML = `<i class="fa-solid fa-bed"></i> Room Allocated — <stro
 }
 
 const studentNotificationPopupQueue = [];
-const studentNotificationPopupSeen = new Set();
+const studentPopupDismissKey =
+  "student_popup_dismissed_" + (getStudentSessionId() || "session");
+
+const studentNotificationPopupSeen = new Set(
+  JSON.parse(localStorage.getItem(studentPopupDismissKey) || "[]")
+);
 const studentNotificationPopupAcknowledged = new Set();
 let activeStudentNotificationPopup = null;
 let studentNotificationUnreadIds = [];
@@ -341,36 +346,22 @@ function showNextStudentNotificationPopup() {
   document.getElementById("studentNotificationPopupOk").focus();
 }
 
-async function dismissStudentNotificationPopup() {
+function dismissStudentNotificationPopup() {
   const notification = activeStudentNotificationPopup;
   if (!notification) return;
 
+  const id = String(notification.id);
   activeStudentNotificationPopup = null;
+
+  studentNotificationPopupSeen.add(id);
+
+  localStorage.setItem(
+    studentPopupDismissKey,
+    JSON.stringify([...studentNotificationPopupSeen])
+  );
+
   const popup = document.getElementById("studentNotificationPopup");
   if (popup && popup.open) popup.close();
-
-  try {
-    const response = await fetch(
-      `${API_BASE_URL}/api/notifications/${encodeURIComponent(notification.id)}/read`,
-      { method: "PATCH" }
-    );
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.success) {
-      throw new Error(result.message || "Could not acknowledge this notification.");
-    }
-
-    studentNotificationPopupAcknowledged.add(String(notification.id));
-    const badge = document.getElementById("studentNotifBadge");
-    const unreadCount = studentNotificationUnreadIds.filter(id =>
-      !studentNotificationPopupAcknowledged.has(id)
-    ).length;
-    if (badge) {
-      badge.style.display = unreadCount > 0 ? "inline-flex" : "none";
-      badge.textContent = unreadCount > 99 ? "99+" : unreadCount;
-    }
-  } catch (error) {
-    console.warn("Could not acknowledge student notification:", error);
-  }
 
   showNextStudentNotificationPopup();
 }
@@ -1604,7 +1595,7 @@ async function initOutpassForm() {
 
     if (!purpose) {
       showFormAlert(alertBox, "Please enter a purpose for the outpass.", "error");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+scrollToFormAlert(alertBox);
       return;
     }
 
@@ -1654,10 +1645,7 @@ async function initOutpassForm() {
         window.lockOutpassProof(result.outpass?.proof || proofInput?.files?.[0]?.name || "");
       }
 
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-      });
+      scrollToFormAlert(alertBox);
 
     } catch (err) {
       console.error("Outpass submit error:", err);
@@ -1668,6 +1656,14 @@ async function initOutpassForm() {
   });
 }
 
+function scrollToFormAlert(alertElement) {
+  if (!alertElement) return;
+
+  alertElement.scrollIntoView({
+    behavior: "smooth",
+    block: "center"
+  });
+}
 /* ---------- Form alert helpers ---------- */
 function showFormAlert(el, message, type) {
   if (!el) return;

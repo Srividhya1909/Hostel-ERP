@@ -243,6 +243,14 @@ function isReportAllowedForWarden(
     if (!expectedHostelType) return false;
 
     if (type === "vacated-history") {
+                const vacatedGender = text(
+            record.gender || findReportStudent(record, studentById)?.gender
+        ).toLowerCase();
+
+        if (vacatedGender) {
+            const hostelGender = vacatedGender === "other" ? "female" : vacatedGender;
+            return hostelGender === text(allowedGender).toLowerCase();
+        }
         const previousBlock = text(record.previous_block);
         const roomNumber = text(record.previous_room_no || record.room_no);
         let recordedHostelType = text(

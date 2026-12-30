@@ -192,7 +192,7 @@
                 type="text"
                 id="regName"
                 name="studentName"
-                placeholder="Type student name"
+                placeholder="Type the student's name"
                 autocomplete="off"
                 required
               >
@@ -205,9 +205,6 @@
 
             </div>
 
-            <span class="field-hint">
-              
-            </span>
 
           </div>
 
@@ -414,11 +411,13 @@
           </label>
 
           <textarea
-            id="regAddress"
-            name="address"
-            placeholder="Permanent address"
-            required
-          ></textarea>
+  id="regAddress"
+  name="address"
+  placeholder="Permanent address (10–250 characters)"
+  minlength="10"
+  maxlength="250"
+  required
+></textarea>
 
         </div>
 

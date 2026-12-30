@@ -40,8 +40,10 @@ function updateRegistrationYears() {
 async function loadRegistrationDepartments() {
     const select = document.getElementById("regDept");
     const message = document.getElementById("departmentLoadMessage");
-    select.addEventListener("change", updateRegistrationYears);
+
     if (!select) return;
+
+    select.addEventListener("change", updateRegistrationYears);
 
     select.disabled = true;
     select.replaceChildren(new Option("Loading departments...", ""));

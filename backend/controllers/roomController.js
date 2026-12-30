@@ -29,7 +29,11 @@ const {
     BLOCKS_CSV
 } = require("../services/dbInit");
 
-const { sendStudentApprovalEmail } = require("../services/emailService");
+const {
+    sendStudentApprovalEmail,
+    sendStudentPermanentVacateEmail,
+    sendStudentTemporaryVacateEmail
+} = require("../services/emailService");
 const { withLock } = require("../services/asyncLock");
 
 // --------------------------------------------------
@@ -946,15 +950,44 @@ const removalMovement = {
 
             // Apply all changes with rollback support.
             await applyStudentRemovalTransaction(
-                changes,
-                [...uploadPaths]
-            );
+    changes,
+    [...uploadPaths]
+);
 
-            return {
-                room: targetRoom,
-                removedAt
-            };
-        })
+// Send email only after permanent removal succeeds.
+if (String(student.email || "").trim()) {
+    try {
+        await sendStudentPermanentVacateEmail({
+            name: student.full_name,
+            email: student.email,
+            rollNo: student.roll_no,
+            room: targetRoom,
+            reason: removalReason,
+            removedBy,
+            removedAt
+        });
+
+        console.log(
+            "Permanent vacation email sent:",
+            student.email
+        );
+    } catch (emailError) {
+        console.error(
+            "Permanent vacation email failed:",
+            emailError
+        );
+    }
+} else {
+    console.warn(
+        "Permanent vacation email skipped: student email missing."
+    );
+}
+
+return {
+    room: targetRoom,
+    removedAt
+};
+            })
     );
 }
 
@@ -1318,6 +1351,27 @@ async function cancelStudentRoomAllocation(
                 notificationError.message
             );
         }
+        
+// Send email only after temporary vacation succeeds.
+if (String(student.email || "").trim()) {
+    try {
+        await sendStudentTemporaryVacateEmail({
+            name: student.full_name,
+            email: student.email,
+            rollNo: student.roll_no,
+            room: previousRoom,
+            reason: vacationReason,
+            vacatedBy: wardenName,
+            vacatedAt
+        });
+
+        console.log("Temporary vacation email sent:", student.email);
+    } catch (emailError) {
+        console.error("Temporary vacation email failed:", emailError);
+    }
+} else {
+    console.warn("Temporary vacation email skipped: student email missing.");
+}
 
         const { password, ...safeStudent } = students[index];
 

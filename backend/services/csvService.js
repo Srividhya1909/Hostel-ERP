@@ -15,8 +15,8 @@ function readCSV(filePath) {
         fs.createReadStream(filePath, { encoding: "utf8" })
             .pipe(
                 csv({
-                    mapHeaders: ({ header }) =>
-                        header.replace(/^\uFEFF/, "").trim()
+                   mapHeaders: ({ header }) =>
+    header.replace(/^\uFEFF/, "").replace(/^"|"$/g, "").trim()
                 })
             )
             .on("data", (data) => {

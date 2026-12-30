@@ -178,6 +178,65 @@ const sendStudentRejectionEmail = async (student) => {
 };
 
 
+
+// ============================================================
+// Send Warden Approval / Rejection Email
+// ============================================================
+
+const sendWardenDecisionEmail = async (warden, decision, remarks = "") => {
+    requireEmailConfiguration();
+
+    if (!warden.email) {
+        throw new Error("Warden email address is missing.");
+    }
+
+    const approved = decision === "approve";
+
+    const subject = approved
+        ? "Warden Registration Approved"
+        : "Warden Registration Rejected";
+
+    const message = approved
+        ? "Your Warden registration has been approved by the Admin. You can now log in to the Hostel Management ERP."
+        : "Your Warden registration has been rejected by the Admin.";
+
+    const mailOptions = {
+        from: `"Hostel Management ERP" <${process.env.EMAIL_USER}>`,
+        to: warden.email,
+        subject,
+        text: [
+            `Dear ${warden.full_name || "Warden"},`,
+            "",
+            message,
+            "",
+            `Employee ID: ${warden.employee_id || "Not Available"}`,
+            `Department: ${warden.department || "Not Available"}`,
+            ...(!approved ? [`Rejection Reason: ${remarks}`] : []),
+            "",
+            "Regards,",
+            "Hostel Management Team"
+        ].join("\n"),
+        html: `
+            <div style="font-family:Arial,sans-serif;line-height:1.6;color:#222">
+                <h2>${subject}</h2>
+                <p>Dear ${warden.full_name || "Warden"},</p>
+                <p>${message}</p>
+                <p><strong>Employee ID:</strong> ${warden.employee_id || "Not Available"}</p>
+                <p><strong>Department:</strong> ${warden.department || "Not Available"}</p>
+                ${!approved ? `<p><strong>Rejection Reason:</strong> ${remarks}</p>` : ""}
+                <p>Regards,<br>Hostel Management Team</p>
+            </div>
+        `
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+
+    console.log("Warden decision email sent:", info.messageId);
+
+    return info;
+};
+
+
 // ============================================================
 // Send Outpass Approval Email
 // ============================================================
@@ -902,6 +961,92 @@ const sendWardenPasswordResetEmail = async ({ email, resetLink }) => {
     });
 };
 
+// ============================================================
+// Send Student Permanent Vacation Email
+// ============================================================
+
+const sendStudentPermanentVacateEmail = async ({
+    name,
+    email,
+    rollNo,
+    room,
+    reason,
+    removedBy,
+    removedAt
+}) => {
+    requireEmailConfiguration();
+
+    const mailOptions = {
+        from: `"Hostel Management ERP" <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: "Permanent Hostel Vacation Confirmation",
+        text: [
+            `Dear ${name || "Student"},`,
+            "",
+            "This email confirms that your hostel account has been permanently removed.",
+            "",
+            `Roll Number: ${rollNo || "N/A"}`,
+            `Previous Room: ${room || "N/A"}`,
+            `Reason: ${reason || "Not specified"}`,
+            `Processed By: ${removedBy || "Hostel Administration"}`,
+            `Removal Date: ${removedAt || "N/A"}`,
+            "",
+            "Your hostel account and associated access have been permanently removed.",
+            "",
+            "For further clarification, please contact the Hostel Administration Office.",
+            "",
+            "Regards,",
+            "Hostel Management Team",
+            "Agurchand Manmull Jain College"
+        ].join("\n")
+    };
+
+    return await transporter.sendMail(mailOptions);
+};
+
+// ============================================================
+// TEMPORARY STUDENT VACATION EMAIL
+// ============================================================
+
+const sendStudentTemporaryVacateEmail = async ({
+    name,
+    email,
+    rollNo,
+    room,
+    reason,
+    vacatedBy,
+    vacatedAt
+}) => {
+    requireEmailConfiguration();
+
+    const mailOptions = {
+        from: `"Hostel Management ERP" <${process.env.EMAIL_USER}>`,
+        to: email,
+        subject: "Temporary Hostel Vacation Confirmation",
+        text: [
+            `Dear ${name || "Student"},`,
+            "",
+            "This email confirms that your hostel room has been temporarily vacated.",
+            "",
+            `Roll Number: ${rollNo || "N/A"}`,
+            `Previous Room: ${room || "N/A"}`,
+            `Reason: ${reason || "Not specified"}`,
+            `Processed By: ${vacatedBy || "Hostel Warden"}`,
+            `Vacation Date: ${vacatedAt || "N/A"}`,
+            "",
+            "Please note that this is a temporary vacation.",
+            "Your hostel account remains active and your login credentials have not been permanently deleted.",
+            "",
+            "For further clarification, please contact the Hostel Administration Office.",
+            "",
+            "Regards,",
+            "Hostel Management Team",
+            "Agurchand Manmull Jain College"
+        ].join("\n")
+    };
+
+    return await transporter.sendMail(mailOptions);
+};
 
 // ============================================================
 // EXPORT
@@ -924,6 +1069,12 @@ module.exports = {
     sendPasswordResetEmail,
 
     sendWardenPasswordResetEmail,
+
+    sendStudentPermanentVacateEmail,
+
+    sendStudentTemporaryVacateEmail,
+
+    sendWardenDecisionEmail,
 
     verifyEmailTransport
 

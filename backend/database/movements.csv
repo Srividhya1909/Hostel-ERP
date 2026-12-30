@@ -1,4 +1,5 @@
 movement_id,student_id,roll_no,name,room_no,request_id,request_type,token_no,status,expected_return,out_date,out_time,in_time,gatekeeper_out_id,gatekeeper_out_name,gatekeeper_in_id,gatekeeper_in_name,created_at,updated_at
+25,AMJ202,AMJ202,Krishna,A117,15,leave,LEV-261229-916,IN,30-12-2026,2026-12-29,20:54,08:56 pm,SEC101,Gokul Raj,SEC101,Gokul Raj,2026-12-29T15:24:06.794Z,2026-12-29T15:26:39.975Z
 24,AMJ204,AMJ204,Ram,A105,40,outpass,OTP-261228-126,OUT,14:12,2026-12-28,14:10,,SEC101,Gokul Raj,,,2026-12-28T08:40:02.067Z,2026-12-28T08:40:02.067Z
 23,AMJ203,AMJ203,Radha,B101,39,outpass,OTP-261227-232,IN,19:10,2026-12-27,19:08,07:12 pm,SEC101,Gokul Raj,SEC101,Gokul Raj,2026-12-27T13:38:42.423Z,2026-12-27T13:42:22.380Z
 22,24AI010,24AI010,zara,B201,36,outpass,OTP-261227-376,IN,10:45,2026-12-27,10:40,10:46 am,SEC101,Gokul Raj,SEC101,Gokul Raj,2026-12-27T05:10:36.311Z,2026-12-27T05:16:05.752Z
