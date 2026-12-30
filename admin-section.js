@@ -371,7 +371,7 @@ function renderTable() {
       } else if (SECTION === 'wardens' && state === 'pending') {
         actions += `<a class="btn-small" href="admin-warden-approvals.html">
                       <i class="fa-solid fa-user-check"></i> Approve</a>`;
-      } else {
+      } else if (SECTION !== 'students') {
         actions += `<button class="status-btn ${inactive ? 'inactive' : 'active'}"
                       onclick="toggleStatus(${jsId})">${inactive ? 'Activate' : 'Deactivate'}</button>`;
       }

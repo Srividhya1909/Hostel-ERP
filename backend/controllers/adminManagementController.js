@@ -943,7 +943,12 @@ async function updateAdminProfile(req, res) {
     email: clean(req.body?.email),
     phone_no: clean(req.body?.phone_no)
   };
-
+  if (profile.phone_no && !/^\d{10}$/.test(profile.phone_no)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Phone number must be exactly 10 digits.'
+    });
+  }
   if (!profile.full_name || !profile.email) {
     return res.status(400).json({
       success: false,
