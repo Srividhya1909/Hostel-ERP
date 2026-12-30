@@ -181,6 +181,54 @@ test("Student grievance history is limited to the Student and reflects updated s
     assert.equal(updatedByWarden.body.grievances[0].status, "Resolved");
 });
 
+test("Resolved grievances remain in history and cannot be changed by Wardens or Admin", async () => {
+    resetFiles();
+    files["students.csv"] = [{
+        roll_no: "STU-1",
+        email: "student-one@example.test",
+        status: "Approved"
+    }];
+    files["grievances.csv"] = [
+        makeGrievance("GRV-STU-1", "STU-1", "Resolved"),
+        makeGrievance("WGR-WARDEN-1", "WRD-101", "Resolved")
+    ];
+
+    const controller = loadController(grievanceControllerPath);
+    for (const grievanceId of ["GRV-STU-1", "WGR-WARDEN-1"]) {
+        for (const status of ["Pending", "In Progress"]) {
+            const response = createResponse();
+            await controller.adminUpdateGrievanceStatus({
+                params: { grievance_id: grievanceId },
+                body: { status }
+            }, response);
+            assert.equal(response.statusCode, 409);
+        }
+    }
+
+    for (const status of ["Pending", "In Progress"]) {
+        const wardenResponse = createResponse();
+        await controller.updateGrievanceStatus({
+            params: { grievance_id: "GRV-STU-1" },
+            body: { status }
+        }, wardenResponse);
+        assert.equal(wardenResponse.statusCode, 409);
+    }
+
+    assert.equal(files["notifications.csv"].length, 0);
+
+    const studentHistory = createResponse();
+    await controller.getStudentGrievanceHistory({
+        params: { login_id: "STU-1" }
+    }, studentHistory);
+    assert.equal(studentHistory.body.grievances.length, 1);
+    assert.equal(studentHistory.body.grievances[0].status, "Resolved");
+
+    const adminHistory = createResponse();
+    await controller.getAdminGrievances({}, adminHistory);
+    assert.equal(adminHistory.body.grievances.length, 2);
+    assert.ok(adminHistory.body.grievances.every(item => item.status === "Resolved"));
+});
+
 test("Warden submission is saved under authenticated identity and only appears in that Warden's history", async () => {
     resetFiles();
     files["grievances.csv"] = [
@@ -290,22 +338,28 @@ test("Admin status updates notify only the Warden and do not duplicate an unchan
     assert.match(newNotification.text, /Grievance ID: WGR-WARDEN-1/);
     assert.match(newNotification.text, /Grievance title: Plumbing - Tap/);
 
-    for (const status of ["Resolved", "Pending"]) {
-        await controller.adminUpdateGrievanceStatus({
-            params: { grievance_id: "WGR-WARDEN-1" },
-            body: { status }
-        }, createResponse());
-    }
+    const resolvedResponse = createResponse();
+    await controller.adminUpdateGrievanceStatus({
+        params: { grievance_id: "WGR-WARDEN-1" },
+        body: { status: "Resolved" }
+    }, resolvedResponse);
+    assert.equal(resolvedResponse.statusCode, 200);
+
+    const rollbackResponse = createResponse();
+    await controller.adminUpdateGrievanceStatus({
+        params: { grievance_id: "WGR-WARDEN-1" },
+        body: { status: "Pending" }
+    }, rollbackResponse);
+    assert.equal(rollbackResponse.statusCode, 409);
 
     const statusNotifications = files["notifications.csv"].filter(
         notification => notification.roll === "WRD-101"
     );
     assert.deepEqual(
         statusNotifications.map(notification => notification.title),
-        ["Grievance Status Updated", "Grievance Resolved", "Grievance In Progress"]
+        ["Grievance Resolved", "Grievance In Progress"]
     );
-    assert.match(statusNotifications[0].text, /Your grievance is currently Pending/);
-    assert.match(statusNotifications[1].text, /marked as Resolved by the Admin/);
+    assert.match(statusNotifications[0].text, /marked as Resolved by the Admin/);
 
     const studentResponse = createResponse();
     await controller.adminUpdateGrievanceStatus({
@@ -334,7 +388,7 @@ test("Admin status updates notify only the Warden and do not duplicate an unchan
     assert.equal(storedAlerts.statusCode, 200);
     assert.equal(
         storedAlerts.body.notifications.filter(notification => notification.roll === "WRD-101").length,
-        3
+        2
     );
     assert.ok(
         storedAlerts.body.notifications
@@ -346,7 +400,7 @@ test("Admin status updates notify only the Warden and do not duplicate an unchan
     await loadController(wardenGrievanceControllerPath).getWardenGrievances({
         warden: { employee_id: "WRD-101" }
     }, wardenHistory);
-    assert.equal(wardenHistory.body.grievances[0].status, "Pending");
+    assert.equal(wardenHistory.body.grievances[0].status, "Resolved");
 });
 
 test("Warden notification queries and read-all operations are recipient scoped", async () => {

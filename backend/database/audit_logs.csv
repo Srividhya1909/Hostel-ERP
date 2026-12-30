@@ -1,4 +1,5 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1798633814739,admin,LOGIN,admin,admin,Admin login,2026-12-30T12:30:14.739Z
 AUD-1798558302316,admin,UPDATE,departments,Msc physics,"{""department_name"":""Msc physics"",""status"":""Active""}",2026-12-29T15:31:42.316Z
 AUD-1798557769767,admin,LOGIN,admin,admin,Admin login,2026-12-29T15:22:49.767Z
 AUD-1798531719147,admin,LOGIN,admin,admin,Admin login,2026-12-29T08:08:39.147Z

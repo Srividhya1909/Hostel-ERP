@@ -106,22 +106,25 @@ function renderAdminGrievances() {
     return;
   }
   message.textContent = `${grievances.length} ${categoryLabel.toLowerCase()} grievance${grievances.length === 1 ? "" : "s"}.`;
-  tbody.innerHTML = grievances.map(grievance => `
-    <tr>
-      <td>${escapeGrievanceHtml(grievance.grievance_id)}</td>
-      <td>${escapeGrievanceHtml(grievance.room_no)}</td>
-      <td>${escapeGrievanceHtml(getGrievanceBlockFloor(grievance))}</td>
-      <td>${escapeGrievanceHtml(grievance.amenity)}</td>
-      <td>${escapeGrievanceHtml(grievance.issue_category)}</td>
-      <td style="white-space:normal;min-width:220px;">${escapeGrievanceHtml(grievance.description)}</td>
-      <td>${escapeGrievanceHtml(grievance.severity)}</td>
-      <td>${escapeGrievanceHtml(grievance.submitted_by_name)} (${escapeGrievanceHtml(grievance.submitted_by_id)})</td>
-      <td>${escapeGrievanceHtml(formatAdminGrievanceDate(grievance.submitted_at))}</td>
-      <td><select class="grievance-status" data-grievance-id="${escapeGrievanceHtml(grievance.grievance_id)}" aria-label="Status for ${escapeGrievanceHtml(grievance.grievance_id)}">
-        ${["Pending", "In Progress", "Resolved"].map(status => `<option ${String(grievance.status).toLowerCase() === status.toLowerCase() ? "selected" : ""}>${status}</option>`).join("")}
-      </select></td>
-      <td><button class="btn-small save-grievance-status" type="button" data-grievance-id="${escapeGrievanceHtml(grievance.grievance_id)}">Save</button></td>
-    </tr>`).join("");
+  tbody.innerHTML = grievances.map(grievance => {
+    const resolved = String(grievance.status || "").trim().toLowerCase() === "resolved";
+    return `
+      <tr>
+        <td>${escapeGrievanceHtml(grievance.grievance_id)}</td>
+        <td>${escapeGrievanceHtml(grievance.room_no)}</td>
+        <td>${escapeGrievanceHtml(getGrievanceBlockFloor(grievance))}</td>
+        <td>${escapeGrievanceHtml(grievance.amenity)}</td>
+        <td>${escapeGrievanceHtml(grievance.issue_category)}</td>
+        <td style="white-space:normal;min-width:220px;">${escapeGrievanceHtml(grievance.description)}</td>
+        <td>${escapeGrievanceHtml(grievance.severity)}</td>
+        <td>${escapeGrievanceHtml(grievance.submitted_by_name)} (${escapeGrievanceHtml(grievance.submitted_by_id)})</td>
+        <td>${escapeGrievanceHtml(formatAdminGrievanceDate(grievance.submitted_at))}</td>
+        <td><select class="grievance-status" data-grievance-id="${escapeGrievanceHtml(grievance.grievance_id)}" aria-label="Status for ${escapeGrievanceHtml(grievance.grievance_id)}" ${resolved ? "disabled" : ""}>
+          ${["Pending", "In Progress", "Resolved"].map(status => `<option ${String(grievance.status).toLowerCase() === status.toLowerCase() ? "selected" : ""}>${status}</option>`).join("")}
+        </select></td>
+        <td><button class="btn-small save-grievance-status" type="button" data-grievance-id="${escapeGrievanceHtml(grievance.grievance_id)}" ${resolved ? "hidden disabled" : ""}>Save</button></td>
+      </tr>`;
+  }).join("");
   tbody.querySelectorAll(".save-grievance-status").forEach(button => {
     button.addEventListener("click", () => saveGrievanceStatus(button.dataset.grievanceId, button));
   });
@@ -168,7 +171,7 @@ async function saveGrievanceStatus(grievanceId, button) {
     grievance => String(grievance.grievance_id) === String(grievanceId)
   );
   const grievance = adminGrievanceRows[index];
-  if (!grievance || index === -1) return;
+  if (!grievance || index === -1 || String(grievance.status || "").trim().toLowerCase() === "resolved") return;
   const select = [...document.querySelectorAll(".grievance-status")].find(
     item => item.dataset.grievanceId === grievanceId
   );

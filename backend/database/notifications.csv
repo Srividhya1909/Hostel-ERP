@@ -75,11 +75,7 @@ Hostel: Boys Hostel
 Room Number: A105
 Contact Number: 6789543210
 Approved Expected Return Time: 28/12/2026, 2:12:00 pm
-<<<<<<< HEAD
-Current Overdue Duration: 46 hour(s) 53 minute(s)
-=======
-Current Overdue Duration: 46 hour(s) 47 minute(s)
->>>>>>> b2431ef758bb8b4520e195c487b651f3c0f345af
+Current Overdue Duration: 51 hour(s) 55 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 40
 Outpass Details: fever
@@ -223,11 +219,7 @@ Hostel: Girls Hostel
 Room Number: B101
 Contact Number: 9876543210
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
-<<<<<<< HEAD
-Current Overdue Duration: 73 hour(s) 40 minute(s)
-=======
-Current Overdue Duration: 73 hour(s) 34 minute(s)
->>>>>>> b2431ef758bb8b4520e195c487b651f3c0f345af
+Current Overdue Duration: 78 hour(s) 42 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
@@ -412,11 +404,7 @@ Hostel: Not available
 Room Number: A104
 Contact Number: Not available
 Approved Expected Return Time: 19/9/2026, 12:00:00 am
-<<<<<<< HEAD
-Current Overdue Duration: 2461 hour(s) 5 minute(s)
-=======
-Current Overdue Duration: 2460 hour(s) 59 minute(s)
->>>>>>> b2431ef758bb8b4520e195c487b651f3c0f345af
+Current Overdue Duration: 2466 hour(s) 7 minute(s)
 Late-return status: Not Yet Returned
 Leave ID: 8
 Leave Details: Family function

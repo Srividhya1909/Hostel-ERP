@@ -570,6 +570,7 @@
             grievanceList.innerHTML = filtered.map(grievance => {
                 const grievanceId = escapeHTML(grievance.grievance_id);
                 const status = grievance.status || "Pending";
+                const isResolved = String(status).trim().toLowerCase() === "resolved";
                 const severity = grievance.severity || "Low";
 
                 const locationType =
@@ -663,10 +664,10 @@
 
                             <div class="submitted-info">
                                 <i class="fa-regular fa-clock"></i>
-                                Review and update the complaint status.
+                                ${isResolved ? "This grievance is resolved." : "Review and update the complaint status."}
                             </div>
 
-                            <div class="status-control">
+                            ${isResolved ? "" : `<div class="status-control">
 
                                 <label for="status-${grievanceId}">
                                     Update Status:
@@ -696,7 +697,7 @@
                                     <i class="fa-solid fa-check"></i> Update
                                 </button>
 
-                            </div>
+                            </div>`}
 
                         </div>
 
@@ -721,6 +722,11 @@
 
             if (!originalGrievance) {
                 showToast("Grievance not found.", true);
+                return;
+            }
+
+            if (String(originalGrievance.status || "").trim().toLowerCase() === "resolved") {
+                showToast("Resolved grievances cannot be changed.", true);
                 return;
             }
 

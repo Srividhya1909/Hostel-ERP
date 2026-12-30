@@ -433,6 +433,14 @@ async function updateGrievanceStatus(req, res) {
                     });
                 }
             }
+
+            if (clean(grievance.status).toLowerCase() === "resolved") {
+                return res.status(409).json({
+                    success: false,
+                    message: "Resolved grievances cannot be changed."
+                });
+            }
+
 if (newStatus === "Pending") {
     grievances[index].inspection_date = "";
 } else if (
@@ -635,6 +643,13 @@ async function adminUpdateGrievanceStatus(req, res) {
                 return res.status(409).json({
                     success: false,
                     message: "The Warden grievance has no submitting Warden ID."
+                });
+            }
+
+            if (clean(grievance.status).toLowerCase() === "resolved") {
+                return res.status(409).json({
+                    success: false,
+                    message: "Resolved grievances cannot be changed."
                 });
             }
 
