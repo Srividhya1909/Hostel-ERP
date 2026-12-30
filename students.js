@@ -114,9 +114,6 @@ async function fetchStudentsFromBackend() {
       hostelStatus: s.room_no
         ? "In Hostel"
         : "Waiting For Allocation",
-      hostellerType: String(s.roll_no || "").trim()
-        ? "Senior"
-        : "Fresher",
       passportPhoto: s.passport_photo || "",
       registeredAt: s.created_at || ""
     }));

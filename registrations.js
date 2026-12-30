@@ -123,7 +123,6 @@ async function fetchRegistrationsFromBackend() {
                 idProof: student.id_proof || "",
                 passportPhoto: student.passport_photo || "",
                 room: student.room_no || "",
-                hostellerType: rollNo.trim() ? "Senior" : "Fresher",
                 status: student.status?.trim() || "Pending",
                 approvedBy: student.approved_by || "",
                 approvedDate: student.approved_date || "",
@@ -244,7 +243,7 @@ function findRegistrationByLoginId(loginId) {
 
 /* ---------- Approve registration ---------- */
 
-async function approveSeniorRegistration(id) {
+async function approveRegistration(id) {
     try {
         const reg = findRegistration(id);
 

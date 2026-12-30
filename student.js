@@ -258,8 +258,7 @@ async function initStudentDashboard() {
   const nameEl = document.getElementById("studentWelcomeName");
   const roleEl = document.getElementById("studentWelcomeRole");
   if (nameEl) nameEl.textContent = `Welcome, ${reg.name.split(" ")[0]} 👋`;
-  if (roleEl) roleEl.textContent = reg.hostellerType === "Fresher" ? "Fresher Hosteller" : "Hosteller";
-
+if (roleEl) roleEl.textContent = "Hosteller";
   document.querySelectorAll(".profile-pic").forEach(img => {
     img.alt = `${reg.name} profile photo`;
     img.onerror = () => {

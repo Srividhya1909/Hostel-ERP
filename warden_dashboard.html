@@ -10,117 +10,6 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <style>
-    .alerts-panel {
-      margin-top: 22px;
-    }
-
-    .alerts-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-
-    .alerts-heading {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 19px;
-      font-weight: 600;
-    }
-
-    .alerts-count {
-      background: #fee2e2;
-      color: #b91c1c;
-      padding: 4px 10px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: 600;
-      border: none;
-      cursor: pointer;
-      font-family: inherit;
-      transition: background 0.2s ease;
-    }
-
-    .alert-list {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .alert-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 14px;
-      padding: 15px;
-      border: 1px solid #e5e7eb;
-      border-left: 4px solid #f59e0b;
-      border-radius: 9px;
-      background: #fff;
-    }
-
-    .alert-item.unread {
-      border-left-color: #dc2626;
-      background: #fffafa;
-    }
-
-    .alert-icon {
-      width: 38px;
-      height: 38px;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 50%;
-      background: #fff1f2;
-      color: #dc2626;
-    }
-
-    .alert-details {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .alert-details h4 {
-      margin: 0 0 5px;
-      font-size: 14px;
-    }
-
-    .alert-details p {
-      margin: 0 0 6px;
-      color: #64748b;
-      font-size: 13px;
-      overflow-wrap: anywhere;
-      white-space: pre-line;
-    }
-
-    .alert-time {
-      color: #94a3b8;
-      font-size: 11px;
-    }
-
-    .alert-empty {
-      text-align: center;
-      padding: 28px 12px;
-      color: #64748b;
-    }
-
-    .alert-empty i {
-      font-size: 25px;
-      margin-bottom: 10px;
-      display: block;
-    }
-
-    .alert-refresh {
-      border: 0;
-      background: transparent;
-      color: #2563eb;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 500;
-    }
-
     .notification-popup-actions {
       display: flex;
       flex-wrap: wrap;
@@ -140,20 +29,6 @@
     .notification-popup.late-return-alert .notification-popup-icon {
       background: #fee2e2;
       color: #b91c1c;
-    }
-
-    body.dark .alert-item {
-      background: #1e293b;
-      border-color: #334155;
-    }
-
-    body.dark .alert-item.unread {
-      background: #2b2028;
-    }
-
-    body.dark .alert-details p,
-    body.dark .alert-empty {
-      color: #cbd5e1;
     }
   </style>
 </head>
@@ -212,58 +87,6 @@
               <p>Notifications</p>
             </div>
             <i class="fa-solid fa-arrow-up-right-from-square stat-arrow"></i>
-          </div>
-
-        </div>
-
-        <!-- ALERTS SECTION -->
-
-        <div class="card panel alerts-panel">
-
-          <div class="alerts-header">
-            <div class="alerts-heading">
-              <i class="fa-solid fa-bell" style="color:#dc2626;"></i>
-              <span>Alerts</span>
-<button
-  class="alerts-count"
-  id="dashboardAlertCount"
-  type="button"
-  onclick="toggleNewAlerts()"
-  title="Click to show only new alerts"
->
-  0 New
-</button>            
-</div>
-
-            <button class="alert-refresh" type="button" onclick="loadDashboardAlerts()">
-              <i class="fa-solid fa-rotate"></i> Refresh
-            </button>
-          </div>
-
-          <!-- CURRENT LATE ENTRY ALERTS -->
-
-          <div class="alerts-header">
-            <div class="alerts-heading">
-              <i class="fa-solid fa-triangle-exclamation" style="color:#dc2626;"></i>
-              <span>Current Late Entries</span>
-              <span class="alerts-count" id="lateEntryAlertCount">0 Active</span>
-            </div>
-          </div>
-
-          <div class="alert-list" id="lateEntryAlertList" aria-live="polite">
-            <div class="alert-empty">
-              <i class="fa-regular fa-bell-slash"></i>
-              <p>No current late entries.</p>
-            </div>
-          </div>
-
-          <!-- GENERAL NOTIFICATIONS -->
-
-          <div class="alert-list" id="dashboardAlertList">
-            <div class="alert-empty">
-              <i class="fa-solid fa-spinner fa-spin"></i>
-              Loading alerts...
-            </div>
           </div>
 
         </div>
@@ -375,14 +198,18 @@
         : window.location.origin;
 
     const wardenNotificationPopupQueue = [];
-const wardenPopupDismissKey =
-  "warden_popup_dismissed_" +
-  (sessionStorage.getItem("wardenAuthToken") || "session");
 
-const wardenNotificationPopupSeen = new Set(
-  JSON.parse(localStorage.getItem(wardenPopupDismissKey) || "[]")
-);
+    const wardenPopupDismissKey =
+      "warden_popup_dismissed_" +
+      (sessionStorage.getItem("wardenAuthToken") || "session");
+
+    const wardenNotificationPopupSeen = new Set(
+      JSON.parse(localStorage.getItem(wardenPopupDismissKey) || "[]")
+    );
+
     let activeWardenNotificationPopup = null;
+
+    let latestWardenNotifications = [];
 
     // POPUP EVENT HANDLERS
 
@@ -442,10 +269,12 @@ const wardenNotificationPopupSeen = new Set(
       const isLateReturn =
         title.includes("late outpass return") ||
         isStudentLateReturn;
+
       const lateReturnStatus = getNotificationValue(
         notification.text,
         "Late-return status"
       ).toLowerCase();
+
       const isReturnedLate = lateReturnStatus === "returned late";
 
       const isOutpassApplication =
@@ -469,15 +298,19 @@ const wardenNotificationPopupSeen = new Set(
           heading: isStudentLateReturn
             ? "Student Late Return Alert"
             : "LATE OUTPASS RETURN ALERT",
+
           label: isStudentLateReturn
             ? isReturnedLate
               ? "Actual return recorded — Returned Late"
               : "Overdue — Not Yet Returned"
             : "Actual late return recorded",
+
           actionLabel: "View Student Details",
+
           actionHref: roll
             ? `students.html?q=${encodeURIComponent(roll)}`
             : "",
+
           isApplication: false,
           isLateReturn: true
         };
@@ -596,26 +429,31 @@ const wardenNotificationPopupSeen = new Set(
     // MARK POPUP NOTIFICATION AS READ
 
     function dismissWardenNotificationPopup(deferNextPopup = false) {
-  const notification = activeWardenNotificationPopup;
-  if (!notification) return;
 
-  const id = String(notification.id);
-  activeWardenNotificationPopup = null;
+      const notification = activeWardenNotificationPopup;
 
-  wardenNotificationPopupSeen.add(id);
+      if (!notification) return;
 
-  localStorage.setItem(
-    wardenPopupDismissKey,
-    JSON.stringify([...wardenNotificationPopupSeen])
-  );
+      const id = String(notification.id);
 
-  const popup = document.getElementById("wardenNotificationPopup");
-  if (popup.open) popup.close();
+      activeWardenNotificationPopup = null;
 
-  if (!deferNextPopup) {
-    showNextWardenNotificationPopup();
-  }
-}
+      wardenNotificationPopupSeen.add(id);
+
+      localStorage.setItem(
+        wardenPopupDismissKey,
+        JSON.stringify([...wardenNotificationPopupSeen])
+      );
+
+      const popup =
+        document.getElementById("wardenNotificationPopup");
+
+      if (popup.open) popup.close();
+
+      if (!deferNextPopup) {
+        showNextWardenNotificationPopup();
+      }
+    }
 
     // QUEUE UNREAD NOTIFICATIONS
 
@@ -627,10 +465,13 @@ const wardenNotificationPopupSeen = new Set(
           (
             String(notification.title || "").toLowerCase() ===
               "student late return alert" ||
+
             !String(notification.title || "").toLowerCase()
               .includes("late outpass return") ||
+
             String(notification.title || "").toLowerCase()
               .includes("returned") ||
+
             /current status:\s*late outpass return\s*-\s*returned/i
               .test(String(notification.text || ""))
           )
@@ -688,110 +529,6 @@ const wardenNotificationPopupSeen = new Set(
       activeWardenNotificationPopup = updatedNotification;
 
       renderWardenNotificationPopup(updatedNotification);
-    }
-
-    // RENDER CURRENT LATE ENTRY ALERTS
-
-    function renderLateEntryAlerts(entries) {
-
-      const alertList =
-        document.getElementById("lateEntryAlertList");
-
-      document.getElementById("lateEntryAlertCount").textContent =
-        `${entries.length} Active`;
-
-      if (!entries.length) {
-
-        alertList.innerHTML = `
-          <div class="alert-empty">
-            <i class="fa-regular fa-bell-slash"></i>
-            <p>No current late entries.</p>
-          </div>
-        `;
-
-        return;
-      }
-
-      alertList.innerHTML = entries.map(entry => `
-
-        <div class="alert-item unread">
-
-          <div class="alert-icon">
-            <i class="fa-solid fa-triangle-exclamation"></i>
-          </div>
-
-          <div class="alert-details">
-
-            <h4>
-              ${escapeAlertText(entry.studentName)}
-              - ${escapeAlertText(entry.status)}
-            </h4>
-
-            <p>
-              Roll Number: ${escapeAlertText(entry.rollNumber)}
-              | Department: ${escapeAlertText(entry.department)}
-              | Year: ${escapeAlertText(entry.year)}
-            </p>
-
-            <p>
-              Room Number: ${escapeAlertText(entry.roomNumber)}
-              | Expected Return:
-              ${escapeAlertText(entry.expectedReturnDateTime)}
-            </p>
-
-            <p>
-              Late Duration:
-              ${escapeAlertText(entry.lateDuration)}
-            </p>
-
-          </div>
-
-        </div>
-
-      `).join("");
-    }
-
-    // LOAD CURRENT LATE ENTRY ALERTS
-
-    async function loadLateEntryAlerts() {
-
-      try {
-
-        const response = await wardenFetch(
-          `${apiBase}/api/wardens/late-entry-alerts`
-        );
-
-        if (!response.ok) {
-          throw new Error("Could not fetch current late-entry alerts.");
-        }
-
-        const result = await response.json();
-
-        if (!result.success || !Array.isArray(result.alerts)) {
-          throw new Error(
-            result.message || "Invalid late-entry alert response."
-          );
-        }
-
-        renderLateEntryAlerts(result.alerts);
-
-      } catch (error) {
-
-        console.error("Warden late-entry alert error:", error);
-
-        document.getElementById("lateEntryAlertCount").textContent =
-          "Unavailable";
-
-        document.getElementById("lateEntryAlertList").innerHTML = `
-          <div class="alert-empty">
-            <i class="fa-solid fa-circle-exclamation"></i>
-            <p>
-              Unable to load current late-entry alerts.
-              Please try again.
-            </p>
-          </div>
-        `;
-      }
     }
 
     // DASHBOARD STATISTICS
@@ -925,19 +662,6 @@ const wardenNotificationPopupSeen = new Set(
       }
     }
 
-    // ESCAPE HTML CONTENT
-
-    function escapeAlertText(value) {
-
-      return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      })[char]);
-    }
-
     // NOTIFICATION ICON
 
     function getAlertIcon(notification) {
@@ -989,7 +713,7 @@ const wardenNotificationPopupSeen = new Set(
       return "fa-triangle-exclamation";
     }
 
-    // FORMAT ALERT DATE AND TIME
+    // FORMAT NOTIFICATION DATE AND TIME
 
     function formatAlertTime(value) {
 
@@ -1009,38 +733,12 @@ const wardenNotificationPopupSeen = new Set(
         minute: "2-digit"
       });
     }
-     
-    let showOnlyNewAlerts = false;
-let latestWardenNotifications = [];
 
-function toggleNewAlerts() {
-  showOnlyNewAlerts = !showOnlyNewAlerts;
+    // BACKGROUND NOTIFICATION REFRESH
 
-  const alertCount = document.getElementById("dashboardAlertCount");
-
-  alertCount.title = showOnlyNewAlerts
-    ? "Click to show all alerts"
-    : "Click to show only new alerts";
-
-  loadDashboardAlerts();
-}
-    // LOAD ALL DASHBOARD ALERTS
-
-    async function loadDashboardAlerts() {
-
-      const alertList =
-        document.getElementById("dashboardAlertList");
-
-      const alertCount =
-        document.getElementById("dashboardAlertCount");
-
-      // LOAD LATE ENTRY ALERTS FIRST
-
-      await loadLateEntryAlerts();
+    async function refreshWardenNotifications() {
 
       try {
-
-        // MAIN AUTHENTICATION + PRIYA WARDEN FILTER
 
         const wardenRoll =
           typeof WARDEN !== "undefined" && WARDEN.empId
@@ -1052,7 +750,7 @@ function toggleNewAlerts() {
         );
 
         if (!response.ok) {
-          throw new Error("Could not fetch Warden alerts");
+          throw new Error("Could not fetch Warden notifications");
         }
 
         const data = await response.json();
@@ -1061,15 +759,10 @@ function toggleNewAlerts() {
           Array.isArray(data.notifications)
             ? data.notifications
             : [];
+
         latestWardenNotifications = notifications;
 
-const visibleNotifications = showOnlyNewAlerts
-  ? latestWardenNotifications.filter(n =>
-      String(n.read || "false").toLowerCase() !== "true"
-    )
-  : latestWardenNotifications;
-
-        // UPDATE NOTIFICATION CACHE AND POPUPS
+        // PRESERVE NOTIFICATION CACHE AND POPUP FUNCTIONALITY
 
         cacheWardenNotifications(notifications);
 
@@ -1079,82 +772,9 @@ const visibleNotifications = showOnlyNewAlerts
 
         queueWardenNotificationPopups(notifications);
 
-        // COUNT UNREAD NOTIFICATIONS
-
-        const unreadCount = notifications.filter(n =>
-          String(n.read || "false").toLowerCase() !== "true"
-        ).length;
-
-        alertCount.textContent = `${unreadCount} New`;
-
-      
-      if (visibleNotifications.length === 0) {
-  alertList.innerHTML = `
-    <div class="alert-empty">
-      <i class="fa-regular fa-bell-slash"></i>
-      <p>${showOnlyNewAlerts ? "No new alerts." : "No alerts right now."}</p>
-    </div>
-  `;
-  return;
-}
-
-        // DISPLAY NOTIFICATIONS
-
-alertList.innerHTML = visibleNotifications.map(notification => {
-          const title = escapeAlertText(
-            notification.title || "Hostel Alert"
-          );
-
-          const message = escapeAlertText(
-            notification.text || ""
-          );
-
-          const time = escapeAlertText(
-            formatAlertTime(notification.time)
-          );
-
-          const isUnread =
-            String(notification.read || "false").toLowerCase() !== "true";
-
-          const icon = getAlertIcon(notification);
-
-          return `
-            <div class="alert-item ${isUnread ? "unread" : ""}">
-
-              <div class="alert-icon">
-                <i class="fa-solid ${icon}"></i>
-              </div>
-
-              <div class="alert-details">
-
-                <h4>${title}</h4>
-
-                <p>${message}</p>
-
-                <span class="alert-time">${time}</span>
-
-              </div>
-
-              ${isUnread
-                ? '<span class="alerts-count">New</span>'
-                : ""
-              }
-
-            </div>
-          `;
-
-        }).join("");
-
       } catch (error) {
 
-        console.error("Dashboard alerts error:", error);
-
-        alertList.innerHTML = `
-          <div class="alert-empty">
-            <i class="fa-solid fa-circle-exclamation"></i>
-            <p>Unable to load alerts. Please try again.</p>
-          </div>
-        `;
+        console.error("Warden notification refresh error:", error);
       }
     }
 
@@ -1162,11 +782,11 @@ alertList.innerHTML = visibleNotifications.map(notification => {
 
     renderDashboard();
 
-    loadDashboardAlerts();
+    refreshWardenNotifications();
 
-    // AUTOMATIC REFRESH EVERY 5 SECONDS
+    // AUTOMATIC NOTIFICATION REFRESH EVERY 5 SECONDS
 
-    setInterval(loadDashboardAlerts, 5000);
+    setInterval(refreshWardenNotifications, 5000);
 
   </script>
 

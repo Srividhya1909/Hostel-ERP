@@ -54,10 +54,6 @@
       letter-spacing: 0.4px;
     }
 
-    .rc-type.fresher {
-      background: var(--info-bg);
-      color: #1D4ED8;
-    }
 
     
 
@@ -184,8 +180,8 @@
           <div class="mini-avatar">${initials(r.name)}</div>
           <div>
             <h4>${r.name}</h4>
-            <p>${r.hostellerType === "Fresher" ? r.roll_no : r.roll} · ${r.dept}</p>
-          </div>
+<p>${r.roll_no || r.roll} · ${r.dept}</p>         
+ </div>
           <div style="margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
             ${statusBadge(r.status)}
           </div>
@@ -231,9 +227,7 @@
         </div>
         <div class="detail-grid">
           <div class="d-item"><span>Student Name</span><p>${r.name}</p></div>
-          <div class="d-item"><span>Hosteller Type</span><p>${r.hostellerType}</p></div>
-          <div class="d-item"><span>${r.hostellerType === "Fresher" ? "Admission No." : "Roll Number"}</span><p>${r.hostellerType === "Fresher" ? r.admissionNo : r.roll}</p></div>
-          <div class="d-item"><span>Department</span><p>${r.dept}</p></div>
+<div class="d-item"><span>Roll Number</span><p>${r.roll_no || r.roll}</p></div>          <div class="d-item"><span>Department</span><p>${r.dept}</p></div>
           <div class="d-item"><span>Year</span><p>${r.year}</p></div>
           <div class="d-item"><span>Phone</span><p>${r.phone}</p></div>
           <div class="d-item"><span>Parent Contact</span><p>${r.parentPhone}</p></div>
@@ -409,7 +403,7 @@ document.getElementById("vdProofBtn")?.addEventListener("click", () => {
       openRejectModal(r);
     }
 
-    /* ---------- ROOM ALLOCATION (Freshers) ----------
+    /* ---------- ROOM ALLOCATION ----------
        Step 1 Select Block -> Step 2 Available Floors -> Step 3 Available Rooms
        -> Step 4 Available Beds -> Step 5 Capacity/Occupied/Available -> Step 6 Allocate */
     function openAllocateRoomModal(r) {
@@ -428,8 +422,7 @@ document.getElementById("vdProofBtn")?.addEventListener("click", () => {
           <button class="modal-close" onclick="document.getElementById('allocateModalOverlay').classList.remove('open')"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="modal-body">
-          <p>This student is a <strong>Fresher</strong> — a room must be allocated before the registration can be approved.</p>
-
+<p>A room must be allocated before this registration can be approved.</p>
           <div class="form-row-2">
             <div class="form-row">
               <label>Step 1 · Block</label>

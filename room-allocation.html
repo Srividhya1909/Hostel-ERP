@@ -68,11 +68,6 @@
       flex-shrink: 0;
     }
 
-    .alloc-card .ac-type.senior {
-      background: var(--sky-blue);
-      color: var(--royal-blue);
-    }
-
     .ac-row {
       display: flex;
       justify-content: space-between;
@@ -503,7 +498,6 @@
         <div class="ac-head">
           <div class="mini-avatar">${initials(reg.name)}</div>
           <div><h4>${reg.name}</h4><p>${reg.roll || reg.admissionNo}</p></div>
-          <span class="ac-type ${reg.hostellerType === "Senior" ? "senior" : ""}">${reg.hostellerType}</span>
         </div>
         <div class="ac-row"><span>Department</span><span>${reg.dept}</span></div>
         <div class="ac-row"><span>Year</span><span>${reg.year}</span></div>
@@ -584,7 +578,6 @@
             <div class="d-item"><span>Student Name</span><p>${reg.name}</p></div>
             <div class="d-item"><span>Roll Number</span><p>${reg.roll || reg.admissionNo}</p></div>
             <div class="d-item"><span>Department</span><p>${reg.dept}</p></div>
-            <div class="d-item"><span>Hosteller Type</span><p>${reg.hostellerType}</p></div>
           </div>
 
           <div class="form-row-2">
