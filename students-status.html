@@ -220,10 +220,7 @@
             <h2 class="outside-number" id="outsideCount">0</h2>
         </div>
 
-        <div class="summary-card">
-            <p>Unknown Status</p>
-            <h2 class="unknown-number" id="unknownCount">0</h2>
-        </div>
+        
 
     </div>
 
@@ -242,7 +239,6 @@
                 <option value="ALL">All Status</option>
                 <option value="IN">Inside Hostel</option>
                 <option value="OUT">Outside Hostel</option>
-                <option value="UNKNOWN">Unknown</option>
             </select>
 
         </div>
@@ -342,9 +338,6 @@
 
         document.getElementById("outsideCount").textContent =
             studentStatuses.filter(s => s.status === "OUT").length;
-
-        document.getElementById("unknownCount").textContent =
-            studentStatuses.filter(s => s.status !== "IN" && s.status !== "OUT").length;
     }
 
     function renderStudents() {

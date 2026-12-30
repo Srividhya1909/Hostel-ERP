@@ -12,7 +12,7 @@
 
 const path = require('path');
 const { readCSV, writeCSV } = require('../services/csvService');
-
+const { sendWardenDecisionEmail } = require('../services/emailService');
 const DB = path.join(__dirname, '../database');
 
 const FILES = {
@@ -215,8 +215,15 @@ async function decideWardenApproval(req, res) {
     warden.approved_date = new Date().toISOString();
     warden.rejection_reason = decision === 'reject' ? remarks : '';
 
-    await writeCSV(FILES.wardens, headersFor(wardens, WARDEN_EXTRA_COLUMNS), wardens);
-    await logAudit(
+const updatedWardens = decision === 'reject'
+  ? wardens.filter(w => lower(w.employee_id) !== lower(employeeId))
+  : wardens;
+
+await writeCSV(
+  FILES.wardens,
+  headersFor(wardens, WARDEN_EXTRA_COLUMNS),
+  updatedWardens
+);    await logAudit(
       req.admin && req.admin.admin_id,
       decision === 'approve' ? 'APPROVE_WARDEN' : 'REJECT_WARDEN',
       'wardens',
@@ -225,6 +232,12 @@ async function decideWardenApproval(req, res) {
         ? `Warden registration approved${remarks ? ` - ${remarks}` : ''}`
         : `Warden registration rejected - ${remarks}`
     );
+
+        try {
+      await sendWardenDecisionEmail(warden, decision, remarks);
+    } catch (emailError) {
+      console.error('Warden decision email failed:', emailError);
+    }
 
     res.json({
       success: true,

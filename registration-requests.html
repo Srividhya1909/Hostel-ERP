@@ -59,10 +59,7 @@
       color: #1D4ED8;
     }
 
-    .rc-type.senior {
-      background: var(--sky-blue);
-      color: var(--royal-blue);
-    }
+    
 
     .rc-row {
       display: flex;
@@ -190,7 +187,6 @@
             <p>${r.hostellerType === "Fresher" ? r.roll_no : r.roll} · ${r.dept}</p>
           </div>
           <div style="margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
-            <span class="rc-type ${r.hostellerType.toLowerCase()}">${r.hostellerType}</span>
             ${statusBadge(r.status)}
           </div>
         </div>
@@ -231,8 +227,7 @@
           <div style="flex:1;">
             <div style="font-size:11px;text-transform:uppercase;color:var(--grey-light);font-weight:700;letter-spacing:.4px;">Student</div>
             <div style="font-size:18px;font-weight:700;color:var(--text-main);margin-top:3px;">${r.name}</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${r.hostellerType} · ${r.dept}</div>
-          </div>
+<div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${r.dept}</div>          </div>
         </div>
         <div class="detail-grid">
           <div class="d-item"><span>Student Name</span><p>${r.name}</p></div>

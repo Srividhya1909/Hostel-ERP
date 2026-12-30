@@ -512,6 +512,34 @@ async function removeRoomAllocation(roomId, studentId) {
 
 function closeModal() { el('modal').classList.remove('show'); }
 
+function previewWardenProof(filename) {
+  if (!filename) return;
+
+  const safeFilename = encodeURIComponent(filename);
+  const fileUrl = `/uploads/wardens/${safeFilename}`;
+  const extension = filename.split('.').pop().toLowerCase();
+
+  el('modalTitle').textContent = 'Warden ID Proof';
+
+  if (['jpg', 'jpeg', 'png', 'webp'].includes(extension)) {
+    el('modalBody').innerHTML = `
+      <img src="${fileUrl}" alt="Warden ID Proof"
+        style="width:100%;max-height:70vh;object-fit:contain;">
+    `;
+  } else if (extension === 'pdf') {
+    el('modalBody').innerHTML = `
+      <iframe src="${fileUrl}"
+        title="Warden ID Proof"
+        style="width:100%;height:70vh;border:none;">
+      </iframe>
+    `;
+  } else {
+    el('modalBody').textContent = 'Unsupported document format.';
+  }
+
+  el('modal').classList.add('show');
+}
+
 /* ------------------------------------------------------------
    User status / entity CRUD
    ------------------------------------------------------------ */
@@ -1040,8 +1068,16 @@ function renderApprovals() {
         <dt>Email</dt><dd>${esc(w.email || '—')}</dd>
         <dt>Phone</dt><dd>${esc(w.phone_no || '—')}</dd>
         <dt>Address</dt><dd>${esc(w.address || '—')}</dd>
-        <dt>ID proof</dt><dd>${esc(w.id_proof || 'Not uploaded')}</dd>
-      </dl>
+<dt>ID proof</dt>
+<dd>
+  ${w.id_proof
+    ? `<button type="button" class="btn-primary"
+        onclick="previewWardenProof('${esc(w.id_proof)}')">
+        <i class="fa-solid fa-eye"></i> View
+      </button>`
+    : 'Not uploaded'}
+</dd>     
+ </dl>
       <div class="approval-actions">
         <button class="btn-approve" onclick="decideWarden('${esc(w.employee_id)}','approve')">
           <i class="fa-solid fa-check"></i> Approve</button>

@@ -63,3 +63,41 @@ test("late duration detects the first minute after the approved deadline", () =>
     assert.equal(getLateDurationMinutes(expected, atDeadline), 0);
     assert.equal(getLateDurationMinutes(expected, oneMinuteLate), 1);
 });
+
+test("early return notifications reach the correct hostel warden", () => {
+    const notification = {
+        audience: "warden",
+        roll: "26AI022",
+        title: "Early Return Notification",
+        text: "Student requested early return"
+    };
+
+    assert.equal(
+        notificationVisibleToWarden(notification, "WRD103", femaleStudentIds),
+        true
+    );
+
+    assert.equal(
+        notificationVisibleToWarden(notification, "WRD201", maleStudentIds),
+        false
+    );
+});
+
+test("leave extension notifications reach the warden of the student's hostel", () => {
+    const notification = {
+        audience: "warden",
+        roll: "",
+        title: "Leave Extension Request",
+        text: "Example Student (26AI022) requested a leave extension"
+    };
+
+    assert.equal(
+        notificationVisibleToHostel(notification, femaleStudentIds),
+        true
+    );
+
+    assert.equal(
+        notificationVisibleToWarden(notification, "WRD103", femaleStudentIds),
+        true
+    );
+});

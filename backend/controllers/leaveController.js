@@ -877,6 +877,14 @@ if (
                 message: "Only approved leave requests can be extended."
             });
         }
+ 
+         const movements = await readCSV(movementsCsv);
+    return movements.some(movement =>
+        String(movement.request_type || "").trim().toLowerCase() === "outpass" &&
+        String(movement.status || "").trim().toUpperCase() === "OUT" &&
+        !String(movement.in_time || "").trim() &&
+        recordMatchesStudent(movement, identifiers)
+    );
 
         if (!isLeaveCurrentlyActive(leave)) {
             return res.status(400).json({
@@ -895,12 +903,19 @@ if (
             });
         }
 
-        if (new_return_date <= String(leave.to_date || "")) {
-            return res.status(400).json({
-                success: false,
-                message: "The new return date must be later than the current return date."
-            });
-        }
+      const currentReturnDate = parseLeaveDate(leave.to_date);
+const requestedReturnDate = parseLeaveDate(new_return_date);
+
+if (
+    !currentReturnDate ||
+    !requestedReturnDate ||
+    requestedReturnDate <= currentReturnDate
+) {
+    return res.status(400).json({
+        success: false,
+        message: "The new return date must be later than the current return date."
+    });
+}
 
         leave.extension_status = "Pending";
         leave.extension_reason = String(reason).trim();
