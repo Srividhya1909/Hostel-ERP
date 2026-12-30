@@ -5,6 +5,7 @@ const bcrypt = require("bcrypt");
 const { readCSV, writeCSV } = require("../services/csvService");
 const { sendWardenPasswordResetEmail } = require("../services/emailService");
 const { withLock } = require("../services/asyncLock");
+const { getPasswordValidationMessage } = require("../services/passwordValidation");
 
 const wardenCsv = path.join(__dirname, "../database/warden.csv");
 const resetStore = path.join(__dirname, "../database/warden_password_resets.json");
@@ -99,13 +100,17 @@ function isEligibleWarden(warden) {
     return !["inactive", "pending", "awaiting approval", "rejected", "declined"].includes(status);
 }
 
+function getWardenPasswordValidationMessage(password) {
+    const value = typeof password === "string" ? password : "";
+    const requirementsError = getPasswordValidationMessage(value);
+    if (requirementsError) return requirementsError;
+    return Buffer.byteLength(value, "utf8") <= 72
+        ? ""
+        : "Password must be 72 bytes or fewer.";
+}
+
 function isPasswordStrong(password) {
-    return Buffer.byteLength(password, "utf8") <= 72 &&
-        password.length >= 8 &&
-        /[a-z]/.test(password) &&
-        /[A-Z]/.test(password) &&
-        /\d/.test(password) &&
-        /[^A-Za-z0-9]/.test(password);
+    return !getWardenPasswordValidationMessage(password);
 }
 
 function hashResetToken(token) {
@@ -273,10 +278,11 @@ async function completeWardenPasswordReset(req, res) {
         if (!token) {
             return sendInvalidToken(res);
         }
-        if (!isPasswordStrong(newPassword)) {
+        const passwordError = getWardenPasswordValidationMessage(newPassword);
+        if (passwordError) {
             return res.status(400).json({
                 success: false,
-                message: "Use 8-72 bytes with uppercase and lowercase letters, a number, and a symbol."
+                message: passwordError
             });
         }
         if (newPassword !== confirmPassword) {

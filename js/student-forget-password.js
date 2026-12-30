@@ -11,6 +11,7 @@ const resetForm = document.getElementById("resetForm");
 const requestButton = document.getElementById("requestButton");
 const resetButton = document.getElementById("resetButton");
 const resetToken = new URLSearchParams(window.location.search).get("token") || "";
+initializePasswordValidation("newPassword", "studentResetPasswordHint");
 
 function showRecoveryAlert(message, type = "error") {
   recoveryAlert.textContent = message;
@@ -62,10 +63,13 @@ resetForm.addEventListener("submit", async event => {
   event.preventDefault();
   hideRecoveryAlert();
 
-  const newPassword = document.getElementById("newPassword").value;
+  const newPasswordInput = document.getElementById("newPassword");
+  const newPassword = newPasswordInput.value;
   const confirmPassword = document.getElementById("confirmPassword").value;
-  if (newPassword.length < 6) {
-    showRecoveryAlert("Password must be at least 6 characters long.");
+  const passwordError = getPasswordValidationMessage(newPassword);
+  if (passwordError) {
+    showRecoveryAlert(passwordError);
+    newPasswordInput.focus();
     return;
   }
   if (newPassword !== confirmPassword) {

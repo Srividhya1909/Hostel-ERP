@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 const { readCSV, appendCSV, writeCSV } = require("../services/csvService");
 const { createWardenSessionToken, SESSION_TTL_SECONDS } = require("../services/wardenSession");
 const { notificationVisibleToHostel } = require("../middleware/wardenHostelAccess");
+const { getPasswordValidationMessage } = require("../services/passwordValidation");
 const csvFile = path.join(__dirname, "../database/warden.csv");
 
 const header = [
@@ -45,6 +46,14 @@ warden.id_proof = req.file.filename;
             return res.status(400).json({
                 success: false,
                 message: "Please fill all required fields."
+            });
+        }
+
+        const passwordError = getPasswordValidationMessage(warden.password);
+        if (passwordError) {
+            return res.status(400).json({
+                success: false,
+                message: passwordError
             });
         }
 

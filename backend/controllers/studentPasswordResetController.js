@@ -6,6 +6,7 @@ const { readCSV } = require("../services/csvService");
 const { sendPasswordResetEmail } = require("../services/emailService");
 const { updateStudentsAtomically } = require("./authController");
 const { withLock } = require("../services/asyncLock");
+const { getPasswordValidationMessage } = require("../services/passwordValidation");
 
 const studentsCsv = path.join(__dirname, "../database/students.csv");
 const resetStore = path.join(__dirname, "../database/student_password_resets.json");
@@ -201,10 +202,11 @@ const completeStudentPasswordReset = async (req, res) => {
                 message: "This reset link is invalid or has expired. Request a new link."
             });
         }
-        if (newPassword.length < 6) {
+        const passwordError = getPasswordValidationMessage(newPassword);
+        if (passwordError) {
             return res.status(400).json({
                 success: false,
-                message: "Password must be at least 6 characters long."
+                message: passwordError
             });
         }
         if (newPassword !== confirmPassword) {

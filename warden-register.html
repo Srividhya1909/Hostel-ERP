@@ -87,7 +87,7 @@
         <div class="field has-icon">
           <label for="regPassword">Password</label>
           <div class="input-wrap">
-            <input type="password" id="regPassword" name="password" placeholder="Create password" autocomplete="new-password" required>
+            <input type="password" id="regPassword" name="password" placeholder="Create password" autocomplete="new-password" minlength="8" aria-describedby="regPasswordRequirements" required>
             <button type="button" class="toggle-pass" data-target="regPassword" data-password-label="password" aria-label="Show password">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
                 <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/>
@@ -95,6 +95,9 @@
               </svg>
             </button>
           </div>
+          <small class="field-hint" id="regPasswordRequirements" role="status" aria-live="polite">
+            Password must include at least 8 characters, at least one uppercase letter (A-Z), at least one lowercase letter (a-z), and at least one special character (e.g. @, #, $, !).
+          </small>
         </div>
         <div class="field has-icon">
           <label for="regConfirmPassword">Confirm Password</label>
@@ -180,6 +183,7 @@
 
 
 <script src="js/password-visibility.js"></script>
+<script src="js/password-validation.js"></script>
 <script src="js/script.js"></script>
 
 <script>

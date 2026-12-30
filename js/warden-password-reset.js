@@ -75,6 +75,7 @@
   const passwordInput = document.getElementById("newPassword");
   const confirmInput = document.getElementById("confirmPassword");
   const submitButton = document.getElementById("submitButton");
+  initializePasswordValidation("newPassword", "passwordHint");
   submitButton.dataset.defaultLabel = "Update Password";
   submitButton.dataset.loadingLabel = "Updating...";
   const toggleButtons = document.querySelectorAll(".toggle-pass");
@@ -107,13 +108,15 @@
 
     const password = passwordInput.value;
     const confirmPassword = confirmInput.value;
-    if (password.length < 8 ||
-        !/[a-z]/.test(password) ||
-        !/[A-Z]/.test(password) ||
-        !/\d/.test(password) ||
-        !/[^A-Za-z0-9]/.test(password) ||
-        new TextEncoder().encode(password).length > 72) {
-      showAlert("Use 8-72 bytes with uppercase and lowercase letters, a number, and a symbol.", "error");
+    const passwordError = getPasswordValidationMessage(password);
+    if (passwordError) {
+      showAlert(passwordError, "error");
+      passwordInput.focus();
+      return;
+    }
+    if (new TextEncoder().encode(password).length > 72) {
+      showAlert("Password must be 72 bytes or fewer.", "error");
+      passwordInput.focus();
       return;
     }
     if (password !== confirmPassword) {

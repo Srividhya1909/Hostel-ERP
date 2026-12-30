@@ -9,6 +9,7 @@ const { readCSV, appendCSV, writeCSV } = require("../services/csvService");
 const { studentBelongsToWardenHostel } = require("../middleware/wardenHostelAccess");
 const { permanentlyRemoveStudentRecord } = require("../services/studentRemovalService");
 const { withLock } = require("../services/asyncLock");
+const { getPasswordValidationMessage } = require("../services/passwordValidation");
 
 const csvFile = path.join(__dirname, "../database/students.csv");
 const regCsvFile = path.join(__dirname, "../database/registrations.csv");
@@ -172,27 +173,11 @@ const registerStudent = async (req, res) => {
         const student = req.body;
         const rollNo = String(student.roll_no || "").trim();
         const password = typeof student.password === "string" ? student.password : "";
-        const unmetPasswordRules = [];
-
-        if (password.length < 8) unmetPasswordRules.push("at least 8 characters");
-        if (!/[A-Z]/.test(password)) {
-            unmetPasswordRules.push("at least one uppercase letter (A-Z)");
-        }
-        if (!/[a-z]/.test(password)) {
-            unmetPasswordRules.push("at least one lowercase letter (a-z)");
-        }
-        if (!/[^A-Za-z0-9\s]/.test(password)) {
-            unmetPasswordRules.push("at least one special character (e.g. @, #, $, !)");
-        }
-
-        if (unmetPasswordRules.length) {
-            const finalRule = unmetPasswordRules[unmetPasswordRules.length - 1];
-            const requiredRules = unmetPasswordRules.length === 1
-                ? finalRule
-                : `${unmetPasswordRules.slice(0, -1).join(", ")} and ${finalRule}`;
+        const passwordError = getPasswordValidationMessage(password);
+        if (passwordError) {
             return res.status(400).json({
                 success: false,
-                message: `Password must include ${requiredRules}.`
+                message: passwordError
             });
         }
 

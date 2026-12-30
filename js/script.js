@@ -307,6 +307,7 @@ function handleStudentRegistration() {
   const form = document.getElementById("studentRegisterForm");
   if (!form) return;
   const alertBox = document.getElementById("registerAlert");
+  initializePasswordValidation("regPassword", "regPasswordRequirements");
 
   form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -372,24 +373,9 @@ if (!isValidMobileNumber(parentPhone)) {
   }
 
   // Password validation
-  const unmetPasswordRules = [];
-  if (passVal.length < 8) unmetPasswordRules.push("at least 8 characters");
-  if (!/[A-Z]/.test(passVal)) {
-    unmetPasswordRules.push("at least one uppercase letter (A-Z)");
-  }
-  if (!/[a-z]/.test(passVal)) {
-    unmetPasswordRules.push("at least one lowercase letter (a-z)");
-  }
-  if (!/[^A-Za-z0-9\s]/.test(passVal)) {
-    unmetPasswordRules.push("at least one special character (e.g. @, #, $, !)");
-  }
-
-  if (unmetPasswordRules.length) {
-    const finalRule = unmetPasswordRules[unmetPasswordRules.length - 1];
-    const requiredRules = unmetPasswordRules.length === 1
-      ? finalRule
-      : `${unmetPasswordRules.slice(0, -1).join(", ")} and ${finalRule}`;
-    showAlert(alertBox, `Password must include ${requiredRules}.`, "error");
+  const passwordError = getPasswordValidationMessage(passVal);
+  if (passwordError) {
+    showAlert(alertBox, passwordError, "error");
     return;
   }
 
@@ -1082,6 +1068,7 @@ const wardenRegisterForm =
   document.getElementById("wardenRegisterForm");
 
 if (wardenRegisterForm) {
+  initializePasswordValidation("regPassword", "regPasswordRequirements");
 
   wardenRegisterForm.addEventListener("submit", async (e) => {
 
@@ -1134,19 +1121,16 @@ if (wardenRegisterForm) {
 
 
     // Password check
+    const passwordError = getPasswordValidationMessage(password);
+    if (passwordError) {
+      showAlert(alertBox, passwordError, "error");
+      return;
+    }
+
     if (password !== confirmPassword) {
       showAlert(
         alertBox,
         "Passwords do not match.",
-        "error"
-      );
-      return;
-    }
-
-    if (password.length < 6) {
-      showAlert(
-        alertBox,
-        "Password must be at least 6 characters.",
         "error"
       );
       return;
