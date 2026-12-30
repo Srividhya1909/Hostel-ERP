@@ -2,7 +2,7 @@ room_id,block,hostel_type,floor,capacity,occupied,status,maintenance,occupants
 A101,1,Boys Hostel,1,4,0,Available,false,
 A103,1,Boys Hostel,1,4,0,Available,false,
 A104,1,Boys Hostel,1,4,0,Available,false,
-A105,1,Boys Hostel,1,4,1,Partially Filled,false,AMJ204
+A105,1,Boys Hostel,1,4,2,Partially Filled,false,AMJ201;AMJ204
 A106,1,Boys Hostel,1,4,0,Available,false,
 A107,1,Boys Hostel,1,4,0,Available,false,
 A108,1,Boys Hostel,1,4,0,Available,false,
@@ -14,7 +14,7 @@ A113,1,Boys Hostel,1,4,0,Available,false,
 A114,1,Boys Hostel,1,4,0,Available,false,
 A115,1,Boys Hostel,1,4,0,Available,false,
 A116,1,Boys Hostel,1,4,0,Available,false,
-A117,1,Boys Hostel,1,4,0,Available,false,
+A117,1,Boys Hostel,1,4,2,Partially Filled,false,AMJ202;AMJ206
 A119,1,Boys Hostel,1,4,0,Available,false,
 A120,1,Boys Hostel,1,4,0,Available,false,
 A201,1,Boys Hostel,2,4,0,Available,false,
@@ -27,13 +27,11 @@ A302,1,Boys Hostel,3,4,0,Available,false,
 A303,1,Boys Hostel,3,4,0,Available,false,
 A304,1,Boys Hostel,3,4,0,Available,false,
 A305,1,Boys Hostel,3,4,0,Available,false,
-B102,2,Girls Hostel,1,4,1,Partially Filled,false,AMJ203
-B103,2,Girls Hostel,1,4,1,Partially Filled,false,24AI089
+B102,2,Girls Hostel,1,4,4,Full,false,26AI015;24AI010;AMJ203;24AI013
+B103,2,Girls Hostel,1,4,0,Available,false,
 B105,2,Girls Hostel,1,4,0,Available,false,
-B201,2,Girls Hostel,2,4,1,Partially Filled,false,24AI010
 B202,2,Girls Hostel,2,4,0,Available,false,
 B203,2,Girls Hostel,2,4,0,Available,false,
-B204,2,Girls Hostel,2,4,0,Available,false,
 B205,2,Girls Hostel,2,4,0,Available,false,
 B301,2,Girls Hostel,3,4,0,Available,false,
 B302,2,Girls Hostel,3,4,0,Available,false,

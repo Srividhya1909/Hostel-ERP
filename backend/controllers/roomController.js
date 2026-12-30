@@ -1630,7 +1630,7 @@ const getStudentsWaitingForAllocation = async (req, res) => {
                 normalizedIdentity(student.gender) ===
                     normalizedIdentity(req.wardenAllowedGender)
             ) &&
-            !["rejected", "inactive"].includes(
+            !["rejected", "inactive", "vacated"].includes(
                 normalizedIdentity(student.status)
             ) &&
             (

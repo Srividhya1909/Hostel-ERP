@@ -495,6 +495,7 @@ async function deleteInfrastructureBlock(req, res) {
         const students = await readCSV(FILES.students);
         const registrations = fs.existsSync(FILES.registrations) ? await readCSV(FILES.registrations) : [];
         let affected = 0;
+        await rememberDeletedRooms(students, deletedRooms, req.admin);
         students.forEach(student => {
           if (deletedRoomIds.includes(String(student.room_no || '').trim().toUpperCase())) {
             student.room_no = 'Not Allocated';
@@ -790,7 +791,33 @@ async function notifyWardens(room, title, message) {
   const columns = ['id', 'type', 'title', 'text', 'time', 'read', 'roll', 'audience'].map(c => ({ id: c, title: c }));
   await writeCSV(file, preserveHeaders(all, columns), all);
 }
-
+// Keep the old room of students before it is replaced by "Not Allocated"
+async function rememberDeletedRooms(students, rooms, admin) {
+  const file = path.join(DB, 'room_removals.csv');
+  const history = await readCSV(file);
+  const added = [];
+  students.forEach(student => {
+    const roomNo = clean(student.room_no).toUpperCase();
+    const room = rooms.find(r => clean(r.room_id).toUpperCase() === roomNo);
+    if (!room) return;
+    added.push({
+      removal_id: `REM-${Date.now()}-${added.length + 1}`,
+      student_id: student.admission_no || student.roll_no || '',
+      roll_no: student.roll_no || '',
+      student_name: student.full_name || '',
+      room_no: roomNo,
+      block: room.block || '',
+      reason: 'Room deleted by Admin',
+      removed_by_id: admin.admin_id || '',
+      removed_by_name: admin.full_name || 'Admin',
+      removed_at: new Date().toISOString(),
+      status: 'Removed'
+    });
+  });
+  if (!added.length) return;
+  const all = [...history, ...added];
+  await writeCSV(file, preserveHeaders(all, Object.keys(added[0]).map(id => ({ id, title: id }))), all);
+}
 async function deleteInfrastructureRoom(req, res) {
   try {
     const roomId = clean(req.params.id).toUpperCase();
@@ -813,6 +840,7 @@ if (!deletedRoom) {
         }
         const students = await readCSV(FILES.students);
         const registrations = fs.existsSync(FILES.registrations) ? await readCSV(FILES.registrations) : [];
+        await rememberDeletedRooms(students, rooms.filter(r => String(r.room_id).toUpperCase() === roomId), req.admin);
         students.forEach(student => {
           if (String(student.room_no || '').trim().toUpperCase() === roomId) {
             student.room_no = 'Not Allocated';
@@ -915,7 +943,12 @@ async function updateAdminProfile(req, res) {
     email: clean(req.body?.email),
     phone_no: clean(req.body?.phone_no)
   };
-
+  if (profile.phone_no && !/^\d{10}$/.test(profile.phone_no)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Phone number must be exactly 10 digits.'
+    });
+  }
   if (!profile.full_name || !profile.email) {
     return res.status(400).json({
       success: false,

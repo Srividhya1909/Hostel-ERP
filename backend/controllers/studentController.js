@@ -3,7 +3,8 @@ const fs = require("fs");
 const bcrypt = require("bcrypt");
 const {
     sendStudentApprovalEmail,
-    sendStudentRejectionEmail
+    sendStudentRejectionEmail,
+    sendStudentPermanentVacateEmail
 } = require("../services/emailService");
 const { readCSV, appendCSV, writeCSV } = require("../services/csvService");
 const { studentBelongsToWardenHostel } = require("../middleware/wardenHostelAccess");
@@ -713,7 +714,25 @@ const removeStudentPermanently = async (req, res) => {
                 wardenName: req.warden?.full_name
             }
         );
-
+        // matches[0] is the student's record from before removal
+        const student = matches[0];
+        if (String(student.email || "").trim()) {
+            try {
+                await sendStudentPermanentVacateEmail({
+                    name: student.full_name,
+                    email: student.email,
+                    rollNo: student.roll_no,
+                    room: student.room_no,
+                    reason,
+                    removedBy: req.warden?.full_name,
+                    removedAt: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+                });
+                console.log("Vacate email sent:", student.email);
+            } catch (emailError) {
+                // The student is already removed, so only log the problem
+                console.error("Vacate email failed:", emailError.message);
+            }
+        }
         return res.status(200).json({
             success: true,
             message: `Student ${removedStudent.full_name} has been permanently vacated.`,

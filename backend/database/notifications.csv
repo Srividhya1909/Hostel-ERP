@@ -1,4 +1,194 @@
 id,type,title,text,time,read,roll,audience
+350,info,Room Deleted,Room B204 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-30T11:13:42.398Z,true,WRD103,warden
+351,info,Room Deleted,Room B204 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-30T11:13:42.398Z,false,WRD104,warden
+352,info,Room Deleted,Room B204 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-30T11:13:42.398Z,false,WRD003,warden
+347,info,Room Deleted,Room B201 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-30T11:06:08.019Z,true,WRD103,warden
+348,info,Room Deleted,Room B201 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-30T11:06:08.019Z,false,WRD104,warden
+349,info,Room Deleted,Room B201 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-30T11:06:08.019Z,false,WRD003,warden
+346,success,Student Returned to Hostel,"Mahanya (AMJ001, Room B204) has returned. In: 04:22 pm · Out was: 16:21",2026-12-30T10:52:26.352Z,false,AMJ001,warden
+345,success,Student Returned to Hostel,"Mahanya has returned to the hostel. In Time: 04:22 pm · Outpass · Out Time: 16:21
+Outpass ID: 44
+Movement ID: 29",2026-12-30T10:52:26.339Z,false,AMJ001,student
+344,info,Student Exited Hostel,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Actual Exit Time: 30/12/2026, 4:21:30 pm
+Outpass ID: 44
+Movement ID: 29",2026-12-30T10:51:30.936Z,false,WRD003,warden
+343,info,Student Exited Hostel,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Actual Exit Time: 30/12/2026, 4:21:30 pm
+Outpass ID: 44
+Movement ID: 29",2026-12-30T10:51:30.936Z,false,WRD104,warden
+342,info,Student Exited Hostel,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Actual Exit Time: 30/12/2026, 4:21:30 pm
+Outpass ID: 44
+Movement ID: 29",2026-12-30T10:51:30.936Z,false,WRD103,warden
+341,info,Student Exited Hostel,"You have exited the hostel. Actual Exit Time: 30/12/2026, 4:21:30 pm
+Outpass · Expected Return: 16:23
+Outpass ID: 44
+Movement ID: 29",2026-12-30T10:51:30.936Z,false,AMJ001,student
+340,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261230-195,2026-12-30T10:50:41.969Z,false,AMJ001,student
+339,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-30T10:50:10.230Z,false,AMJ001,student
+338,info,New Outpass Application,"Application ID: 44
+Student Name: Mahanya
+Roll Number: AMJ001
+Department: Bsc Computer Science with Artificial Intelligence
+Year: 1st Year
+Room Number: B204
+Outpass Date: 30/12/2026
+Expected Departure Time: 04:21 PM
+Expected Return Date and Time: 30/12/2026 04:23 PM
+Reason for Outpass: shop
+Application Submission Date and Time: 30/12/2026, 4:20:10 pm",2026-12-30T10:50:10.211Z,false,AMJ001,warden
+337,success,Student Returned to Hostel,"Mahanya (AMJ001, Room B204) has returned. In: 04:16 pm · Out was: 16:15",2026-12-30T10:46:52.715Z,false,AMJ001,warden
+336,success,Student Returned to Hostel,"Mahanya has returned to the hostel. In Time: 04:16 pm · Outpass · Out Time: 16:15
+Outpass ID: 43
+Movement ID: 28",2026-12-30T10:46:52.699Z,false,AMJ001,student
+335,info,Student Exited Hostel,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Actual Exit Time: 30/12/2026, 4:15:17 pm
+Outpass ID: 43
+Movement ID: 28",2026-12-30T10:45:17.351Z,false,WRD003,warden
+334,info,Student Exited Hostel,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Actual Exit Time: 30/12/2026, 4:15:17 pm
+Outpass ID: 43
+Movement ID: 28",2026-12-30T10:45:17.351Z,false,WRD104,warden
+333,info,Student Exited Hostel,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Actual Exit Time: 30/12/2026, 4:15:17 pm
+Outpass ID: 43
+Movement ID: 28",2026-12-30T10:45:17.351Z,false,WRD103,warden
+332,info,Student Exited Hostel,"You have exited the hostel. Actual Exit Time: 30/12/2026, 4:15:17 pm
+Outpass · Expected Return: 16:20
+Outpass ID: 43
+Movement ID: 28",2026-12-30T10:45:17.351Z,false,AMJ001,student
+331,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261230-364,2026-12-30T10:44:44.357Z,false,AMJ001,student
+330,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-30T10:44:35.961Z,false,AMJ001,student
+329,info,New Outpass Application,"Application ID: 43
+Student Name: Mahanya
+Roll Number: AMJ001
+Department: Bsc Computer Science with Artificial Intelligence
+Year: 1st Year
+Room Number: B204
+Outpass Date: 30/12/2026
+Expected Departure Time: 04:16 PM
+Expected Return Date and Time: 30/12/2026 04:20 PM
+Reason for Outpass: shop
+Application Submission Date and Time: 30/12/2026, 4:14:35 pm",2026-12-30T10:44:35.945Z,false,AMJ001,warden
+328,success,Student Returned to Hostel,"Mahanya (AMJ001, Room B204) has returned. In: 04:13 pm · Out was: 16:08",2026-12-30T10:43:52.259Z,false,AMJ001,warden
+327,success,Student Returned to Hostel,"Mahanya has returned to the hostel. In Time: 04:13 pm · Outpass · Out Time: 16:08
+Outpass ID: 42
+Movement ID: 27",2026-12-30T10:43:52.246Z,false,AMJ001,student
+326,warning,Late Outpass Return — Returned,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Approved Expected Return Time: 30/12/2026, 4:13:00 pm
+Actual Return Time: 30/12/2026, 4:13:52 pm
+Total Delay Duration: 1 minute(s)
+Current Status: Late Outpass Return - Returned
+Outpass ID: 42
+Movement ID: 27",2026-12-30T10:43:52.213Z,false,WRD003,warden
+325,warning,Late Outpass Return — Returned,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Approved Expected Return Time: 30/12/2026, 4:13:00 pm
+Actual Return Time: 30/12/2026, 4:13:52 pm
+Total Delay Duration: 1 minute(s)
+Current Status: Late Outpass Return - Returned
+Outpass ID: 42
+Movement ID: 27",2026-12-30T10:43:52.213Z,false,WRD104,warden
+324,warning,Late Outpass Return — Returned,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Approved Expected Return Time: 30/12/2026, 4:13:00 pm
+Actual Return Time: 30/12/2026, 4:13:52 pm
+Total Delay Duration: 1 minute(s)
+Current Status: Late Outpass Return - Returned
+Outpass ID: 42
+Movement ID: 27",2026-12-30T10:43:52.213Z,false,WRD103,warden
+323,alert,Student Late Return Alert,"The student returned to the hostel after the approved expected return time.
+Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Department: Bsc Computer Science with Artificial Intelligence
+Year: 1st Year
+Hostel: Girls Hostel
+Room Number: B204
+Contact Number: 7894561232
+Approved Expected Return Time: 30/12/2026, 4:13:00 pm
+Outpass ID: 42
+Outpass Details: shop
+Movement ID: 27
+Late-return status: Returned Late
+Actual Return Time: 30/12/2026, 4:13:52 pm
+Final Delay Duration: 1 minute(s)",2026-12-30T10:43:01.930Z,false,AMJ001,warden
+322,info,Student Exited Hostel,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Actual Exit Time: 30/12/2026, 4:08:40 pm
+Outpass ID: 42
+Movement ID: 27",2026-12-30T10:38:40.716Z,false,WRD003,warden
+321,info,Student Exited Hostel,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Actual Exit Time: 30/12/2026, 4:08:40 pm
+Outpass ID: 42
+Movement ID: 27",2026-12-30T10:38:40.716Z,false,WRD104,warden
+320,info,Student Exited Hostel,"Student Name: Mahanya
+Roll Number: AMJ001
+Gender: Female
+Hostel: Girls Hostel
+Room Number: B204
+Actual Exit Time: 30/12/2026, 4:08:40 pm
+Outpass ID: 42
+Movement ID: 27",2026-12-30T10:38:40.716Z,false,WRD103,warden
+319,info,Student Exited Hostel,"You have exited the hostel. Actual Exit Time: 30/12/2026, 4:08:40 pm
+Outpass · Expected Return: 16:13
+Outpass ID: 42
+Movement ID: 27",2026-12-30T10:38:40.716Z,false,AMJ001,student
+318,success,Outpass Approved,Your Outpass Request has been approved by the Warden. Token: OTP-261230-279,2026-12-30T10:36:19.223Z,true,AMJ001,student
+317,info,Outpass Submitted,Your outpass request has been submitted and is awaiting warden approval.,2026-12-30T10:36:08.339Z,false,AMJ001,student
+316,info,New Outpass Application,"Application ID: 42
+Student Name: Mahanya
+Roll Number: AMJ001
+Department: Bsc Computer Science with Artificial Intelligence
+Year: 1st Year
+Room Number: B204
+Outpass Date: 30/12/2026
+Expected Departure Time: 04:09 PM
+Expected Return Date and Time: 30/12/2026 04:13 PM
+Reason for Outpass: shop
+Application Submission Date and Time: 30/12/2026, 4:06:08 pm",2026-12-30T10:36:08.326Z,false,AMJ001,warden
 315,success,Student Returned to Hostel,"zara (24AI010, Room B201) has returned. In: 12:32 pm · Out was: 12:21",2026-12-30T07:02:38.665Z,true,24AI010,warden
 314,success,Student Returned to Hostel,zara has returned to the hostel. In Time: 12:32 pm · Leave · Out Time: 12:21,2026-12-30T07:02:38.651Z,true,24AI010,student
 313,info,Student Exited Hostel,"zara (24AI010, Room B201) has exited the hostel. Leave · Out: 12:21 · Expected Return: 30-12-2026",2026-12-30T06:51:26.851Z,true,24AI010,warden
@@ -75,7 +265,7 @@ Hostel: Boys Hostel
 Room Number: A105
 Contact Number: 6789543210
 Approved Expected Return Time: 28/12/2026, 2:12:00 pm
-Current Overdue Duration: 52 hour(s) 5 minute(s)
+Current Overdue Duration: 51 hour(s) 42 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 40
 Outpass Details: fever
@@ -87,7 +277,7 @@ Hostel: Boys Hostel
 Room Number: A105
 Actual Exit Time: 28/12/2026, 2:10:02 pm
 Outpass ID: 40
-Movement ID: 24",2026-12-28T08:40:02.067Z,false,WRD102,warden
+Movement ID: 24",2026-12-28T08:40:02.067Z,true,WRD102,warden
 300,info,Student Exited Hostel,"Student Name: Ram
 Roll Number: AMJ204
 Gender: Male
@@ -219,7 +409,7 @@ Hostel: Girls Hostel
 Room Number: B101
 Contact Number: 9876543210
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
-Current Overdue Duration: 78 hour(s) 52 minute(s)
+Current Overdue Duration: 78 hour(s) 29 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
@@ -404,7 +594,7 @@ Hostel: Not available
 Room Number: A104
 Contact Number: Not available
 Approved Expected Return Time: 19/9/2026, 12:00:00 am
-Current Overdue Duration: 2466 hour(s) 17 minute(s)
+Current Overdue Duration: 2465 hour(s) 54 minute(s)
 Late-return status: Not Yet Returned
 Leave ID: 8
 Leave Details: Family function
@@ -659,3 +849,7 @@ NOT-1798533537586-14ED956A,grievance,Grievance Status Updated,Your grievance GRV
 NOT-1798557900032-946A69C6,grievance,New Student Grievance,zara (24AI010) submitted a grievance.,2026-12-29T15:25:00.032Z,true,,warden
 NOT-1798557916023-4BBA7E02,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now In Progress.,2026-12-29T15:25:16.023Z,true,24AI010,student
 NOT-1798557939596-7F8D8C16,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now Resolved.,2026-12-29T15:25:39.596Z,true,24AI010,student
+NOT-1798617729659-E3FB2A45,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now In Progress.,2026-12-30T08:02:09.659Z,false,24AI010,student
+NOT-1798617770709-E1172A7B,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now Resolved.,2026-12-30T08:02:50.709Z,false,24AI010,student
+NOT-1798617807516-3FBE6DCC,grievance,Grievance Status Updated,Your grievance GRV-1798537840945-2FCEDCA8 is now In Progress.,2026-12-30T08:03:27.516Z,false,24AI010,student
+NOT-1798617961125-64A0AD83,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now In Progress.,2026-12-30T08:06:01.125Z,false,24AI010,student

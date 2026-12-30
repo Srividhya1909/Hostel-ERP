@@ -824,6 +824,10 @@ async function resolveScannedValue(rawValue) {
     const verification = verifyQrPayload(value);
 
     if (verification.valid) return verification;
+        const returnToken = await qrTokenStore.findReturnTokenByCode(value);
+    if (returnToken) {
+        return { valid: true, data: { t: "return", tok: returnToken } };
+    }
 
     const token = value.toLowerCase();
 
@@ -1347,7 +1351,8 @@ const studentOut = async (req, res) => {
                 student,
                 request,
                 movement,
-                newMovement.returnQr.qrDataUrl
+                newMovement.returnQr.qrDataUrl,
+                newMovement.returnQr.inCode
             );
         } catch (emailError) {
             console.error("Return QR email error:", emailError);
