@@ -8,12 +8,12 @@ NOT-1798533609072-4023CAD4,grievance,Grievance In Progress,Your grievance has be
 308,info,Room Added,Room B104 in Girls Hostel was added by the Admin. Block: 2. Floor: 1. Capacity: 4.,2026-12-29T07:15:33.402Z,true,WRD103,warden
 309,info,Room Added,Room B104 in Girls Hostel was added by the Admin. Block: 2. Floor: 1. Capacity: 4.,2026-12-29T07:15:33.402Z,false,WRD104,warden
 310,info,Room Added,Room B104 in Girls Hostel was added by the Admin. Block: 2. Floor: 1. Capacity: 4.,2026-12-29T07:15:33.402Z,true,WRD003,warden
-306,info,Room Added,Room A101 in Boys Hostel was added by the Admin. Block: 1. Floor: 1. Capacity: 4.,2026-12-29T07:14:31.403Z,false,WRD101,warden
+306,info,Room Added,Room A101 in Boys Hostel was added by the Admin. Block: 1. Floor: 1. Capacity: 4.,2026-12-29T07:14:31.403Z,true,WRD101,warden
 307,info,Room Added,Room A101 in Boys Hostel was added by the Admin. Block: 1. Floor: 1. Capacity: 4.,2026-12-29T07:14:31.403Z,true,WRD102,warden
 303,warning,Room Deleted,Room B104 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-29T07:01:16.277Z,true,WRD103,warden
 304,warning,Room Deleted,Room B104 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-29T07:01:16.277Z,false,WRD104,warden
 305,warning,Room Deleted,Room B104 in Girls Hostel was deleted by the Admin. Students moved to Room Not Allocated: 1.,2026-12-29T07:01:16.277Z,true,WRD003,warden
-301,warning,Room Deleted,Room A101 in Boys Hostel was deleted by the Admin. Students moved to Room Not Allocated: 0.,2026-12-29T07:00:20.185Z,false,WRD101,warden
+301,warning,Room Deleted,Room A101 in Boys Hostel was deleted by the Admin. Students moved to Room Not Allocated: 0.,2026-12-29T07:00:20.185Z,true,WRD101,warden
 302,warning,Room Deleted,Room A101 in Boys Hostel was deleted by the Admin. Students moved to Room Not Allocated: 0.,2026-12-29T07:00:20.185Z,true,WRD102,warden
 300,alert,Student Did Not Exit Alert,"Student did not exit college at the approved time.
 Student Name: maya
@@ -142,7 +142,7 @@ Hostel: Girls Hostel
 Room Number: B101
 Contact Number: 9876543210
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
-Current Overdue Duration: 57 hour(s) 21 minute(s)
+Current Overdue Duration: 72 hour(s) 15 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
@@ -327,7 +327,7 @@ Hostel: Not available
 Room Number: A104
 Contact Number: Not available
 Approved Expected Return Time: 19/9/2026, 12:00:00 am
-Current Overdue Duration: 2444 hour(s) 46 minute(s)
+Current Overdue Duration: 2459 hour(s) 40 minute(s)
 Late-return status: Not Yet Returned
 Leave ID: 8
 Leave Details: Family function
@@ -579,3 +579,6 @@ NOT-1797047140547-D3B6594F,grievance,Grievance Status Updated,Your grievance GRV
 NOT-1797052793246-CD25F31D,grievance,New Student Grievance,jeno (AMJ201) submitted a grievance.,2026-12-12T05:19:53.246Z,true,,warden
 NOT-1798533516349-627FDB59,grievance,Grievance Status Updated,Your grievance GRV-1797052793236-72B9CE1C is now In Progress.,2026-12-29T08:38:36.349Z,false,AMJ201,student
 NOT-1798533537586-14ED956A,grievance,Grievance Status Updated,Your grievance GRV-1797697528381-065B05C2 is now Resolved.,2026-12-29T08:38:57.586Z,false,AMJ090,student
+NOT-1798557900032-946A69C6,grievance,New Student Grievance,zara (24AI010) submitted a grievance.,2026-12-29T15:25:00.032Z,true,,warden
+NOT-1798557916023-4BBA7E02,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now In Progress.,2026-12-29T15:25:16.023Z,true,24AI010,student
+NOT-1798557939596-7F8D8C16,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now Resolved.,2026-12-29T15:25:39.596Z,true,24AI010,student
