@@ -28,7 +28,7 @@ A303,1,Boys Hostel,3,4,0,Available,false,
 A304,1,Boys Hostel,3,4,0,Available,false,
 A305,1,Boys Hostel,3,4,0,Available,false,
 B102,2,Girls Hostel,1,4,4,Full,false,26AI015;24AI010;AMJ203;24AI013
-B103,2,Girls Hostel,1,4,0,Available,false,
+B103,2,Girls Hostel,1,4,1,Partially Filled,false,AMJ001
 B105,2,Girls Hostel,1,4,0,Available,false,
 B202,2,Girls Hostel,2,4,0,Available,false,
 B203,2,Girls Hostel,2,4,0,Available,false,

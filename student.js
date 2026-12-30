@@ -859,7 +859,7 @@ async function initLeaveForm() {
       );
 
       allApprovedLeaves = leaves.filter(
-        leave => String(leave.status).toLowerCase() === "approved"
+        leave => String(leave.status).toLowerCase() === "approved" && !leave.returned
       );
       approvedLeaves = allApprovedLeaves.filter(isLeaveCurrentlyActive);
 
