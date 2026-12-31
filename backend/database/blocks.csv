@@ -2,4 +2,6 @@ block_id,identifier,name,hostel_type,description,status
 BLK-A,1,Block A,Boys Hostel,Boys Hostel Block,Active
 BLK-B,2,Block B,Girls Hostel,Girls Hostel Block,Active
 BLK-C,3,Block C,Boys Hostel,Boys Hostel Block,Active
-BLK-E,4,Block D,Girls Hostel,Girls Hostel Block,Active
+BLK-D,4,Block D,Girls Hostel,Girls Hostel Block,Active
+BLK-E,5,Block E,Boys Hostel,Boys Hostel Block,Active
+BLK-6,6,Block F,Girls Hostel,Girls hostel,Active

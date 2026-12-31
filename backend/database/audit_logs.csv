@@ -1,4 +1,21 @@
 id,admin_id,action,entity,entity_id,details,created_at
+AUD-1798708787278,admin,CREATE,rooms,F101,Room F101 saved with capacity 4,2026-12-31T09:19:47.278Z
+AUD-1798708592382,admin,CREATE,blocks,BLK-6,Block 6 saved,2026-12-31T09:16:32.382Z
+AUD-1798708576354,admin,DELETE,blocks,BLK-6,Block deleted; 0 rooms and 0 student allocations affected,2026-12-31T09:16:16.354Z
+AUD-1798708548418,admin,CREATE,blocks,BLK-6,Block 6 saved,2026-12-31T09:15:48.418Z
+AUD-1798708245755,admin,UPDATE,blocks,BLK-E,Block 5 saved,2026-12-31T09:10:45.755Z
+AUD-1798708220149,admin,CREATE,blocks,BLK-E,Block E saved,2026-12-31T09:10:20.149Z
+AUD-1798708176294,admin,DELETE,blocks,BLK-5,Block deleted; 0 rooms and 0 student allocations affected,2026-12-31T09:09:36.294Z
+AUD-1798707989362,admin,CREATE,blocks,BLK-5,Block 5 saved,2026-12-31T09:06:29.362Z
+AUD-1798707966167,admin,DELETE,blocks,BLK-5,Block deleted; 0 rooms and 0 student allocations affected,2026-12-31T09:06:06.167Z
+AUD-1798707955893,admin,CREATE,blocks,BLK-5,Block 5 saved,2026-12-31T09:05:55.893Z
+AUD-1798707928741,admin,DELETE,blocks,BLK-5,Block deleted; 0 rooms and 0 student allocations affected,2026-12-31T09:05:28.741Z
+AUD-1798707912599,admin,CREATE,blocks,BLK-5,Block 5 saved,2026-12-31T09:05:12.599Z
+AUD-1798707881880,admin,DELETE,blocks,BLK-5,Block deleted; 0 rooms and 0 student allocations affected,2026-12-31T09:04:41.880Z
+AUD-1798707868841,admin,CREATE,blocks,BLK-5,Block 5 saved,2026-12-31T09:04:28.841Z
+AUD-1798707798139,admin,CREATE,rooms,D103,Room D103 saved with capacity 4,2026-12-31T09:03:18.140Z
+AUD-1798707694093,admin,CREATE,rooms,D102,Room D102 saved with capacity 4,2026-12-31T09:01:34.093Z
+AUD-1798707616253,admin,LOGIN,admin,admin,Admin login,2026-12-31T09:00:16.253Z
 AUD-1798636219105,admin,CREATE,rooms,C105,Room C105 saved with capacity 4,2026-12-30T13:10:19.105Z
 AUD-1798635519045,admin,CREATE,rooms,D101,Room D101 saved with capacity 4,2026-12-30T12:58:39.045Z
 AUD-1798635478173,admin,LOGIN,admin,admin,Admin login,2026-12-30T12:57:58.173Z

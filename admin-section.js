@@ -178,6 +178,15 @@ function notify(type, title, message) {
 
 function el(id) { return document.getElementById(id); }
 
+function adminBlockName(identifier) {
+  const value = String(identifier || '').trim();
+  const block = (data.blocks || []).find(item =>
+    String(item.identifier || item.block_id || '').trim().toLowerCase() === value.toLowerCase() ||
+    String(item.name || '').trim().toLowerCase() === value.toLowerCase()
+  );
+  return block?.name || `Block ${value}`;
+}
+
 async function api(url, options = {}) {
   const res = await fetch(`${ADMIN_API}${url}`, { headers: ADMIN_HEADERS(), ...options });
   let body = {};
@@ -468,7 +477,7 @@ function relatedActivity(row) {
             : '<span class="muted">Not actively allocated</span>';
           return `<tr><td>${esc(s.admission_no || identifier)}</td><td>${esc(s.roll_no || '—')}</td>
                   <td>${esc(s.full_name || '—')}</td><td>${esc(row.room_id || '—')}</td>
-                  <td>${esc(row.block ? getHostelBlockName(row.block) : '—')}</td><td>${esc(s.approved_date || '—')}</td><td>${action}</td></tr>`;
+                  <td>${esc(row.block ? adminBlockName(row.block) : '—')}</td><td>${esc(s.approved_date || '—')}</td><td>${action}</td></tr>`;
         }).join('')}
       </tbody></table></div>`;
   }
@@ -567,7 +576,7 @@ function openForm(item = {}) {
       const blocks = (data.blocks || []).filter(block => String(block.status || 'Active').toLowerCase() !== 'inactive');
       return `<div><label>Block</label><select name="block" required>${blocks.map(block => {
         const identifier = block.identifier || block.block_id;
-        return `<option value="${esc(identifier)}" ${String(item.block || '').toUpperCase() === String(identifier).toUpperCase() ? 'selected' : ''}>${esc(block.name || getHostelBlockName(identifier))}</option>`;
+        return `<option value="${esc(identifier)}" ${String(item.block || '').toUpperCase() === String(identifier).toUpperCase() ? 'selected' : ''}>${esc(block.name || adminBlockName(identifier))}</option>`;
       }).join('')}</select></div>`;
     }
     if (SECTION === 'departments' && f === 'status') {
@@ -782,7 +791,8 @@ async function saveBlock(event) {
     await loadManagement();
     renderBlocks();
     renderTable();
-notify('success', 'Block saved', `${getHostelBlockName(payload.identifier)} was saved successfully.`);  } catch (error) {
+notify('success', 'Block saved', `${adminBlockName(payload.identifier)} was saved successfully.`);
+  } catch (error) {
     notify('error', 'Could not save block', error.message);
   }
 }
