@@ -1166,9 +1166,7 @@ async function cancelStudentRoomAllocation(
         }
 
         if (!removalReason) {
-            const error = new Error(
-                "A reason for removal is required."
-            );
+            const error = new Error("A reason for removal is required.");
             error.statusCode = 400;
             throw error;
         }
@@ -1231,95 +1229,13 @@ async function cancelStudentRoomAllocation(
         const removedAt = new Date().toISOString();
         const block = targetRoom[0] || "";
 
-        try {
-            await writeCSV(
-                studentsCsv,
-                studentHeaders,
-                students
-            );
-
-            await mergeRegistrationsWithStudents(students);
-
-            const updatedRooms = (await getLiveRooms()).liveRooms.map(room => ({
-                room_id: room.room_id,
-                block: room.block,
-                hostel_type: room.hostel_type,
-                floor: room.floor,
-                capacity: String(room.capacity),
-                occupied: String(room.occupied),
-                status: room.status,
-                maintenance: String(room.maintenance),
-                occupants: room.occupants
-                    .map(occupant => occupant.roll || occupant.admissionNo)
-                    .join(";")
-            }));
-
-            await writeCSV(
-                roomsCsv,
-                roomHeaders,
-                updatedRooms
-            );
-        } catch (writeError) {
-            const rollbackErrors = [];
-
-            try {
-                await writeCSV(
-                    studentsCsv,
-                    studentHeaders,
-                    previousStudents
-                );
-            } catch (error) {
-                rollbackErrors.push(error);
-            }
-
-            try {
-                await writeCSV(
-                    registrationsCsv,
-                    studentHeaders,
-                    previousRegistrations
-                );
-            } catch (error) {
-                rollbackErrors.push(error);
-            }
-
-            try {
-                await writeCSV(
-                    roomsCsv,
-                    roomHeaders,
-                    previousRooms
-                );
-            } catch (error) {
-                rollbackErrors.push(error);
-            }
-
-            if (rollbackErrors.length) {
-                console.error(
-                    "Room allocation cancellation rollback errors:",
-                    rollbackErrors
-                );
-            }
-
-            const error = new Error(
-                "Room allocation could not be cancelled."
-            );
-
-            error.statusCode = 500;
-            error.writeError = writeError;
-
-            throw error;
-        }
-
-        let notificationSent = true;
-
-        try {
-            const removalHistory = await readCSV(ROOM_REMOVALS_CSV);
+        // Actually remove the student from the room
+        students[index].room_no = "";
+        students[index].bed = "";
 
         const nextRemovalId = removalHistory.reduce(
             (max, record) =>
-                Math.max(
-                    max,
-                    parseInt(record.removal_id || "0", 10) || 0
-                ),
+                Math.max(max, parseInt(record.removal_id || "0", 10) || 0),
             0
         ) + 1;
 
@@ -1346,7 +1262,7 @@ async function cancelStudentRoomAllocation(
 
         const updatedRooms = buildRoomRecords(rooms, students);
 
-        // Save allocation removal and its history as one transaction.
+        // Saves all four files, and rolls back if any write fails
         await writeCsvFilesAtomically([
             {
                 filePath: studentsCsv,
@@ -1357,17 +1273,18 @@ async function cancelStudentRoomAllocation(
                 filePath: registrationsCsv,
                 headers: csvHeadersFor(previousRegistrations, studentHeaders),
                 records: previousRegistrations.map(registration => {
-                   const matches =
-    (
-        Boolean(student.roll_no) &&
-        normalizedIdentity(registration.roll_no) ===
-            normalizedIdentity(student.roll_no)
-    ) ||
-    (
-        Boolean(student.admission_no) &&
-        normalizedIdentity(registration.admission_no) ===
-            normalizedIdentity(student.admission_no)
-    );
+                    const matches =
+                        (
+                            Boolean(student.roll_no) &&
+                            normalizedIdentity(registration.roll_no) ===
+                                normalizedIdentity(student.roll_no)
+                        ) ||
+                        (
+                            Boolean(student.admission_no) &&
+                            normalizedIdentity(registration.admission_no) ===
+                                normalizedIdentity(student.admission_no)
+                        );
+
                     return matches
                         ? { ...registration, ...students[index] }
                         : registration;
@@ -1392,10 +1309,7 @@ async function cancelStudentRoomAllocation(
 
             const nextNotificationId = previousNotifications.reduce(
                 (max, notification) =>
-                    Math.max(
-                        max,
-                        parseInt(notification.id || "0", 10) || 0
-                    ),
+                    Math.max(max, parseInt(notification.id || "0", 10) || 0),
                 0
             ) + 1;
 
@@ -1425,15 +1339,11 @@ async function cancelStudentRoomAllocation(
                 audience: "admin"
             };
 
-            await writeCSV(
-                notificationsCsv,
-                notificationHeaders,
-                [
-                    studentNotification,
-                    adminNotification,
-                    ...previousNotifications
-                ]
-            );
+            await writeCSV(notificationsCsv, notificationHeaders, [
+                studentNotification,
+                adminNotification,
+                ...previousNotifications
+            ]);
         } catch (notificationError) {
             notificationSent = false;
 
