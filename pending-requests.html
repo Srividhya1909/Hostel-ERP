@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 
@@ -36,7 +37,7 @@
         <!-- PAGE HEADER -->
         <div class="page-header">
           <h2>Pending Requests</h2>
-          <p>Review outpass, leave, and registration requests awaiting your decision.</p>
+          <p>Review outpass and leave requests awaiting your decision.</p>
         </div>
 
         <!-- REQUEST COUNTS -->
@@ -90,30 +91,6 @@
             <i class="fa-solid fa-chevron-right" style="margin-left:auto; color:var(--grey-light);"></i>
           </a>
 
-          <!-- REGISTRATIONS -->
-          <a href="registration-requests.html" class="card" style="
-            padding:24px;
-            display:flex;
-            align-items:center;
-            gap:18px;
-            text-decoration:none;
-          ">
-            <div class="stat-icon green" style="
-              width:56px;
-              height:56px;
-              font-size:22px;
-            ">
-              <i class="fa-solid fa-user-plus"></i>
-            </div>
-
-            <div>
-              <h3 style="font-size:18px; margin-bottom:4px;">Registration Requests</h3>
-              <p style="color:var(--text-muted); font-size:12.5px;" id="regCount">Loading...</p>
-            </div>
-
-            <i class="fa-solid fa-chevron-right" style="margin-left:auto; color:var(--grey-light);"></i>
-          </a>
-
         </div>
 
         <!-- ALL PENDING REQUESTS -->
@@ -147,10 +124,13 @@
       showSearch: false
     });
 
-    const API_BASE = (window.location.port === "3000") ? "" : "http://localhost:3000";
+    const API_BASE = (window.location.port === "3000")
+      ? ""
+      : "http://localhost:3000";
 
     function getInitials(name) {
       if (!name) return "?";
+
       return name
         .trim()
         .split(/\s+/)
@@ -169,26 +149,46 @@
     }
 
     async function loadPendingRequests() {
+
       const outpassCount = document.getElementById("outpassCount");
       const leaveCount = document.getElementById("leaveCount");
-      const regCount = document.getElementById("regCount");
       const allPendingList = document.getElementById("allPendingList");
 
       try {
-        const [outpassRes, leaveRes, regRes] = await Promise.all([
-                    wardenFetch(`${API_BASE}/api/outpass/pending`).then(r => r.json()).catch(() => ({ outpasses: [] })),
-          wardenFetch(`${API_BASE}/api/leave/pending`).then(r => r.json()).catch(() => ({ leaves: [] })),
-          wardenFetch(`${API_BASE}/api/students/warden-registrations`).then(r => r.json()).catch(() => ({ students: [] }))
+
+        // Fetch only Outpass and Leave requests.
+        const [outpassRes, leaveRes] = await Promise.all([
+
+          wardenFetch(`${API_BASE}/api/outpass/pending`)
+            .then(r => r.json())
+            .catch(() => ({ outpasses: [] })),
+
+          wardenFetch(`${API_BASE}/api/leave/pending`)
+            .then(r => r.json())
+            .catch(() => ({ leaves: [] }))
+
         ]);
 
-        const outpasses = (outpassRes.success && Array.isArray(outpassRes.outpasses)) ? outpassRes.outpasses : [];
-        const leaves = (leaveRes.success && Array.isArray(leaveRes.leaves)) ? leaveRes.leaves : [];
-        const pendingRegs = ((regRes.students || []).filter(r => String(r.status).toLowerCase() === "pending"));
+        const outpasses =
+          (outpassRes.success && Array.isArray(outpassRes.outpasses))
+            ? outpassRes.outpasses
+            : [];
 
-        if (outpassCount) outpassCount.textContent = `${outpasses.length} awaiting approval`;
-        if (leaveCount) leaveCount.textContent = `${leaves.length} awaiting approval`;
-        if (regCount) regCount.textContent = `${pendingRegs.length} awaiting approval`;
+        const leaves =
+          (leaveRes.success && Array.isArray(leaveRes.leaves))
+            ? leaveRes.leaves
+            : [];
 
+        // Update request counts.
+        if (outpassCount) {
+          outpassCount.textContent = `${outpasses.length} awaiting approval`;
+        }
+
+        if (leaveCount) {
+          leaveCount.textContent = `${leaves.length} awaiting approval`;
+        }
+
+        // Outpass items.
         const outpassItems = outpasses.map(o => ({
           type: "Outpass",
           name: o.name || "Unknown Student",
@@ -201,6 +201,7 @@
           link: "outpass-requests.html"
         }));
 
+        // Leave items.
         const leaveItems = leaves.map(l => ({
           type: "Leave",
           name: l.name || l.full_name || "Unknown Student",
@@ -213,81 +214,100 @@
           link: "leave-requests.html"
         }));
 
-        const regItems = pendingRegs.map(r => ({
-          type: "Registration",
-          name: r.full_name || r.name || "Unknown Student",
-          roll: r.roll_no || r.admission_no || "",
-          room: r.room_no || "Not Allocated",
-          description: `${r.department || ""} ${r.year || ""}`.trim() || "New Registration",
-          date: r.created_at || "",
-          time: "",
-          id: r.admission_no,
-          link: "registration-requests.html"
-        }));
+        // Combine only Outpass and Leave requests.
+        const allPending = [...outpassItems, ...leaveItems];
 
-        const allPending = [...outpassItems, ...leaveItems, ...regItems];
-
+        // Sort newest requests first.
         allPending.sort((a, b) => {
+
           const dateA = new Date(`${a.date || ""} ${a.time || ""}`);
           const dateB = new Date(`${b.date || ""} ${b.time || ""}`);
+
           const timeA = isNaN(dateA.getTime()) ? 0 : dateA.getTime();
           const timeB = isNaN(dateB.getTime()) ? 0 : dateB.getTime();
+
           return timeB - timeA;
         });
 
         if (!allPendingList) return;
 
+        // Empty state.
         if (allPending.length === 0) {
+
           allPendingList.innerHTML = `
-          <div class="empty-state">
-            <i class="fa-solid fa-clipboard-check"></i>
-            <h4>Nothing pending</h4>
-            <p>All outpass, leave, and registration requests have been reviewed.</p>
-          </div>
-        `;
+            <div class="empty-state">
+              <i class="fa-solid fa-clipboard-check"></i>
+              <h4>Nothing pending</h4>
+              <p>All outpass and leave requests have been reviewed.</p>
+            </div>
+          `;
+
           return;
         }
 
+        // Display pending requests.
         allPendingList.innerHTML = allPending.map(request => `
-        <div class="mini-list-item">
-          <div class="mini-avatar">
-            ${getInitials(request.name)}
+          <div class="mini-list-item">
+
+            <div class="mini-avatar">
+              ${getInitials(request.name)}
+            </div>
+
+            <div class="mini-info">
+
+              <h4>
+                ${escapeHTML(request.name)}
+                <span style="font-weight:400; color:var(--text-muted);">
+                  · ${request.type}
+                </span>
+              </h4>
+
+              <p>
+                ${escapeHTML(request.roll)}
+                ${request.room ? `· Room ${escapeHTML(request.room)}` : ""}
+                ${request.description ? `· ${escapeHTML(request.description)}` : ""}
+              </p>
+
+            </div>
+
+            <a href="${request.link}" class="btn btn-outline btn-sm">
+              Review
+            </a>
+
           </div>
-          <div class="mini-info">
-            <h4>
-              ${escapeHTML(request.name)}
-              <span style="font-weight:400; color:var(--text-muted);">· ${request.type}</span>
-            </h4>
-            <p>
-              ${escapeHTML(request.roll)}
-              ${request.room ? `· Room ${escapeHTML(request.room)}` : ""}
-              ${request.description ? `· ${escapeHTML(request.description)}` : ""}
-            </p>
-          </div>
-          <a href="${request.link}" class="btn btn-outline btn-sm">Review</a>
-        </div>
-      `).join("");
+        `).join("");
 
       } catch (error) {
+
         console.error("Failed to load pending requests:", error);
-        if (outpassCount) outpassCount.textContent = "Unable to load";
-        if (leaveCount) leaveCount.textContent = "Unable to load";
-        if (regCount) regCount.textContent = "Unable to load";
+
+        if (outpassCount) {
+          outpassCount.textContent = "Unable to load";
+        }
+
+        if (leaveCount) {
+          leaveCount.textContent = "Unable to load";
+        }
+
         if (allPendingList) {
+
           allPendingList.innerHTML = `
-          <div class="empty-state">
-            <i class="fa-solid fa-triangle-exclamation"></i>
-            <h4>Unable to load requests</h4>
-            <p>Please make sure the backend server is running.</p>
-          </div>
-        `;
+            <div class="empty-state">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+              <h4>Unable to load requests</h4>
+              <p>Please make sure the backend server is running.</p>
+            </div>
+          `;
+
         }
       }
     }
 
     loadPendingRequests();
+
   </script>
 
 </body>
 
 </html>
+```
