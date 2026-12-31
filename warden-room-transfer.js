@@ -11,8 +11,8 @@ initShell("transfer", { showSearch: false });
 
 function expectedTransferBlock(gender) {
   const normalizedGender = String(gender || "").trim().toLowerCase();
-  if (normalizedGender === "male") return "A";
-  if (normalizedGender === "female") return "B";
+  if (normalizedGender === "male") return "Boys Hostel";
+  if (normalizedGender === "female") return "Girls Hostel";
   return "";
 }
 
@@ -57,7 +57,7 @@ function transferRoomsForStudent() {
   const currentRoom = String(selectedTransferStudent?.room_no || "").trim().toUpperCase();
   const allowedBlock = expectedTransferBlock(selectedTransferStudent?.gender);
   return transferRooms.filter(room =>
-    String(room.room_id || "").trim().toUpperCase().startsWith(allowedBlock) &&
+    String(room.hostel_type || "").trim().toLowerCase() === allowedBlock.toLowerCase() &&
     String(room.room_id || "").trim().toUpperCase() !== currentRoom
   );
 }

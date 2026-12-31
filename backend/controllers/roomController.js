@@ -1194,6 +1194,7 @@ async function cancelStudentRoomAllocation(
             const updatedRooms = (await getLiveRooms()).liveRooms.map(room => ({
                 room_id: room.room_id,
                 block: room.block,
+                hostel_type: room.hostel_type,
                 floor: room.floor,
                 capacity: String(room.capacity),
                 occupied: String(room.occupied),
@@ -2146,6 +2147,7 @@ const vacateRoom = async (req, res) => {
                     const updatedRooms = (await getLiveRooms()).liveRooms.map(room => ({
                         room_id: room.room_id,
                         block: room.block,
+                        hostel_type: room.hostel_type,
                         floor: room.floor,
                         capacity: String(room.capacity),
                         occupied: String(room.occupied),
@@ -2537,6 +2539,7 @@ const transferRecord = {
             const roomRecords = refreshedRooms.map(room => ({
                 room_id: room.room_id,
                 block: room.block,
+                hostel_type: room.hostel_type,
                 floor: room.floor,
                 capacity: String(room.capacity),
                 occupied: String(room.occupied),
