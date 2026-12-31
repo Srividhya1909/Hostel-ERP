@@ -229,8 +229,11 @@ function loadController(paths) {
             return dbInit;
         }
         if (parent && parent.filename === controllerPath && request === "../services/emailService") {
-            return { sendStudentApprovalEmail: async () => {} };
-        }
+return {
+    sendStudentApprovalEmail: async () => {},
+    sendStudentPermanentVacateEmail: async () => {},
+    sendStudentTemporaryVacateEmail: async () => {}
+};        }
         return originalLoad.call(this, request, parent, isMain);
     };
     delete require.cache[controllerPath];
@@ -264,8 +267,11 @@ function loadStudentController(paths) {
                 };
             }
             if (request === "../services/emailService") {
-                return { sendStudentApprovalEmail: async () => {} };
-            }
+return {
+    sendStudentApprovalEmail: async () => {},
+    sendStudentPermanentVacateEmail: async () => {},
+    sendStudentTemporaryVacateEmail: async () => {}
+};            }
         }
         return originalLoad.call(this, request, parent, isMain);
     };

@@ -358,7 +358,8 @@ async function cancelRoomAllocation(req, res) {
     const { student, room, notificationSent } = await cancelStudentRoomAllocation(
       req.params.studentId,
       req.params.roomId,
-      'the Admin'
+      'the Admin',
+      'Room allocation removed by Admin'
     );
     await logAudit(
       req.admin.admin_id,

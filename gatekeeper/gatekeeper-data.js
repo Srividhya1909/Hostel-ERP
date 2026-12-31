@@ -405,8 +405,7 @@ function readERPKey(key) {
  * getStudent(identifier)
  * Looks up a student by roll number, ERP internal id, or name
  * (partial match as last resort). Reads warden_erp_students_v1
- * first; falls back to warden_erp_registrations_v1 for freshers
- * who only exist as an approved registration; then falls back to
+ * first; falls back to warden_erp_registrations_v1 for approved registrations * who only exist as an approved registration; then falls back to
  * GateKeeper's own offline student_cache if the ERP data isn't
  * reachable at all (different origin / ERP not deployed here).
  *

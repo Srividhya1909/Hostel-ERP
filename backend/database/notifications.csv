@@ -1,5 +1,11 @@
 id,type,title,text,time,read,roll,audience
-370,success,Student Returned to Hostel,"Mahanya (AMJ001, Room B103) has returned. In: 06:16 pm · Out was: 18:16",2026-12-30T12:46:42.538Z,true,AMJ001,warden
+374,info,Room Added,Room C105 in Boys Hostel was added by the Admin. Block: 3. Floor: 1. Capacity: 4.,2026-12-30T13:10:19.128Z,false,WRD101,warden
+375,info,Room Added,Room C105 in Boys Hostel was added by the Admin. Block: 3. Floor: 1. Capacity: 4.,2026-12-30T13:10:19.128Z,false,WRD102,warden
+376,info,Room Added,Room C105 in Boys Hostel was added by the Admin. Block: 3. Floor: 1. Capacity: 4.,2026-12-30T13:10:19.128Z,false,WRD105,warden
+371,info,Room Added,Room D101 in Girls Hostel was added by the Admin. Block: 4. Floor: 1. Capacity: 4.,2026-12-30T12:58:39.066Z,false,WRD103,warden
+372,info,Room Added,Room D101 in Girls Hostel was added by the Admin. Block: 4. Floor: 1. Capacity: 4.,2026-12-30T12:58:39.066Z,false,WRD104,warden
+373,info,Room Added,Room D101 in Girls Hostel was added by the Admin. Block: 4. Floor: 1. Capacity: 4.,2026-12-30T12:58:39.066Z,false,WRD003,warden
+370,success,Student Returned to Hostel,"Mahanya (AMJ001, Room B103) has returned. In: 06:16 pm · Out was: 18:16",2026-12-30T12:46:42.538Z,false,AMJ001,warden
 369,success,Student Returned to Hostel,"Mahanya has returned to the hostel. In Time: 06:16 pm · Outpass · Out Time: 18:16
 Outpass ID: 46
 Movement ID: 31",2026-12-30T12:46:42.522Z,false,AMJ001,student
@@ -355,7 +361,7 @@ Hostel: Boys Hostel
 Room Number: A105
 Contact Number: 6789543210
 Approved Expected Return Time: 28/12/2026, 2:12:00 pm
-Current Overdue Duration: 72 hour(s) 7 minute(s)
+Current Overdue Duration: 52 hour(s) 29 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 40
 Outpass Details: fever
@@ -499,7 +505,7 @@ Hostel: Girls Hostel
 Room Number: B101
 Contact Number: 9876543210
 Approved Expected Return Time: 27/12/2026, 11:25:00 am
-Current Overdue Duration: 98 hour(s) 54 minute(s)
+Current Overdue Duration: 79 hour(s) 16 minute(s)
 Late-return status: Not Yet Returned
 Outpass ID: 35
 Outpass Details: shop
@@ -684,7 +690,7 @@ Hostel: Not available
 Room Number: A104
 Contact Number: Not available
 Approved Expected Return Time: 19/9/2026, 12:00:00 am
-Current Overdue Duration: 2486 hour(s) 19 minute(s)
+Current Overdue Duration: 2466 hour(s) 41 minute(s)
 Late-return status: Not Yet Returned
 Leave ID: 8
 Leave Details: Family function
@@ -943,3 +949,5 @@ NOT-1798617729659-E3FB2A45,grievance,Grievance Status Updated,Your grievance GRV
 NOT-1798617770709-E1172A7B,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now Resolved.,2026-12-30T08:02:50.709Z,false,24AI010,student
 NOT-1798617807516-3FBE6DCC,grievance,Grievance Status Updated,Your grievance GRV-1798537840945-2FCEDCA8 is now In Progress.,2026-12-30T08:03:27.516Z,false,24AI010,student
 NOT-1798617961125-64A0AD83,grievance,Grievance Status Updated,Your grievance GRV-1798557900017-68C3F294 is now In Progress.,2026-12-30T08:06:01.125Z,false,24AI010,student
+NOT-1798635056042-72C245CC,grievance,Grievance Status Updated,Your grievance GRV-1797052793236-72B9CE1C is now Resolved.,2026-12-30T12:50:56.042Z,false,AMJ201,student
+NOT-1798635216648-E686FB39,grievance,Grievance Status Updated,Your grievance GRV-1797010203577-F6301EFC is now Resolved.,2026-12-30T12:53:36.648Z,false,AMJ201,student

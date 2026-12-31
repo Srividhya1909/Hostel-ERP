@@ -4,11 +4,11 @@ GRV-1796829218349-0B929DCA,room,Block A - Room A111,A111,A,1,bed,Missing Item,mi
 GRV-1796875675530-BAC2FF96,room,Block A - Room A107,A107,A,1,fan,Electrical,fan not working,Low,2026-12-10,Sathish Kumar,WRD105,2026-12-10T04:07:55.533Z,In Progress
 GRV-1796889272368-747016F9,room,Block A - Room A109,A109,A,1,fan,Other,fan damage,Low,2026-12-10,Sathish Kumar,WRD105,2026-12-10T07:54:32.369Z,In Progress
 GRV-1797004885304-6F202819,room,Room B101 - Fan,B101,B,1,Fan,Maintenance,fan not working,Medium,,jeno,AMJ201,2026-12-11T16:01:25.305Z,Pending
-GRV-1797010203577-F6301EFC,common_area,"Block B, Floor 1 - Bathroom",,,,Bathroom,Plumbing,water leak,Medium,,jeno,AMJ201,2026-12-11T17:30:03.578Z,Pending
+GRV-1797010203577-F6301EFC,common_area,"Block B, Floor 1 - Bathroom",,,,Bathroom,Plumbing,water leak,Medium,2026-12-30T12:53:36.630Z,jeno,AMJ201,2026-12-11T17:30:03.578Z,Resolved
 GRV-1797047063145-8613B801,room,Room B101 - Fan,B101,,,Fan,Maintenance,fann is not working,High,,jeno,AMJ201,2026-12-12T03:44:23.148Z,Resolved
 WGR-1797047410065-74666973,room,Room A101 - Bed,A101,A,1,Bed,Furniture,Bed damaged,Low,2026-12-12,Arun Kumar,WRD101,2026-12-12T03:50:10.066Z,Pending
 WGR-1797051882485-8A1EEBC9,room,Room A103 - Fan,A103,A,1,Fan,Electricity,Fan is not working,Low,2026-12-12,Arun Kumar,WRD101,2026-12-12T05:04:42.488Z,Pending
-GRV-1797052793236-72B9CE1C,room,Room B101 - Furniture,B101,,,Furniture,Furniture,Table damaged,Low,,jeno,AMJ201,2026-12-12T05:19:53.236Z,In Progress
+GRV-1797052793236-72B9CE1C,room,Room B101 - Furniture,B101,,,Furniture,Furniture,Table damaged,Low,2026-12-30T12:50:56.023Z,jeno,AMJ201,2026-12-12T05:19:53.236Z,Resolved
 WGR-1797052876027-C015AF2C,room,Room A106 - Wifi not working,A106,A,1,Wifi not working,Internet,wifi not working,Low,2026-12-12,Arun Kumar,WRD101,2026-12-12T05:21:16.027Z,Pending
 WGR-1797686866497-F88CC729,room,Room A103 - Pipe,A103,A,1,Pipe,Plumbing,not working,Medium,2026-12-19,Karthik Raj,WRD103,2026-12-19T13:27:46.501Z,In Progress
 WGR-1797687050328-B03208F5,room,Room A104 - Mop,A104,A,1,Mop,Cleaning,cleaning,High,2026-12-19,Karthik Raj,WRD103,2026-12-19T13:30:50.328Z,Pending

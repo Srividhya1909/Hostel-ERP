@@ -274,8 +274,18 @@ function getResidents() {
 
 
 function getUnallocatedResidents() {
-  return backendWaitingStudents;
+  if (backendWaitingStudents.length > 0) {
+    return backendWaitingStudents;
+  }
+
+  return getRegistrations().filter(r =>
+    String(r.status || "").trim().toLowerCase() === "approved" &&
+    (!r.room ||
+      String(r.room).trim().toLowerCase() === "not allocated")
+  );
 }
+
+
 
 
 // ============================================================
